@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 1: Introduction to Reinforcement Learning</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <style>
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.94rem; }
+    th, td { border: 1px solid var(--border); padding: 0.65rem 0.85rem; text-align: left; }
+    th { background: #eff6ff; color: var(--primary); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 0.75rem; }
+    .mini-card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; }
+    .mini-card h3 { font-size: 1.02rem; color: var(--primary); margin-bottom: 0.35rem; }
+    .callout {
+      background: #f1f5f9; border-left: 4px solid var(--accent);
+      padding: 0.9rem 1.15rem; margin: 1rem 0; border-radius: 6px; font-size: 0.94rem;
+    }
+    .sim-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 0.75rem; }
+    .sim-tab {
+      padding: 0.5rem 0.9rem; border: 1px solid var(--border); border-radius: 6px;
+      background: var(--bg); color: var(--text); font-weight: 600; font-size: 0.88rem;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .sim-tab:hover { border-color: var(--accent); color: var(--accent); }
+    .sim-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    details {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
+    }
+    summary { font-weight: 600; color: var(--primary); cursor: pointer; }
+    details p { margin-top: 0.5rem; font-size: 0.93rem; }
+    ul { margin-left: 1.25rem; margin-top: 0.4rem; }
+    li { margin-bottom: 0.35rem; }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <a href="../index.html">RL Project Report 2026</a>
+    <nav>
+      <a href="../index.html">All Chapters</a>
+      <a href="#theory">Theory</a>
+      <a href="#elements">Elements</a>
+      <a href="#examples">Examples &amp; Labs</a>
+      <a href="#tictactoe">Tic-Tac-Toe</a>
+      <a href="#exercises">Exercises</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <h1>Chapter 1: Introduction to Reinforcement Learning</h1>
+    <p style="color: var(--muted); margin-bottom: 1.5rem;">
+      Based on Sutton &amp; Barto (2nd Ed.) &bull; Author: Rutuja Gaikar &bull; Guide: Dr. Ajit Kumar
+    </p>
+
+    <!-- 1. CORE THEORY -->
+    <section id="theory" class="section-box">
+      <h2>1. Learning from Interaction &amp; Core Concepts</h2>
+      <p>
+        <strong>Reinforcement Learning (RL)</strong> is a computational approach to goal-directed learning from direct interaction with an environment. The term refers simultaneously to a <em>problem</em> (mapping situations to actions to maximize a numerical reward), a <em>class of solution methods</em>, and a <em>field of study</em>.
+      </p>
+      <ul>
+        <li><strong>Closed-Loop System:</strong> The agent's actions directly influence the future states and inputs it receives.</li>
+        <li><strong>Trial-and-Error Discovery:</strong> No external supervisor tells the agent which action is correct; it discovers high-reward actions by trying them.</li>
+        <li><strong>Delayed Consequences:</strong> Actions affect not only the immediate reward, but also the next situation and all subsequent rewards over time.</li>
+      </ul>
+
+      <table>
+        <thead>
+          <tr><th>Paradigm</th><th>Core Objective</th><th>Learning Source</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Supervised Learning</strong></td><td>Generalize responses to unseen situations</td><td>Labeled examples from an external supervisor</td></tr>
+          <tr><td><strong>Unsupervised Learning</strong></td><td>Discover hidden structure and patterns</td><td>Unlabeled datasets</td></tr>
+          <tr><td><strong>Reinforcement Learning</strong></td><td>Maximize cumulative numerical reward</td><td>Direct interaction and experience</td></tr>
+        </tbody>
+      </table>
+
+      <div class="callout">
+        <strong>The Agent–Environment Boundary:</strong> The <em>agent</em> is strictly the decision-making mechanism; everything outside its absolute control is the <em>environment</em>. Even internal factors—like a robot's battery level or a person's hunger—are treated as part of the environment that the agent observes and reacts to.
+      </div>
+    </section>
+
+    <!-- 2. FOUR ELEMENTS & DILEMMA -->
+    <section id="elements" class="section-box">
+      <h2>2. Elements of RL, Exploration &amp; Scope</h2>
+      <div class="grid-2">
+        <div class="mini-card">
+          <h3>1. Policy ($\pi$)</h3>
+          <p>The agent's rulebook mapping perceived states to actions (deterministic or stochastic). It alone dictates behavior.</p>
+        </div>
+        <div class="mini-card">
+          <h3>2. Reward Signal ($R_t$)</h3>
+          <p>A scalar number sent by the environment at each step defining immediate desirability (analogous to pleasure/pain).</p>
+        </div>
+        <div class="mini-card">
+          <h3>3. Value Function ($V$)</h3>
+          <p>A long-term forecast of total expected future reward from a state. Decisions are guided by highest <em>value</em>, not just immediate reward.</p>
+        </div>
+        <div class="mini-card">
+          <h3>4. Environment Model (Optional)</h3>
+          <p>Predicts next states and rewards for <em>model-based</em> planning, in contrast to trial-and-error <em>model-free</em> learning.</p>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>Feature</th><th>Reward Signal</th><th>Value Function</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Time Horizon</strong></td><td>Immediate desirability</td><td>Long-term, delayed desirability</td></tr>
+          <tr><td><strong>Source</strong></td><td>Given directly by the environment</td><td>Estimated and learned by the agent</td></tr>
+          <tr><td><strong>Role in Decisions</strong></td><td>Secondary (defines the goal)</td><td>Primary (agents seek highest-value states)</td></tr>
+        </tbody>
+      </table>
+
+      <h3 style="color: var(--primary); margin-top: 1.1rem;">The Exploration–Exploitation Dilemma</h3>
+      <p>
+        Unique to RL: an agent must <strong>exploit</strong> actions it already knows yield high reward, while also <strong>exploring</strong> untried actions to discover potentially better ones. Pursuing either exclusively fails—especially in stochastic environments where actions must be sampled multiple times.
+      </p>
+
+      <h3 style="color: var(--primary); margin-top: 1.1rem;">Interactive RL vs. Evolutionary Methods</h3>
+      <p>
+        Evolutionary methods (such as genetic algorithms) evaluate complete policies over an entire lifetime and keep the best ones, ignoring what happened at individual states. Interactive RL methods learn <em>during</em> interaction by evaluating individual states and actions, making them far more data-efficient.
+      </p>
+    </section>
+
+    <!-- 3. REAL-WORLD EXAMPLES & 5 INTERACTIVE SIMULATIONS -->
+    <section id="examples" class="section-box">
+      <h2>3. Real-World Examples &amp; Interactive Simulations</h2>
+      <p>
+        Across robotics, industrial control, games, biology, and logistics, RL problems share the same core loop: an active agent sensing its state, taking actions that alter future states, and learning from experience toward an explicit goal. Select any example below to run its interactive simulation:
+      </p>
+
+      <div class="sim-tabs">
+        <button class="sim-tab active" onclick="loadSim(this, '../visualizations/trash_robot.html', 'Weighs collecting more trash against navigating back to its charging station before the battery dies.')">
+          1. Mobile Trash Robot
+        </button>
+        <button class="sim-tab" onclick="loadSim(this, '../visualizations/refinery_controller.html', 'Adjusts operating parameters in real time to optimize the yield, quality, and marginal cost trade-off.')">
+          2. Refinery Controller
+        </button>
+        <button class="sim-tab" onclick="loadSim(this, '../visualizations/master_chess.html', 'Combines long-term planning with immediate position intuition, where win/loss rewards are delayed.')">
+          3. Master Chess Player
+        </button>
+        <button class="sim-tab" onclick="loadSim(this, '../visualizations/gazelle_calf.html', 'Learns complex motor control via trial-and-error, progressing from standing to running at 20 mph.')">
+          4. Newborn Gazelle Calf
+        </button>
+        <button class="sim-tab" onclick="loadSim(this, '../visualizations/delivery_drone.html', 'Plans delivery routes under shifting wind and battery constraints to maximize completed deliveries.')">
+          5. Autonomous Delivery Drone
+        </button>
+      </div>
+
+      <p id="sim-desc" style="font-size: 0.93rem; color: var(--muted); margin-bottom: 0.5rem;">
+        Weighs collecting more trash against navigating back to its charging station before the battery dies.
+      </p>
+
+      <iframe id="sim-frame" class="viz-frame" src="../visualizations/trash_robot.html" title="Interactive RL Example Simulation"></iframe>
+      <br />
+      <a id="sim-full-btn" class="btn" href="../visualizations/trash_robot.html" target="_blank">Open Simulation Fullscreen</a>
+    </section>
+
+    <!-- 4. TIC-TAC-TOE CONCEPTUAL EXAMPLE + LAB -->
+    <section id="tictactoe" class="section-box">
+      <h2>4. Extended Example: Beating an Imperfect Opponent in Tic-Tac-Toe</h2>
+      <p>
+        To beat an <strong>imperfect opponent</strong>, classical <em>Minimax</em> falls short (it assumes perfect play) and <em>Dynamic Programming</em> requires a complete probability model of the opponent in advance. Instead, an RL agent learns a <strong>value table</strong> estimating the probability of winning from every board state:
+      </p>
+      <ul>
+        <li><strong>Initialization:</strong> Winning states $= 1.0$, Loss/Draw states $= 0.0$, all other states $= 0.5$.</li>
+        <li><strong>Action Selection:</strong> Mostly <em>greedy</em> (pick the move leading to the highest-valued next state), occasionally <em>exploratory</em> (pick a random move to discover new board states).</li>
+        <li><strong>Learning from Experience:</strong> After each greedy move, the agent nudges the value of the earlier board state slightly closer to the value of the resulting state. Over many games, it naturally learns to set multi-move traps without explicit lookahead search.</li>
+      </ul>
+
+      <iframe class="viz-frame" src="../visualizations/ch01_ttt_lab.html" title="Interactive Tic-Tac-Toe RL Lab" style="margin-top: 1.25rem;"></iframe>
+      <br />
+      <a class="btn" href="../visualizations/ch01_ttt_lab.html" target="_blank">Open Tic-Tac-Toe Lab Fullscreen</a>
+    </section>
+
+    <!-- 5. EXERCISES -->
+    <section id="exercises" class="section-box">
+      <h2>5. Key Insights from Chapter 1 Exercises</h2>
+
+      <details>
+        <summary>Exercise 1.1: Self-Play vs. Imperfect Opponent</summary>
+        <p>Against an imperfect opponent, the agent becomes a specialized trap-setter. Against itself (self-play), risky traps get punished, so both sides converge to a defensive, minimax-optimal policy that always draws.</p>
+      </details>
+
+      <details>
+        <summary>Exercise 1.2: Symmetries</summary>
+        <p>Grouping rotated/reflected boards into canonical states cuts the state space by ~8× and speeds up learning. However, if the opponent has asymmetrical blind spots, enforcing symmetry prevents the agent from exploiting them.</p>
+      </details>
+
+      <details>
+        <summary>Exercise 1.3: Purely Greedy Play</summary>
+        <p>A strictly greedy player locks into local optima (e.g., settling for a 60% win line and never discovering a 95% line), leaves most states poorly estimated, and cannot adapt if the opponent changes strategy.</p>
+      </details>
+
+      <details>
+        <summary>Exercise 1.4: Learning from Exploration</summary>
+        <p>Ignoring exploratory moves estimates winning probability assuming perfect future play. Updating on exploratory moves estimates winning probability under the agent's actual noisy behavior—resulting in more wins while exploration continues because the agent learns to avoid risky states.</p>
+      </details>
+
+      <details>
+        <summary>Exercise 1.5: Other Improvements</summary>
+        <p>Improve the player with decaying exploration ($\varepsilon$-decay), a decaying step-size ($\alpha$-decay), updating earlier moves in the game history, and separating draw vs. loss rewards (e.g., Win $= 1.0$, Draw $= 0.5$, Loss $= 0.0$). For a small game like Tic-Tac-Toe, opponent modeling with Expectimax is mathematically optimal.</p>
+      </details>
+    </section>
+
+    <div class="chapter-nav">
+      <a class="btn" href="../index.html">&larr; Back to Home</a>
+      <a class="btn" href="ch02.html">Next: Chapter 2 (Multi-Armed Bandits) &rarr;</a>
+    </div>
+  </main>
+
+  <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
+
+  <script>
+    function loadSim(btn, url, desc) {
+      document.querySelectorAll('.sim-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('sim-frame').src = url;
+      document.getElementById('sim-full-btn').href = url;
+      document.getElementById('sim-desc').innerText = desc;
+    }
+  </script>
+</body>
+</html>

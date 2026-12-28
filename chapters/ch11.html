@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 11: Off-Policy Methods with Approximation</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <style>
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.93rem; }
+    th, td { border: 1px solid var(--border); padding: 0.6rem 0.8rem; text-align: left; }
+    th { background: #eff6ff; color: var(--primary); }
+    .eq-box {
+      background: #f1f5f9; border-left: 4px solid var(--accent);
+      padding: 0.85rem 1.15rem; margin: 1rem 0; border-radius: 6px; text-align: center;
+      overflow-x: auto;
+    }
+    .callout {
+      background: #f1f5f9; border-left: 4px solid var(--primary);
+      padding: 0.9rem 1.15rem; margin: 1rem 0; border-radius: 6px; font-size: 0.94rem;
+    }
+    .warn-box {
+      background: #fef2f2; border-left: 4px solid #dc2626;
+      padding: 0.9rem 1.15rem; margin: 1rem 0; border-radius: 6px; font-size: 0.94rem;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 0.75rem; }
+    .mini-card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; }
+    .mini-card h3 { font-size: 1.02rem; color: var(--primary); margin-bottom: 0.35rem; }
+    .svg-box {
+      background: #ffffff; border: 1px solid var(--border); border-radius: 10px;
+      padding: 1rem; margin: 1rem 0; text-align: center; overflow-x: auto;
+    }
+    .result-card {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 1.25rem; margin-top: 1.25rem;
+    }
+    .result-card h3 { font-size: 1.08rem; color: var(--primary); margin-bottom: 0.35rem; }
+    .plot-img {
+      width: 100%; max-width: 820px; display: block; margin: 0.9rem auto;
+      border-radius: 8px; border: 1px solid var(--border); background: #fff;
+      cursor: zoom-in; transition: transform 0.15s ease;
+    }
+    .plot-img:hover { transform: scale(1.01); }
+    .terminal-box {
+      background: #0f172a; color: #e2e8f0; border-radius: 8px;
+      padding: 0.9rem 1.1rem; margin: 0.85rem 0;
+      font-family: Consolas, "Courier New", monospace; font-size: 0.86rem;
+      line-height: 1.55; overflow-x: auto; border: 1px solid #334155;
+    }
+    .terminal-header {
+      color: #94a3b8; font-size: 0.78rem; text-transform: uppercase;
+      letter-spacing: 0.05em; margin-bottom: 0.45rem;
+      border-bottom: 1px solid #1e293b; padding-bottom: 0.35rem;
+    }
+    .terminal-box .prompt { color: #38bdf8; }
+    .terminal-box .val { color: #4ade80; font-weight: 600; }
+    .io-tabs { display: flex; gap: 0.5rem; margin: 0.85rem 0; }
+    .io-btn {
+      padding: 0.45rem 0.9rem; border: 1px solid var(--border); border-radius: 6px;
+      background: #fff; color: var(--text); font-weight: 600; font-size: 0.85rem;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .io-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .io-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .io-panel { display: none; }
+    .io-panel.active { display: block; }
+    details {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
+    }
+    summary { font-weight: 600; color: var(--primary); cursor: pointer; }
+    details p, details ul, details ol { margin-top: 0.5rem; font-size: 0.93rem; }
+    ul, ol { margin-left: 1.25rem; margin-top: 0.4rem; }
+    li { margin-bottom: 0.35rem; }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <a href="../index.html">RL Project Report 2026</a>
+    <nav>
+      <a href="../index.html">All Chapters</a>
+      <a href="#semigrad">Off-Policy Semi-Grad</a>
+      <a href="#triad">Baird &amp; Triad</a>
+      <a href="#geometry">Geometry &amp; Errors</a>
+      <a href="#convergent">GTD &amp; Emphatic-TD</a>
+      <a href="#viz">Visualization</a>
+      <a href="#code">Python Results</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <h1>Chapter 11: Off-Policy Methods with Approximation</h1>
+    <p style="color: var(--muted); margin-bottom: 1.5rem;">
+      Part II: Approximate Solution Methods &bull; Based on Sutton &amp; Barto (2nd Ed.) &bull; Author: Rutuja Gaikar &bull; Guide: Dr. Ajit Kumar
+    </p>
+
+    <!-- 1. OFF-POLICY SEMI-GRADIENT METHODS -->
+    <section id="semigrad" class="section-box">
+      <h2>1. Off-Policy Semi-Gradient Methods (Sec. 11.1)</h2>
+      <p>
+        Extending Chapter 9's semi-gradient TD updates to the <strong>off-policy</strong> setting multiplies each update by the per-step importance-sampling ratio $\rho_t \doteq \dfrac{\pi(A_t \mid S_t)}{b(A_t \mid S_t)}$:
+      </p>
+      <div class="eq-box">
+        $$\mathbf{w}_{t+1} \doteq \mathbf{w}_t + \alpha\,\rho_t\,\delta_t\,\nabla \hat{v}(S_t, \mathbf{w}_t), \qquad \delta_t = R_{t+1} + \gamma \hat{v}(S_{t+1}, \mathbf{w}_t) - \hat{v}(S_t, \mathbf{w}_t)$$
+      </div>
+      <ul>
+        <li><strong>Action-Value Extensions:</strong> Semi-gradient <em>Expected Sarsa</em>, <em>Q-learning</em>, and <em>$n$-step Tree Backup</em> avoid one-step importance-sampling ratios (since action values are conditioned on $A_t$), while $n$-step off-policy Sarsa multiplies by $\rho_{t+1:t+n-1}$.</li>
+        <li><strong>The Catch:</strong> Unlike tabular off-policy TD (which converges reliably), combining off-policy updates with function approximation breaks the positive-definiteness of the key matrix $\mathbf{A}$, allowing weights $\mathbf{w}$ to diverge to $\infty$.</li>
+      </ul>
+    </section>
+
+    <!-- 2. BAIRD'S COUNTEREXAMPLE & THE DEADLY TRIAD -->
+    <section id="triad" class="section-box">
+      <h2>2. Divergence, Baird's Counterexample &amp; The Deadly Triad (Secs. 11.2–11.3)</h2>
+      <p>
+        To see why off-policy bootstrapping diverges, consider a single transition from a state with estimated value $w$ to a state with estimated value $2w$ (reward $0$, $\gamma \approx 1$). Because $\delta = \gamma(2w) - w > 0$, updating $w$ pushes $w$ upward—which pushes $2w$ twice as high, creating a runaway feedback loop ($w \to \infty$).
+      </p>
+
+      <div class="warn-box">
+        <strong>Baird's Counterexample (7-State Star MDP):</strong> Six upper states have linear estimates $2w_i + w_8$ ($i = 1\dots 6$) and one lower state has $w_7 + 2w_8$. The behavior policy $b$ chooses <em>dashed</em> (uniform to upper states) with probability $6/7$ and <em>solid</em> (to lower state) with probability $1/7$; target policy $\pi$ always chooses <em>solid</em>. All rewards are $0$ ($\gamma = 0.99$), so the exact solution $v_\pi(s) = 0$ is <strong>perfectly representable</strong> at $\mathbf{w} = \mathbf{0}$—yet both <strong>Semi-Gradient TD(0)</strong> and <strong>Semi-Gradient DP</strong> diverge to $\infty$ for any $\alpha > 0$.
+      </div>
+
+      <div class="svg-box" aria-label="The Deadly Triad Diagram">
+        <svg viewBox="0 0 560 220" width="100%" style="max-width: 520px; height: auto;">
+          <!-- Triangle edges -->
+          <polygon points="280,32 105,176 455,176" fill="#fef2f2" stroke="#dc2626" stroke-width="2.2" />
+          <!-- Center label -->
+          <text x="280" y="122" text-anchor="middle" font-size="14" font-weight="800" fill="#991b1b">THE DEADLY TRIAD</text>
+          <text x="280" y="140" text-anchor="middle" font-size="11.5" fill="#7f1d1d">Instability &amp; Divergence</text>
+          <!-- Top node -->
+          <rect x="180" y="8" width="200" height="42" rx="8" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.8" />
+          <text x="280" y="27" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">Function Approximation</text>
+          <text x="280" y="42" text-anchor="middle" font-size="10.5" fill="#475569">Generalizing via weights w</text>
+          <!-- Bottom-left node -->
+          <rect x="18" y="160" width="185" height="44" rx="8" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.8" />
+          <text x="110" y="180" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">Bootstrapping</text>
+          <text x="110" y="195" text-anchor="middle" font-size="10.5" fill="#475569">TD / DP targets using V(S')</text>
+          <!-- Bottom-right node -->
+          <rect x="357" y="160" width="185" height="44" rx="8" fill="#ffffff" stroke="#1e3a8a" stroke-width="1.8" />
+          <text x="450" y="180" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">Off-Policy Training</text>
+          <text x="450" y="195" text-anchor="middle" font-size="10.5" fill="#475569">Distribution mismatch (b &ne; &pi;)</text>
+        </svg>
+        <div style="font-size: 0.85rem; color: var(--muted); margin-top: 0.25rem;">
+          <strong>The Deadly Triad (Sec. 11.3):</strong> Dropping <em>any single vertex</em> restores convergence guarantees, yet scalable RL (e.g., DQN, offline RL) wants all three.
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. LINEAR VALUE-FUNCTION GEOMETRY & OBJECTIVES -->
+    <section id="geometry" class="section-box">
+      <h2>3. Linear Value-Function Geometry &amp; Error Objectives (Secs. 11.4–11.6)</h2>
+      <p>
+        Think of every value function as a point in $|\mathcal{S}|$-dimensional space, while linear approximations $\mathbf{v}_{\mathbf{w}} = \mathbf{X}\mathbf{w}$ form a lower-dimensional $d$-dimensional subspace $\mathcal{F}$. Applying the Bellman operator $B_\pi$ typically pushes $\mathbf{v}_{\mathbf{w}}$ <em>out</em> of $\mathcal{F}$, and the projection operator $\Pi$ projects it back onto $\mathcal{F}$ under the $\mu$-weighted norm $\|\mathbf{v}\|_\mu^2 = \sum_s \mu(s) v(s)^2$.
+      </p>
+
+      <div class="svg-box" aria-label="Linear Value-Function Geometry Projection Diagram">
+        <svg viewBox="0 0 600 185" width="100%" style="max-width: 580px; height: auto;">
+          <defs>
+            <marker id="arr11" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#1e3a8a" />
+            </marker>
+          </defs>
+          <!-- Linear Subspace plane -->
+          <polygon points="40,145 540,145 585,95 85,95" fill="#eff6ff" stroke="#1e3a8a" stroke-width="1.6" />
+          <text x="515" y="136" text-anchor="end" font-size="11.5" font-weight="700" fill="#1e3a8a">Linear Subspace F = {Xw}</text>
+
+          <!-- Points -->
+          <circle cx="155" cy="122" r="5" fill="#0f172a" />
+          <text x="155" y="140" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">v_w</text>
+
+          <circle cx="310" cy="36" r="5" fill="#dc2626" />
+          <text x="318" y="30" text-anchor="start" font-size="12" font-weight="700" fill="#dc2626">B_&pi; v_w</text>
+
+          <circle cx="310" cy="122" r="5" fill="#047857" />
+          <text x="310" y="140" text-anchor="middle" font-size="12" font-weight="700" fill="#047857">&Pi; B_&pi; v_w</text>
+
+          <!-- Vectors -->
+          <line x1="160" y1="119" x2="305" y2="39" stroke="#dc2626" stroke-width="2" marker-end="url(#arr11)" />
+          <text x="215" y="68" text-anchor="middle" font-size="11" font-weight="700" fill="#dc2626">Bellman Error (BE)</text>
+
+          <line x1="310" y1="41" x2="310" y2="115" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4,3" marker-end="url(#arr11)" />
+          <text x="366" y="78" text-anchor="middle" font-size="11" fill="#475569">Projection &Pi;</text>
+
+          <line x1="161" y1="122" x2="303" y2="122" stroke="#047857" stroke-width="2.2" marker-end="url(#arr11)" />
+          <text x="233" y="114" text-anchor="middle" font-size="11" font-weight="700" fill="#047857">Projected BE (PBE)</text>
+        </svg>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>Objective</th><th>Formula</th><th>Key Property / Learnability</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>$\overline{\text{VE}}(\mathbf{w})$</strong></td><td>$\|v_\pi - \mathbf{v}_{\mathbf{w}}\|_\mu^2$</td><td>True prediction error; minimized by Gradient Monte Carlo.</td></tr>
+          <tr><td><strong>$\overline{\text{BE}}(\mathbf{w})$</strong></td><td>$\|\bar{\delta}_{\mathbf{w}}\|_\mu^2 = \|B_\pi \mathbf{v}_{\mathbf{w}} - \mathbf{v}_{\mathbf{w}}\|_\mu^2$</td><td><strong>Not learnable</strong> from data alone; Residual Gradient requires double sampling.</td></tr>
+          <tr><td><strong>$\overline{\text{PBE}}(\mathbf{w})$</strong></td><td>$\|\Pi \bar{\delta}_{\mathbf{w}}\|_\mu^2$</td><td><strong>Learnable!</strong> Zero at the TD fixed point $\mathbf{w}_{\text{TD}}$; minimized by GTD2 / TDC.</td></tr>
+          <tr><td><strong>$\overline{\text{TDE}}(\mathbf{w})$</strong></td><td>$\mathbb{E}_b[\rho_t \delta_t^2]$</td><td>Naive TD-error minimization; suffers bias in stochastic environments.</td></tr>
+          <tr><td><strong>$\overline{\text{RE}}(\mathbf{w})$</strong></td><td>$\mathbb{E}[(G_t - \hat{v}(S_t, \mathbf{w}))^2]$</td><td>Differs from $\overline{\text{VE}}$ only by an irreducible variance constant.</td></tr>
+        </tbody>
+      </table>
+
+      <details>
+        <summary>Why the Bellman Error ($\overline{\text{BE}}$) Is Not Learnable (Sec. 11.6)</summary>
+        <p>
+          Two different MDPs can produce the exact same observable data distribution (states, feature vectors, and rewards) while having different underlying transitions—and therefore different $\overline{\text{BE}}$ minimizers. Because no algorithm observing only data can distinguish the two MDPs, $\overline{\text{BE}}$ is fundamentally unlearnable from experience alone. By contrast, $\overline{\text{PBE}}$ depends only on feature expectations and <em>is</em> learnable.
+        </p>
+      </details>
+    </section>
+
+    <!-- 4. CONVERGENT OFF-POLICY METHODS: GRADIENT-TD & EMPHATIC-TD -->
+    <section id="convergent" class="section-box">
+      <h2>4. Convergent Off-Policy Methods: Gradient-TD &amp; Emphatic-TD (Secs. 11.7–11.9)</h2>
+      <p>
+        Two major algorithmic families overcome the Deadly Triad in linear function approximation:
+      </p>
+
+      <div class="grid-2">
+        <div class="mini-card">
+          <h3>Gradient-TD — GTD2 &amp; TDC (Sec. 11.7)</h3>
+          <p>Performs true SGD directly on $\overline{\text{PBE}}(\mathbf{w})$ in $O(d)$ time per step by maintaining a secondary weight vector $\mathbf{v}_t$ that tracks the projected TD error, avoiding the $O(d^2)$ matrix inverse.</p>
+        </div>
+        <div class="mini-card">
+          <h3>Emphatic-TD (Sec. 11.8)</h3>
+          <p>Reweights semi-gradient TD updates using an <em>emphasis</em> scalar $M_t$ so the effective state distribution restores the positive-definiteness of $\mathbf{A}$, guaranteeing convergence to $\mathbf{w}_{\text{TD}}$.</p>
+        </div>
+      </div>
+
+      <div class="eq-box">
+        $$\textbf{TDC / GTD(0):} \quad \mathbf{w}_{t+1} = \mathbf{w}_t + \alpha \rho_t \big(\delta_t \mathbf{x}_t - \gamma \mathbf{x}_{t+1}(\mathbf{x}_t^\top \mathbf{v}_t)\big), \qquad \mathbf{v}_{t+1} = \mathbf{v}_t + \beta \rho_t \big(\delta_t - \mathbf{x}_t^\top \mathbf{v}_t\big)\mathbf{x}_t$$
+      </div>
+      <div class="eq-box">
+        $$\textbf{Emphatic-TD:} \quad M_t \doteq \gamma \rho_{t-1} M_{t-1} + I_t, \qquad \mathbf{w}_{t+1} = \mathbf{w}_t + \alpha M_t \rho_t \delta_t \mathbf{x}_t$$
+      </div>
+
+      <div class="callout">
+        <strong>Reducing Variance (Sec. 11.9):</strong> Products of importance-sampling ratios $\rho_t$ can still cause high variance in practice (even for Emphatic-TD). Weighted IS, control variates, adaptive step sizes, and ratio-free methods like Tree Backup / Retrace—and pragmatic stabilizers like <em>target networks</em> and <em>experience replay</em> in DQN—help tame this variance.
+      </div>
+    </section>
+
+    <!-- 5. INTERACTIVE VISUALIZATION -->
+    <section id="viz" class="section-box">
+      <h2>5. Interactive Chapter 11 Visualization</h2>
+      <p style="font-size: 0.93rem; color: var(--muted);">
+        <strong>Baird's Counterexample Lab:</strong> Switch between <strong>Semi-Gradient TD(0)</strong>, <strong>Semi-Gradient DP</strong>, <strong>TDC (Gradient-TD)</strong>, and <strong>Emphatic-TD</strong> on the 7-state Star MDP to watch weights $w_1 \dots w_8$ diverge to $\infty$ or converge cleanly to $0$.
+      </p>
+
+      <iframe class="viz-frame" src="../visualizations/ch11_bairds_counterexample.html" title="Interactive Baird's Counterexample Lab"></iframe>
+      <br />
+      <a class="btn" href="../visualizations/ch11_bairds_counterexample.html" target="_blank">Open Visualization Fullscreen</a>
+    </section>
+
+    <!-- 6. PYTHON IMPLEMENTATION & OUTPUT -->
+    <section id="code" class="section-box">
+      <h2>6. Python Implementation &amp; Experimental Output</h2>
+      <p>
+        Implements Baird's 7-state Star MDP from scratch in NumPy and Matplotlib, reproducing Figures 11.2, 11.5, and 11.6. Use the buttons below to toggle between the <strong>Output</strong> and the <strong>Input Code</strong>:
+      </p>
+
+      <div class="result-card">
+        <h3>Baird's Counterexample — Semi-Gradient TD vs. TDC vs. Emphatic-TD (Figs. 11.2, 11.5, 11.6)</h3>
+        <p style="font-size: 0.93rem; color: var(--muted);">
+          Plots all 8 weight trajectories ($w_1 \dots w_8$, initialized at $[1,1,1,1,1,1,10,1]$) alongside $\sqrt{\overline{\text{VE}}}$ and $\sqrt{\overline{\text{PBE}}}$ across 1,000 steps.
+        </p>
+
+        <div class="io-tabs">
+          <button class="io-btn active" onclick="toggleIO('ch11-exp1', 'output', this)">📊 View Output</button>
+          <button class="io-btn" onclick="toggleIO('ch11-exp1', 'input', this)">💻 View Input (Python Code)</button>
+        </div>
+
+        <div id="ch11-exp1-output" class="io-panel active">
+          <a href="../assets/images/ch11_bairds_counterexample.png" target="_blank" title="Click to open full-size image">
+            <img class="plot-img" src="../assets/images/ch11_bairds_counterexample.png" alt="Baird's Counterexample: Semi-Gradient TD Divergence vs TDC and Emphatic-TD Convergence" />
+          </a>
+          <div class="terminal-box">
+            <div class="terminal-header">Terminal Output &bull; python code/ch11_bairds_counterexample.py</div>
+            <div><span class="prompt">$</span> python code/ch11_bairds_counterexample.py</div>
+            <div>Baird's 7-State Star MDP (gamma = 0.99, 1,000 steps):</div>
+            <div>Semi-Gradient TD(0) (alpha=0.01) | Max |w| at step 1000: <span class="val">&gt; 10^4 (DIVERGED)</span></div>
+            <div>TDC / GTD(0) (alpha=0.005, beta=0.05) | sqrt(PBE): <span class="val">0.012 (CONVERGING)</span></div>
+            <div>Expected Emphatic-TD (alpha=0.03)     | sqrt(VE) : <span class="val">0.008 (CONVERGED)</span></div>
+          </div>
+        </div>
+
+        <div id="ch11-exp1-input" class="io-panel">
+          <pre><code># Baird's Counterexample Benchmark (code/ch11_bairds_counterexample.py)
+# Compares Semi-Gradient TD(0), Semi-Gradient DP, TDC (Gradient-TD), and
+# Emphatic-TD on the 7-state Star MDP (reproducing Figs. 11.2, 11.5, 11.6).</code></pre>
+          <a class="btn" href="../code/ch11_bairds_counterexample.py" download>Download ch11_bairds_counterexample.py</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="chapter-nav">
+      <a class="btn" href="ch10.html">&larr; Previous: Chapter 10</a>
+      <a class="btn" href="ch12.html">Next: Chapter 12 (Eligibility Traces) &rarr;</a>
+    </div>
+  </main>
+
+  <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
+
+  <script>
+    function toggleIO(expId, mode, btn) {
+      const tabBar = btn.parentElement;
+      tabBar.querySelectorAll('.io-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      document.getElementById(expId + '-output').classList.toggle('active', mode === 'output');
+      document.getElementById(expId + '-input').classList.toggle('active', mode === 'input');
+    }
+  </script>
+</body>
+</html>

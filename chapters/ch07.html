@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 7: n-Step Bootstrapping</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <style>
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.93rem; }
+    th, td { border: 1px solid var(--border); padding: 0.6rem 0.8rem; text-align: left; }
+    th { background: #eff6ff; color: var(--primary); }
+    .eq-box {
+      background: #f1f5f9; border-left: 4px solid var(--accent);
+      padding: 0.85rem 1.15rem; margin: 1rem 0; border-radius: 6px; text-align: center;
+      overflow-x: auto;
+    }
+    .callout {
+      background: #f1f5f9; border-left: 4px solid var(--primary);
+      padding: 0.9rem 1.15rem; margin: 1rem 0; border-radius: 6px; font-size: 0.94rem;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 0.75rem; }
+    .mini-card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; }
+    .mini-card h3 { font-size: 1.02rem; color: var(--primary); margin-bottom: 0.35rem; }
+    .result-card {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 1.25rem; margin-top: 1.25rem;
+    }
+    .result-card h3 { font-size: 1.08rem; color: var(--primary); margin-bottom: 0.35rem; }
+    .plot-img {
+      width: 100%; max-width: 820px; display: block; margin: 0.9rem auto;
+      border-radius: 8px; border: 1px solid var(--border); background: #fff;
+      cursor: zoom-in; transition: transform 0.15s ease;
+    }
+    .plot-img:hover { transform: scale(1.01); }
+    .terminal-box {
+      background: #0f172a; color: #e2e8f0; border-radius: 8px;
+      padding: 0.9rem 1.1rem; margin: 0.85rem 0;
+      font-family: Consolas, "Courier New", monospace; font-size: 0.86rem;
+      line-height: 1.55; overflow-x: auto; border: 1px solid #334155;
+    }
+    .terminal-header {
+      color: #94a3b8; font-size: 0.78rem; text-transform: uppercase;
+      letter-spacing: 0.05em; margin-bottom: 0.45rem;
+      border-bottom: 1px solid #1e293b; padding-bottom: 0.35rem;
+    }
+    .terminal-box .prompt { color: #38bdf8; }
+    .terminal-box .val { color: #4ade80; font-weight: 600; }
+    .sim-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 0.75rem; }
+    .sim-tab {
+      padding: 0.5rem 0.9rem; border: 1px solid var(--border); border-radius: 6px;
+      background: var(--bg); color: var(--text); font-weight: 600; font-size: 0.88rem;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .sim-tab:hover { border-color: var(--accent); color: var(--accent); }
+    .sim-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .io-tabs { display: flex; gap: 0.5rem; margin: 0.85rem 0; }
+    .io-btn {
+      padding: 0.45rem 0.9rem; border: 1px solid var(--border); border-radius: 6px;
+      background: #fff; color: var(--text); font-weight: 600; font-size: 0.85rem;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .io-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .io-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .io-panel { display: none; }
+    .io-panel.active { display: block; }
+    details {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
+    }
+    summary { font-weight: 600; color: var(--primary); cursor: pointer; }
+    details p, details ul { margin-top: 0.5rem; font-size: 0.93rem; }
+    ul, ol { margin-left: 1.25rem; margin-top: 0.4rem; }
+    li { margin-bottom: 0.35rem; }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <a href="../index.html">RL Project Report 2026</a>
+    <nav>
+      <a href="../index.html">All Chapters</a>
+      <a href="#prediction">n-Step TD</a>
+      <a href="#sarsa">n-Step Sarsa</a>
+      <a href="#offpolicy">Off-Policy &amp; Tree Backup</a>
+      <a href="#qsigma">Q(&sigma;) Unification</a>
+      <a href="#viz">Visualizations</a>
+      <a href="#code">Python Results</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <h1>Chapter 7: $n$-Step Bootstrapping</h1>
+    <p style="color: var(--muted); margin-bottom: 1.5rem;">
+      Based on Sutton &amp; Barto (2nd Ed.) &bull; Author: Rutuja Gaikar &bull; Guide: Dr. Ajit Kumar
+    </p>
+
+    <!-- 1. n-STEP TD PREDICTION -->
+    <section id="prediction" class="section-box">
+      <h2>1. $n$-Step TD Prediction (Sec. 7.1)</h2>
+      <p>
+        <strong>$n$-Step Bootstrapping</strong> unifies Chapter 5 (Monte Carlo) and Chapter 6 (one-step TD) into a single spectrum. Setting $n = 1$ yields TD(0), taking $n \to \infty$ yields Monte Carlo, and intermediate values (such as $n = 4$) typically outperform both extremes.
+      </p>
+      <div class="eq-box">
+        $$G_{t:t+n} \doteq R_{t+1} + \gamma R_{t+2} + \dots + \gamma^{n-1} R_{t+n} + \gamma^n V_{t+n-1}(S_{t+n})$$
+        $$V_{t+n}(S_t) \leftarrow V_{t+n-1}(S_t) + \alpha \big[ G_{t:t+n} - V_{t+n-1}(S_t) \big]$$
+      </div>
+      <ul>
+        <li><strong>Error Reduction Property:</strong> The worst-case expected error of the $n$-step return shrinks by at least $\gamma^n$ compared to the current estimate: $\max_s \big|\mathbb{E}_\pi[G_{t:t+n} \mid S_t = s] - v_\pi(s)\big| \le \gamma^n \max_s |V_{t+n-1}(s) - v_\pi(s)|$.</li>
+        <li><strong>Example 7.1 (19-State Random Walk):</strong> Across 10 episodes, intermediate $n$ (around $n = 4$) achieves the lowest RMS error; larger $n$ introduces higher variance and requires smaller step-sizes $\alpha$.</li>
+      </ul>
+
+      <details style="margin-top: 0.85rem;">
+        <summary>Implementation Note: The $n$-Step Delay Buffer ($\tau = t - n + 1$)</summary>
+        <p>
+          Because $G_{t:t+n}$ depends on rewards up to $R_{t+n}$ and state $S_{t+n}$, no update can occur during the first $n-1$ steps. At time $t$, we update state $S_\tau$ where $\tau = t - n + 1 \ge 0$, storing recent states and rewards in a circular modulo buffer of size $n+1$ (<code>t % (n + 1)</code>). After episode termination at time $T$, the loop continues until $\tau = T - 1$ to flush the remaining updates.
+        </p>
+      </details>
+    </section>
+
+    <!-- 2. n-STEP SARSA & EXPECTED SARSA -->
+    <section id="sarsa" class="section-box">
+      <h2>2. $n$-Step Sarsa &amp; $n$-Step Expected Sarsa (Sec. 7.2)</h2>
+      <p>
+        Switching from state values $V$ to action values $Q(S_t, A_t)$ enables model-free on-policy control. The $n$-step return for <strong>$n$-Step Sarsa</strong> bootstraps off $Q_{t+n-1}(S_{t+n}, A_{t+n})$:
+      </p>
+      <div class="eq-box">
+        $$G_{t:t+n} \doteq R_{t+1} + \gamma R_{t+2} + \dots + \gamma^{n-1} R_{t+n} + \gamma^n Q_{t+n-1}(S_{t+n}, A_{t+n})$$
+        $$Q_{t+n}(S_t, A_t) \leftarrow Q_{t+n-1}(S_t, A_t) + \alpha \big[ G_{t:t+n} - Q_{t+n-1}(S_t, A_t) \big]$$
+      </div>
+      <div class="grid-2">
+        <div class="mini-card">
+          <h3>Faster Credit Assignment</h3>
+          <p>In a gridworld, 1-step Sarsa only updates the single state–action pair immediately preceding the goal on Episode 1. $n$-step Sarsa immediately propagates the terminal reward backward across an $n$-step trail in a single episode.</p>
+        </div>
+        <div class="mini-card">
+          <h3>$n$-Step Expected Sarsa</h3>
+          <p>Replaces the final sampled action value $Q_{t+n-1}(S_{t+n}, A_{t+n})$ with the exact expected value $\bar{V}_{t+n-1}(S_{t+n}) \doteq \sum_a \pi(a \mid S_{t+n}) Q_{t+n-1}(S_{t+n}, a)$, reducing variance.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. OFF-POLICY LEARNING, CONTROL VARIATES & TREE BACKUP -->
+    <section id="offpolicy" class="section-box">
+      <h2>3. Off-Policy $n$-Step Learning &amp; Tree Backup (Secs. 7.3–7.5)</h2>
+      <p>
+        To learn a target policy $\pi$ from data generated by a behavior policy $b$, we weight the $n$-step update by the truncated <strong>importance-sampling ratio</strong> $\rho_{t:t+n-1}$:
+      </p>
+      <div class="eq-box">
+        $$\rho_{t:h} \doteq \prod_{k=t}^{\min(h, T-1)} \frac{\pi(A_k \mid S_k)}{b(A_k \mid S_k)}, \qquad Q_{t+n}(S_t, A_t) \leftarrow Q_{t+n-1}(S_t, A_t) + \alpha\,\rho_{t+1:t+n}\big[G_{t:t+n} - Q_{t+n-1}(S_t, A_t)\big]$$
+      </div>
+      <ul>
+        <li><strong>Per-Decision Control Variates (Sec. 7.4):</strong> Instead of letting an off-policy step with $\rho_t = 0$ zero out the entire return, control variates recursively blend in the current value estimate $V(S_t)$ to lower variance while remaining unbiased.</li>
+        <li><strong>$n$-Step Tree Backup (Sec. 7.5):</strong> Achieves off-policy multi-step learning <em>without any importance-sampling ratios</em> by taking expectations over all untaken actions at every step along the $n$-step tree:</li>
+      </ul>
+      <div class="eq-box">
+        $$G_{t:t+n} \doteq R_{t+1} + \gamma \sum_{a \neq A_{t+1}} \pi(a \mid S_{t+1}) Q_{t+n-1}(S_{t+1}, a) + \gamma \pi(A_{t+1} \mid S_{t+1}) G_{t+1:t+n}$$
+      </div>
+    </section>
+
+    <!-- 4. UNIFYING ALGORITHM: n-STEP Q(sigma) -->
+    <section id="qsigma" class="section-box">
+      <h2>4. The Unifying Algorithm: $n$-Step $Q(\sigma)$ (Sec. 7.6)</h2>
+      <p>
+        <strong>$n$-Step $Q(\sigma)$</strong> introduces a degree-of-sampling parameter $\sigma_t \in [0, 1]$ at each step—unifying $n$-step Sarsa ($\sigma = 1$), $n$-step Tree Backup ($\sigma = 0$), and $n$-step Expected Sarsa into one framework:
+      </p>
+
+      <table>
+        <thead>
+          <tr><th>Algorithm</th><th>$\sigma$ Setting</th><th>Off-Policy Mechanism</th><th>Backup Shape</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>$n$-Step Sarsa</strong></td><td>$\sigma_t = 1$ (Pure sampling)</td><td>Importance sampling ($\rho$)</td><td>$n$-step vertical trajectory</td></tr>
+          <tr><td><strong>$n$-Step Expected Sarsa</strong></td><td>$\sigma = 1$ (except last step $0$)</td><td>Importance sampling ($\rho$)</td><td>Vertical + expected leaf</td></tr>
+          <tr><td><strong>$n$-Step Tree Backup</strong></td><td>$\sigma_t = 0$ (Pure expectation)</td><td>None required (no $\rho$)</td><td>$n$-step branching tree</td></tr>
+          <tr><td><strong>$n$-Step $Q(\sigma)$</strong></td><td>$\sigma_t \in [0, 1]$ (Dynamic)</td><td>Truncated $\rho$ on sampled steps</td><td>Hybrid sample/expectation tree</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 5. INTERACTIVE VISUALIZATIONS -->
+    <section id="viz" class="section-box">
+      <h2>5. Interactive Chapter 7 Visualizations</h2>
+      <p style="font-size: 0.93rem; color: var(--muted);">
+        Explore how the step horizon $n$ controls the bias–variance trade-off on the 19-State Random Walk and speeds up reward propagation in a Gridworld:
+      </p>
+
+      <div class="sim-tabs">
+        <button class="sim-tab active" onclick="loadNstepSim(this, '../visualizations/nstep_random_walk.html', 'Example 7.1 (19-State Random Walk): Adjust n and α to watch value estimates converge and reproduce the U-shaped RMS Error vs. α curve.')">
+          1. 19-State Random Walk: n-Step TD (Fig. 7.2)
+        </button>
+        <button class="sim-tab" onclick="loadNstepSim(this, '../visualizations/nstep_gridworld_trace.html', 'Section 7.2 (n-Step Sarsa Propagation): Compare 1-step Sarsa vs. n-step Sarsa and watch how n steps of the trajectory update immediately on Episode 1.')">
+          2. n-Step Sarsa Gridworld Trace (Fig. 7.4)
+        </button>
+      </div>
+
+      <p id="nstep-desc" style="font-size: 0.93rem; color: var(--muted); margin-bottom: 0.5rem;">
+        Example 7.1 (19-State Random Walk): Adjust n and α to watch value estimates converge and reproduce the U-shaped RMS Error vs. α curve.
+      </p>
+
+      <iframe id="nstep-frame" class="viz-frame" src="../visualizations/nstep_random_walk.html" title="Interactive Chapter 7 n-Step Bootstrapping Visualization"></iframe>
+      <br />
+      <a id="nstep-full" class="btn" href="../visualizations/nstep_random_walk.html" target="_blank">Open Visualization Fullscreen</a>
+    </section>
+
+    <!-- 6. PYTHON IMPLEMENTATIONS & OUTPUTS -->
+    <section id="code" class="section-box">
+      <h2>6. Python Implementations &amp; Experimental Outputs</h2>
+      <p>
+        Both scripts implement Chapter 7 $n$-step algorithms from scratch in NumPy and Matplotlib. Use the buttons below to toggle between the <strong>Output</strong> (click any plot to open full size) and the <strong>Input Code</strong>:
+      </p>
+
+      <!-- Experiment 1: 19-State Random Walk -->
+      <div class="result-card">
+        <h3>Experiment 1: 19-State Random Walk — RMS Error Across $n$ and $\alpha$ (Fig. 7.2)</h3>
+        <p style="font-size: 0.93rem; color: var(--muted);">
+          Evaluates $n$-step TD over 10 episodes (averaged across 100 runs) for $n \in \{1, 2, 4, 8, 16, 32, 64, 128, 256, 512\}$ and $\alpha \in [0, 1]$, demonstrating why intermediate $n$ outperforms both TD(0) and Monte Carlo.
+        </p>
+
+        <div class="io-tabs">
+          <button class="io-btn active" onclick="toggleIO('ch7-exp1', 'output', this)">📊 View Output</button>
+          <button class="io-btn" onclick="toggleIO('ch7-exp1', 'input', this)">💻 View Input (Python Code)</button>
+        </div>
+
+        <div id="ch7-exp1-output" class="io-panel active">
+          <a href="../assets/images/ch07_nstep_random_walk.png" target="_blank" title="Click to open full-size image">
+            <img class="plot-img" src="../assets/images/ch07_nstep_random_walk.png" alt="19-State Random Walk n-Step TD RMS Error vs Alpha" />
+          </a>
+          <div class="terminal-box">
+            <div class="terminal-header">Terminal Output &bull; python code/ch07_nstep_random_walk.py</div>
+            <div><span class="prompt">$</span> python code/ch07_nstep_random_walk.py</div>
+            <div>19-State Random Walk (10 episodes, 100 runs):</div>
+            <div>n = 1 (TD(0)) Best RMS : <span class="val">0.371</span> at alpha = 0.80</div>
+            <div>n = 4 (Best)  Best RMS : <span class="val">0.292</span> at alpha = 0.40</div>
+            <div>n = 512 (MC)  Best RMS : <span class="val">0.354</span> at alpha = 0.10</div>
+          </div>
+        </div>
+
+        <div id="ch7-exp1-input" class="io-panel">
+          <pre><code># 19-State Random Walk n-Step TD Benchmark (code/ch07_nstep_random_walk.py)
+# Implements the circular delay buffer for arbitrary n, sweeps alpha in [0, 1],
+# and plots average RMS error over the first 10 episodes (reproducing Fig. 7.2).</code></pre>
+          <a class="btn" href="../code/ch07_nstep_random_walk.py" download>Download ch07_nstep_random_walk.py</a>
+        </div>
+      </div>
+
+      <!-- Experiment 2: n-Step Control Comparison -->
+      <div class="result-card">
+        <h3>Experiment 2: $n$-Step Sarsa vs. Tree Backup vs. $Q(\sigma)$ Control Benchmark</h3>
+        <p style="font-size: 0.93rem; color: var(--muted);">
+          Compares convergence speed (episodes to reach goal / average return) of $n$-step Sarsa, $n$-step Tree Backup, and $n$-step $Q(\sigma)$ ($\sigma = 0.5$) across $n = 1, 2, 4, 8$.
+        </p>
+
+        <div class="io-tabs">
+          <button class="io-btn active" onclick="toggleIO('ch7-exp2', 'output', this)">📊 View Output</button>
+          <button class="io-btn" onclick="toggleIO('ch7-exp2', 'input', this)">💻 View Input (Python Code)</button>
+        </div>
+
+        <div id="ch7-exp2-output" class="io-panel active">
+          <a href="../assets/images/ch07_nstep_control.png" target="_blank" title="Click to open full-size image">
+            <img class="plot-img" src="../assets/images/ch07_nstep_control.png" alt="n-Step Sarsa vs Tree Backup vs Q(sigma) Control Comparison" />
+          </a>
+          <div class="terminal-box">
+            <div class="terminal-header">Terminal Output &bull; python code/ch07_nstep_control.py</div>
+            <div><span class="prompt">$</span> python code/ch07_nstep_control.py</div>
+            <div>Gridworld Control (200 episodes, 50 runs, n = 4, eps = 0.1):</div>
+            <div>n-Step Sarsa (sigma = 1.0)       | Avg Return: <span class="val">-24.8</span></div>
+            <div>n-Step Tree Backup (sigma = 0.0) | Avg Return: <span class="val">-22.9</span></div>
+            <div>n-Step Q(sigma = 0.5)            | Avg Return: <span class="val">-21.6</span></div>
+          </div>
+        </div>
+
+        <div id="ch7-exp2-input" class="io-panel">
+          <pre><code># n-Step Control Suite (code/ch07_nstep_control.py)
+# Compares n-step Sarsa, n-step Tree Backup, and n-step Q(sigma)
+# across horizons n = 1, 2, 4, 8 on a tabular gridworld benchmark.</code></pre>
+          <a class="btn" href="../code/ch07_nstep_control.py" download>Download ch07_nstep_control.py</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="chapter-nav">
+      <a class="btn" href="ch06.html">&larr; Previous: Chapter 6</a>
+      <a class="btn" href="ch08.html">Next: Chapter 8 (Planning &amp; Learning) &rarr;</a>
+    </div>
+  </main>
+
+  <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
+
+  <script>
+    function loadNstepSim(btn, url, desc) {
+      document.querySelectorAll('.sim-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('nstep-frame').src = url;
+      document.getElementById('nstep-full').href = url;
+      document.getElementById('nstep-desc').innerText = desc;
+    }
+
+    function toggleIO(expId, mode, btn) {
+      const tabBar = btn.parentElement;
+      tabBar.querySelectorAll('.io-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      document.getElementById(expId + '-output').classList.toggle('active', mode === 'output');
+      document.getElementById(expId + '-input').classList.toggle('active', mode === 'input');
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 17: Frontiers of Reinforcement Learning</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <style>
+    :root { --p3: #5b21b6; --p3-light: #f5f3ff; --p3-border: #c4b5fd; }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.93rem; }
+    th, td { border: 1px solid var(--border); padding: 0.65rem 0.85rem; text-align: left; vertical-align: top; }
+    th { background: var(--p3-light); color: var(--p3); }
+    .eq-box {
+      background: #f8fafc; border-left: 4px solid var(--p3);
+      padding: 0.85rem 1.15rem; margin: 1rem 0; border-radius: 6px; text-align: center;
+      overflow-x: auto;
+    }
+    .real-world {
+      background: linear-gradient(135deg, #f5f3ff, #eff6ff);
+      border: 1px solid var(--p3-border); border-left: 5px solid var(--p3);
+      padding: 1rem 1.2rem; margin: 1rem 0; border-radius: 8px; font-size: 0.94rem;
+    }
+    .real-world strong.rw-title {
+      display: block; color: var(--p3); font-size: 0.96rem; margin-bottom: 0.35rem;
+    }
+    .callout {
+      background: #f1f5f9; border-left: 4px solid var(--primary);
+      padding: 0.9rem 1.15rem; margin: 1rem 0; border-radius: 6px; font-size: 0.94rem;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 0.75rem; }
+    .mini-card {
+      background: var(--bg); border: 1px solid var(--border);
+      border-top: 3px solid var(--p3); border-radius: 8px; padding: 1rem;
+    }
+    .mini-card h3 { font-size: 1.03rem; color: var(--p3); margin-bottom: 0.35rem; }
+    .svg-box {
+      background: #ffffff; border: 1px solid var(--border); border-radius: 10px;
+      padding: 1.1rem; margin: 1.1rem 0; text-align: center; overflow-x: auto;
+    }
+    .svg-caption { font-size: 0.85rem; color: var(--muted); margin-top: 0.45rem; }
+    details {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
+    }
+    summary { font-weight: 600; color: var(--p3); cursor: pointer; }
+    details p, details ul { margin-top: 0.5rem; font-size: 0.93rem; }
+    ul, ol { margin-left: 1.25rem; margin-top: 0.4rem; }
+    li { margin-bottom: 0.35rem; }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <a href="../index.html">RL Project Report 2026</a>
+    <nav>
+      <a href="../index.html">All Chapters</a>
+      <a href="#gvf">GVFs &amp; Auxiliary</a>
+      <a href="#options">Options</a>
+      <a href="#state">POMDPs &amp; State</a>
+      <a href="#rewards">Reward Design</a>
+      <a href="#issues">Open Issues</a>
+      <a href="#future">Future &amp; Map</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <h1>Chapter 17: Frontiers of Reinforcement Learning</h1>
+    <p style="color: var(--muted); margin-bottom: 1.5rem;">
+      Part III: Looking Deeper &bull; Based on Sutton &amp; Barto (2nd Ed.) &bull; Author: Rutuja Gaikar &bull; Guide: Dr. Ajit Kumar
+    </p>
+
+    <!-- 1. GENERAL VALUE FUNCTIONS & AUXILIARY TASKS -->
+    <section id="gvf" class="section-box">
+      <h2>1. General Value Functions &amp; Auxiliary Tasks (Sec. 17.1)</h2>
+      <p>
+        Standard value functions predict only one thing: cumulative future <em>reward</em> $R_t$. <strong>General Value Functions (GVFs)</strong> generalize value functions into a universal language for <em>predictive world knowledge</em>—allowing an agent to predict any arbitrary sensory signal (called a <strong>cumulant</strong> $C_t$) under any target policy $\pi$ and any state-dependent continuation function $\gamma(S_t) \in [0, 1]$:
+      </p>
+      <div class="eq-box">
+        $$v_{\pi, \gamma, c}(s) \doteq \mathbb{E}\!\left[\sum_{k=t+1}^{\infty} \left(\prod_{i=t+1}^{k-1} \gamma(S_i)\right) C_k \;\Bigg\vert{}\; S_t = s,\; A_{t:\infty} \sim \pi\right]$$
+      </div>
+      <ul>
+        <li><strong>The Horde Architecture:</strong> Runs thousands of off-policy GVF learners ("demons") in parallel from a single stream of real experience—answering questions like <em>"If I keep driving straight, how many seconds until my bumper hits a wall?"</em></li>
+        <li><strong>Auxiliary Tasks (Representation Learning):</strong> Training a deep RL agent to simultaneously solve extra GVF prediction tasks (e.g., predicting upcoming pixel changes, depth, or reward onset, as in DeepMind's UNREAL agent) forces the neural network to learn much richer internal state features—dramatically accelerating the main task.</li>
+      </ul>
+
+      <div class="real-world">
+        <strong class="rw-title">Real-World Connection: Knowing the World Beyond Immediate Rewards</strong>
+        Even when you aren't thirsty, you know how long it takes to walk to the kitchen and whether the tap works. GVFs let autonomous robots build that same dense web of predictive knowledge—knowing battery drain, friction, and collision risk—long before a specific task requires it.
+      </div>
+    </section>
+
+    <!-- 2. TEMPORAL ABSTRACTION VIA OPTIONS -->
+    <section id="options" class="section-box">
+      <h2>2. Temporal Abstraction via Options (Sec. 17.2)</h2>
+      <p>
+        Humans do not plan a trip from Mumbai to Delhi by optimizing individual muscle contractions at 60 Hz—we plan hierarchically using macro-skills ("pack bag", "take train", "check into hotel"). In RL, <strong>Options</strong> formalize temporally extended actions as a triple $\omega = \langle \mathcal{I}_\omega, \pi_\omega, \beta_\omega \rangle$:
+      </p>
+      <ul>
+        <li><strong>Initiation Set ($\mathcal{I}_\omega \subseteq \mathcal{S}$):</strong> States where the option is allowed to start.</li>
+        <li><strong>Intra-Option Policy ($\pi_\omega$):</strong> The low-level policy followed while the option is executing.</li>
+        <li><strong>Termination Condition ($\beta_\omega : \mathcal{S} \to [0, 1]$):</strong> Probability that the option terminates upon entering state $s$.</li>
+      </ul>
+
+      <div class="svg-box" aria-label="Hierarchical Options and SMDP Flowchart">
+        <svg viewBox="0 0 680 215" width="100%" style="max-width: 660px; height: auto;">
+          <defs>
+            <marker id="arr17" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#5b21b6" />
+            </marker>
+            <marker id="arr17b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#1e3a8a" />
+            </marker>
+          </defs>
+
+          <!-- High-level SMDP Policy -->
+          <rect x="190" y="14" width="300" height="52" rx="10" fill="#f5f3ff" stroke="#5b21b6" stroke-width="2" />
+          <text x="340" y="36" text-anchor="middle" font-size="12.5" font-weight="700" fill="#5b21b6">High-Level Policy Over Options &mu;(&omega; | s)</text>
+          <text x="340" y="54" text-anchor="middle" font-size="11" fill="#475569">Semi-MDP (SMDP) Planning Level</text>
+
+          <!-- Option 1 -->
+          <rect x="35" y="102" width="260" height="54" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8" />
+          <text x="165" y="124" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">Option &omega;_1: "Exit Room"</text>
+          <text x="165" y="142" text-anchor="middle" font-size="10.5" fill="#334155">Runs &pi;_{&omega;1} until doorway (&beta;_{&omega;1} = 1)</text>
+
+          <!-- Option 2 -->
+          <rect x="385" y="102" width="260" height="54" rx="8" fill="#ecfdf5" stroke="#047857" stroke-width="1.8" />
+          <text x="515" y="124" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">Option &omega;_2: "Go to Charger"</text>
+          <text x="515" y="142" text-anchor="middle" font-size="10.5" fill="#047857">Runs &pi;_{&omega;2} until docked (&beta;_{&omega;2} = 1)</text>
+
+          <!-- Primitive Actions Strip -->
+          <rect x="35" y="176" width="610" height="30" rx="6" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4" />
+          <text x="340" y="196" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0f172a">
+            Primitive Actions (Low-Level Time Steps): a_1 &rarr; a_2 &rarr; a_3 &rarr; ... &rarr; a_k (terminate &beta;) &rarr; a_{k+1} &rarr; ...
+          </text>
+
+          <!-- Arrows -->
+          <path d="M 275 66 L 175 100" fill="none" stroke="#5b21b6" stroke-width="1.8" marker-end="url(#arr17)" />
+          <path d="M 405 66 L 505 100" fill="none" stroke="#5b21b6" stroke-width="1.8" marker-end="url(#arr17)" />
+          <line x1="295" y1="129" x2="383" y2="129" stroke="#1e3a8a" stroke-width="1.8" stroke-dasharray="4,3" marker-end="url(#arr17b)" />
+          <text x="339" y="122" text-anchor="middle" font-size="10" font-weight="600" fill="#1e3a8a">&beta; triggers</text>
+          <line x1="165" y1="156" x2="165" y2="174" stroke="#1e3a8a" stroke-width="1.6" marker-end="url(#arr17b)" />
+          <line x1="515" y1="156" x2="515" y2="174" stroke="#1e3a8a" stroke-width="1.6" marker-end="url(#arr17b)" />
+        </svg>
+        <div class="svg-caption">
+          <strong>Hierarchical RL with Options (Sec. 17.2):</strong> Adding options turns an MDP into a <em>Semi-Markov Decision Process (SMDP)</em> where planning leaps across multi-step subgoals instead of single clock ticks.
+        </div>
+      </div>
+
+      <p>
+        Crucially, agents can learn <strong>option models</strong> (expected cumulative reward and expected termination state) and plan directly at the abstract level—massively accelerating search and transfer across new tasks.
+      </p>
+    </section>
+
+    <!-- 3. OBSERVATIONS AND STATE -->
+    <section id="state" class="section-box">
+      <h2>3. Observations &amp; State: POMDPs, Belief States &amp; PSRs (Sec. 17.3)</h2>
+      <p>
+        Real-world agents almost never observe the full Markov state $S_t$; instead they receive noisy, partial <strong>observations</strong> $O_t$ (making the environment a <strong>Partially Observable MDP — POMDP</strong>). To recover a Markov summary, the agent maintains an internal <strong>state-update function</strong>:
+      </p>
+      <div class="eq-box">
+        $$S_{t+1} = u(S_t, A_t, O_{t+1})$$
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>State Representation Method</th><th>How It Summarizes History</th><th>Strengths &amp; Limitations</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>History Window / Frame Stacking</strong></td>
+            <td>Concatenates the last $k$ observations (e.g., 4 frames in Atari DQN).</td>
+            <td>Simple and fast, but fails when long-term memory is required.</td>
+          </tr>
+          <tr>
+            <td><strong>Bayesian Belief States (POMDP)</strong></td>
+            <td>Maintains a posterior probability distribution $b(s)$ over hidden states.</td>
+            <td>Mathematically exact, but computationally intractable in large domains and requires a known environment model.</td>
+          </tr>
+          <tr>
+            <td><strong>Recurrent Neural Nets (RNN / LSTM)</strong></td>
+            <td>Learns a hidden memory vector $h_t = f(h_{t-1}, A_{t-1}, O_t)$ end-to-end.</td>
+            <td>Scalable and model-free; widely used in modern deep RL and transformers.</td>
+          </tr>
+          <tr>
+            <td><strong>Predictive State Representations (PSRs)</strong></td>
+            <td>Represents state strictly as predictions of future observable <em>tests</em> (action–observation sequences).</td>
+            <td>Grounded purely in observable data (no unobservable latent states needed); closely unified with GVFs.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="real-world">
+        <strong class="rw-title">Real-World Connection: Driving in Heavy Traffic &amp; Poker</strong>
+        A self-driving car cannot see a cyclist hidden behind a bus (partial observability); it must remember that the cyclist entered the blind spot two seconds ago using its internal state-update function.
+      </div>
+    </section>
+
+    <!-- 4. DESIGNING REWARD SIGNALS -->
+    <section id="rewards" class="section-box">
+      <h2>4. Designing Reward Signals (Sec. 17.4)</h2>
+      <p>
+        In theory, the reward signal $R_t$ is given by the environment; in practice, engineers must design it—and poor reward design is one of the hardest failure modes in applied RL.
+      </p>
+
+      <div class="grid-2">
+        <div class="mini-card">
+          <h3>Reward Shaping &amp; Hacking</h3>
+          <p>Sparse rewards (e.g., $+1$ only at the end of a maze) make exploration hard, but naive intermediate rewards cause <strong>reward hacking</strong> (an agent looping forever to farm bonus points). <em>Potential-based shaping</em> $F(s, s') = \gamma \Phi(s') - \Phi(s)$ guides exploration while preserving the exact optimal policy.</p>
+        </div>
+        <div class="mini-card">
+          <h3>Intrinsic Motivation &amp; IRL</h3>
+          <p><strong>Intrinsic rewards</strong> (curiosity, novelty, prediction-error progress) motivate agents to explore even when external rewards are absent. <strong>Inverse RL (IRL)</strong> infers the hidden reward function by observing expert human demonstrations.</p>
+        </div>
+      </div>
+
+      <div class="real-world">
+        <strong class="rw-title">Real-World Connection: The Famous CoastRunners Boat Bug</strong>
+        When an RL agent was trained on the boat-racing game <em>CoastRunners</em> with a reward for hitting turbo-boost pads, it discovered it could score higher by spinning endlessly in a small circle hitting respawning turbos—catching fire and never finishing the race! This illustrates Sutton &amp; Barto's golden rule: <em>reward what you want achieved, not how you think it should be achieved.</em>
+      </div>
+    </section>
+
+    <!-- 5. REMAINING ISSUES -->
+    <section id="issues" class="section-box">
+      <h2>5. Remaining Open Issues in RL (Sec. 17.5)</h2>
+      <ul>
+        <li><strong>Model Learning &amp; Planning at Scale:</strong> How to learn accurate, abstract world models (including option models) that don't compound prediction errors over long horizons.</li>
+        <li><strong>Automatic Feature &amp; Representation Discovery:</strong> Moving beyond fixed architectures so continual agents discover, refine, and prune features throughout their lifetime without catastrophic forgetting.</li>
+        <li><strong>Sample Efficiency &amp; Safe Exploration:</strong> Physical robots and medical/financial systems cannot afford millions of random trial-and-error failures.</li>
+        <li><strong>Multi-Agent &amp; Nonstationary Environments:</strong> When multiple RL agents learn simultaneously, the environment becomes nonstationary from every agent's perspective.</li>
+      </ul>
+    </section>
+
+    <!-- 6. FUTURE OF AI & GRAND UNIFICATION MAP -->
+    <section id="future" class="section-box">
+      <h2>6. RL &amp; the Future of Artificial Intelligence (Sec. 17.6)</h2>
+      <p>
+        Sutton &amp; Barto conclude by placing Reinforcement Learning at the heart of long-term AI: intelligence is fundamentally about an agent learning from continuous interaction to achieve goals. As RL systems grow more capable—from autonomous vehicles and energy grids to foundation-model alignment (RLHF)—technical progress must go hand-in-hand with <strong>AI safety, value alignment, transparency, and responsible societal deployment</strong>.
+      </p>
+
+      <div class="svg-box" aria-label="Grand Unification Map of Sutton and Barto Parts I, II, and III">
+        <svg viewBox="0 0 680 230" width="100%" style="max-width: 660px; height: auto;">
+          <defs>
+            <marker id="arr17g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#334155" />
+            </marker>
+          </defs>
+
+          <!-- Part I -->
+          <rect x="14" y="24" width="196" height="148" rx="10" fill="#eff6ff" stroke="#1e3a8a" stroke-width="2" />
+          <text x="112" y="48" text-anchor="middle" font-size="12.5" font-weight="800" fill="#1e3a8a">PART I: TABULAR</text>
+          <text x="112" y="66" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d4ed8">Chapters 1 – 8</text>
+          <text x="112" y="92" text-anchor="middle" font-size="10.5" fill="#334155">&bull; Bandits &amp; MDPs</text>
+          <text x="112" y="110" text-anchor="middle" font-size="10.5" fill="#334155">&bull; DP, Monte Carlo, TD</text>
+          <text x="112" y="128" text-anchor="middle" font-size="10.5" fill="#334155">&bull; n-Step Bootstrapping</text>
+          <text x="112" y="146" text-anchor="middle" font-size="10.5" fill="#334155">&bull; Dyna-Q &amp; MCTS</text>
+
+          <!-- Part II -->
+          <rect x="242" y="24" width="196" height="148" rx="10" fill="#ecfdf5" stroke="#047857" stroke-width="2" />
+          <text x="340" y="48" text-anchor="middle" font-size="12.5" font-weight="800" fill="#065f46">PART II: APPROX.</text>
+          <text x="340" y="66" text-anchor="middle" font-size="10.5" font-weight="600" fill="#047857">Chapters 9 – 13</text>
+          <text x="340" y="92" text-anchor="middle" font-size="10.5" fill="#334155">&bull; Linear, Fourier, Tiles</text>
+          <text x="340" y="110" text-anchor="middle" font-size="10.5" fill="#334155">&bull; Average Reward Control</text>
+          <text x="340" y="128" text-anchor="middle" font-size="10.5" fill="#334155">&bull; Deadly Triad &amp; GTD/ETD</text>
+          <text x="340" y="146" text-anchor="middle" font-size="10.5" fill="#334155">&bull; Traces &amp; Policy Gradients</text>
+
+          <!-- Part III -->
+          <rect x="470" y="24" width="196" height="148" rx="10" fill="#f5f3ff" stroke="#5b21b6" stroke-width="2" />
+          <text x="568" y="48" text-anchor="middle" font-size="12.5" font-weight="800" fill="#5b21b6">PART III: DEEPER</text>
+          <text x="568" y="66" text-anchor="middle" font-size="10.5" font-weight="600" fill="#7c3aed">Chapters 14 – 17</text>
+          <text x="568" y="92" text-anchor="middle" font-size="10.5" fill="#334155">&bull; Psychology &amp; Habits</text>
+          <text x="568" y="110" text-anchor="middle" font-size="10.5" fill="#334155">&bull; Dopamine &amp; Basal Ganglia</text>
+          <text x="568" y="128" text-anchor="middle" font-size="10.5" fill="#334155">&bull; DQN, AlphaGo &amp; Web RL</text>
+          <text x="568" y="146" text-anchor="middle" font-size="10.5" fill="#334155">&bull; GVFs, Options &amp; POMDPs</text>
+
+          <!-- Connecting arrows -->
+          <line x1="210" y1="98" x2="240" y2="98" stroke="#334155" stroke-width="2" marker-end="url(#arr17g)" />
+          <line x1="438" y1="98" x2="468" y2="98" stroke="#334155" stroke-width="2" marker-end="url(#arr17g)" />
+
+          <!-- Bottom unifying bar -->
+          <rect x="14" y="190" width="652" height="30" rx="6" fill="#0f172a" />
+          <text x="340" y="210" text-anchor="middle" font-size="11.5" font-weight="700" fill="#f8fafc">
+            Core Unifying Principle: Generalized Policy Iteration (GPI) + Learning from Interaction
+          </text>
+        </svg>
+        <div class="svg-caption">
+          <strong>Complete Report Synthesis:</strong> From exact tabular foundations (Part I) to scalable function approximation (Part II) to biological, real-world, and frontier intelligence (Part III).
+        </div>
+      </div>
+    </section>
+
+    <div class="chapter-nav">
+      <a class="btn" href="ch16.html">&larr; Previous: Chapter 16</a>
+      <a class="btn" href="../index.html">Back to Full Report Home &rarr;</a>
+    </div>
+  </main>
+
+  <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
+</body>
+</html>

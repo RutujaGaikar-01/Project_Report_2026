@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bandit Parameter Study (Sutton & Barto Figure 2.6)</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --red: #dc2626;
+      --green: #16a34a;
+      --blue: #2563eb;
+      --dark: #0f172a;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 960px;
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+    }
+
+    h1 { margin: 0 0 6px; font-size: 1.42rem; }
+    .subtitle { margin: 0 0 18px; color: var(--muted); font-size: 0.92rem; }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+    }
+
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    button {
+      padding: 8px 14px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.86rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-reset { background: #e2e8f0; color: var(--text); }
+
+    select {
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .status-text {
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    /* Progress Bar */
+    .progress-wrap {
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 16px;
+      display: none;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--blue);
+      transition: width 0.12s;
+    }
+
+    /* Chart Card */
+    .chart-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+    .chart-wrap {
+      position: relative;
+      height: 360px;
+      width: 100%;
+    }
+
+    /* Sweet-Spot Summary Cards */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    @media (max-width: 720px) {
+      .summary-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .summary-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-top: 4px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .summary-card.c-red { border-top-color: var(--red); }
+    .summary-card.c-green { border-top-color: var(--green); }
+    .summary-card.c-blue { border-top-color: var(--blue); }
+    .summary-card.c-dark { border-top-color: var(--dark); }
+
+    .s-title { font-size: 0.82rem; font-weight: 700; margin-bottom: 4px; }
+    .s-peak { font-size: 1.05rem; font-weight: 700; color: var(--text); }
+    .s-note { font-size: 0.76rem; color: var(--muted); margin-top: 3px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📊 Parameter Study: 10-Armed Bandit (Figure 2.6)</h1>
+    <p class="subtitle">
+      Average reward over the first 1,000 steps as a function of each algorithm's hyperparameter. Notice the classic inverted-U curve: too little exploration gets stuck; too much wastes steps.
+    </p>
+
+    <div class="toolbar">
+      <div class="btn-group">
+        <button class="btn-primary" id="simBtn" onclick="runLiveStudy()">▶ Run Live Monte Carlo</button>
+        <select id="runsSelect" title="Number of independent 10-armed bandit runs per point">
+          <option value="25">25 runs / point (Fast)</option>
+          <option value="50" selected>50 runs / point (Balanced)</option>
+          <option value="100">100 runs / point (Smooth)</option>
+        </select>
+        <button class="btn-reset" id="benchBtn" onclick="loadBenchmark()">Load Textbook Benchmark</button>
+      </div>
+      <div class="status-text" id="statusText">Showing: Textbook Benchmark (2,000 runs)</div>
+    </div>
+
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-wrap">
+        <canvas id="studyChart"></canvas>
+      </div>
+    </div>
+
+    <div class="summary-grid">
+      <div class="summary-card c-red">
+        <div class="s-title">ε-Greedy (Sample-Avg)</div>
+        <div class="s-peak" id="peakEG">Peak: 1.32 @ ε = 1/16</div>
+        <div class="s-note">Simple baseline; degrades quickly when ε ≥ 1/4.</div>
+      </div>
+      <div class="summary-card c-green">
+        <div class="s-title">Gradient Bandit (α)</div>
+        <div class="s-peak" id="peakGB">Peak: 1.38 @ α = 1/8</div>
+        <div class="s-note">Smooth softmax preferences with reward baseline.</div>
+      </div>
+      <div class="summary-card c-blue">
+        <div class="s-title">UCB (c)</div>
+        <div class="s-peak" id="peakUCB">Peak: 1.48 @ c = 1</div>
+        <div class="s-note">Highest peak reward; explores uncertain arms first.</div>
+      </div>
+      <div class="summary-card c-dark">
+        <div class="s-title">Optimistic Init (Q₀)</div>
+        <div class="s-peak" id="peakOPT">Peak: 1.43 @ Q₀ = 2</div>
+        <div class="s-note">Greedy with α = 0.1; early optimism forces exploration.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const LABELS = ["1/128", "1/64", "1/32", "1/16", "1/8", "1/4", "1/2", "1", "2", "4"];
+    const PARAMS = [1/128, 1/64, 1/32, 1/16, 1/8, 1/4, 1/2, 1, 2, 4];
+
+    // Sutton & Barto Fig. 2.6 reference curves (2,000-run averages over 1,000 steps)
+    const BENCHMARK = {
+      egreedy:  [1.15, 1.24, 1.30, 1.32, 1.28, 1.15, null, null, null, null],
+      gradient: [null, null, 1.22, 1.32, 1.38, 1.36, 1.32, 1.24, 1.12, 0.96],
+      ucb:      [null, null, null, 1.28, 1.34, 1.40, 1.45, 1.48, 1.45, 1.34],
+      opt:      [null, null, null, null, null, 1.26, 1.33, 1.40, 1.43, 1.39]
+    };
+
+    let chart = null;
+
+    function randn() {
+      let u = 0, v = 0;
+      while (u === 0) u = Math.random();
+      while (v === 0) v = Math.random();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    function argMax(arr) {
+      let bestVal = -Infinity, bestIdx = 0;
+      for (let i = 0; i < arr.length; i++) {
+        if (arr[i] > bestVal) { bestVal = arr[i]; bestIdx = i; }
+      }
+      return bestIdx;
+    }
+
+    function simulatePoint(algo, pVal, runs, steps = 1000) {
+      const K = 10;
+      let totalRewardAll = 0;
+
+      for (let r = 0; r < runs; r++) {
+        const qTrue = new Float64Array(K);
+        for (let a = 0; a < K; a++) qTrue[a] = randn();
+
+        const Q = new Float64Array(K);
+        const N = new Int32Array(K);
+        const H = new Float64Array(K);
+        if (algo === "opt") Q.fill(pVal);
+
+        let avgR = 0;
+
+        for (let t = 1; t <= steps; t++) {
+          let action = 0;
+
+          if (algo === "egreedy") {
+            if (Math.random() < pVal) action = Math.floor(Math.random() * K);
+            else action = argMax(Q);
+          } else if (algo === "opt") {
+            action = argMax(Q);
+          } else if (algo === "ucb") {
+            let bestScore = -Infinity;
+            for (let a = 0; a < K; a++) {
+              if (N[a] === 0) { action = a; break; }
+              const score = Q[a] + pVal * Math.sqrt(Math.log(t) / N[a]);
+              if (score > bestScore) { bestScore = score; action = a; }
+            }
+          } else if (algo === "gradient") {
+            let maxH = -Infinity;
+            for (let a = 0; a < K; a++) if (H[a] > maxH) maxH = H[a];
+            let sumExp = 0;
+            const probs = new Float64Array(K);
+            for (let a = 0; a < K; a++) {
+              probs[a] = Math.exp(H[a] - maxH);
+              sumExp += probs[a];
+            }
+            let u = Math.random() * sumExp;
+            action = K - 1;
+            for (let a = 0; a < K; a++) {
+              u -= probs[a];
+              if (u <= 0) { action = a; break; }
+            }
+
+            const reward = qTrue[action] + randn();
+            totalRewardAll += reward;
+            avgR += (reward - avgR) / t;
+            for (let a = 0; a < K; a++) {
+              const pi = probs[a] / sumExp;
+              H[a] += pVal * (reward - avgR) * ((a === action ? 1 : 0) - pi);
+            }
+            continue;
+          }
+
+          const reward = qTrue[action] + randn();
+          totalRewardAll += reward;
+          N[action]++;
+          if (algo === "opt") {
+            Q[action] += 0.1 * (reward - Q[action]);
+          } else {
+            Q[action] += (reward - Q[action]) / N[action];
+          }
+        }
+      }
+
+      return Number((totalRewardAll / (runs * steps)).toFixed(3));
+    }
+
+    function updatePeakCards(data) {
+      const specs = [
+        { key: "egreedy", id: "peakEG", sym: "ε" },
+        { key: "gradient", id: "peakGB", sym: "α" },
+        { key: "ucb", id: "peakUCB", sym: "c" },
+        { key: "opt", id: "peakOPT", sym: "Q₀" }
+      ];
+
+      for (const s of specs) {
+        let bestVal = -Infinity, bestIdx = -1;
+        data[s.key].forEach((v, i) => {
+          if (v !== null && v > bestVal) { bestVal = v; bestIdx = i; }
+        });
+        if (bestIdx >= 0) {
+          document.getElementById(s.id).textContent =
+            `Peak: ${bestVal.toFixed(2)} @ ${s.sym} = ${LABELS[bestIdx]}`;
+        }
+      }
+    }
+
+    function renderChart(data) {
+      if (chart) chart.destroy();
+
+      chart = new Chart(document.getElementById("studyChart"), {
+        type: "line",
+        data: {
+          labels: LABELS,
+          datasets: [
+            {
+              label: "ε-Greedy (ε)",
+              data: data.egreedy,
+              borderColor: "#dc2626",
+              backgroundColor: "#dc2626",
+              borderWidth: 2.5,
+              pointRadius: 4,
+              tension: 0.25
+            },
+            {
+              label: "Gradient Bandit (α)",
+              data: data.gradient,
+              borderColor: "#16a34a",
+              backgroundColor: "#16a34a",
+              borderWidth: 2.5,
+              pointRadius: 4,
+              tension: 0.25
+            },
+            {
+              label: "UCB (c)",
+              data: data.ucb,
+              borderColor: "#2563eb",
+              backgroundColor: "#2563eb",
+              borderWidth: 2.5,
+              pointRadius: 4,
+              tension: 0.25
+            },
+            {
+              label: "Optimistic Greedy α=0.1 (Q₀)",
+              data: data.opt,
+              borderColor: "#0f172a",
+              backgroundColor: "#0f172a",
+              borderWidth: 2.5,
+              pointRadius: 4,
+              tension: 0.25
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          scales: {
+            x: {
+              title: {
+                display: true,
+                text: "Hyperparameter Value  (ε,  α,  c,  Q₀)  —  Log₂ Scale",
+                font: { size: 12, weight: "bold" }
+              },
+              grid: { color: "#e2e8f0" }
+            },
+            y: {
+              min: 0.9,
+              max: 1.55,
+              title: {
+                display: true,
+                text: "Average Reward Over First 1,000 Steps",
+                font: { size: 12, weight: "bold" }
+              },
+              grid: { color: "#e2e8f0" }
+            }
+          },
+          plugins: {
+            legend: { position: "top", labels: { boxWidth: 14, font: { size: 12 } } },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(3)}`
+              }
+            }
+          }
+        }
+      });
+
+      updatePeakCards(data);
+    }
+
+    function loadBenchmark() {
+      renderChart(BENCHMARK);
+      document.getElementById("statusText").textContent = "Showing: Textbook Benchmark (2,000 runs)";
+    }
+
+    function runLiveStudy() {
+      const runs = Number(document.getElementById("runsSelect").value);
+      const simBtn = document.getElementById("simBtn");
+      const benchBtn = document.getElementById("benchBtn");
+      const progWrap = document.getElementById("progressWrap");
+      const progFill = document.getElementById("progressFill");
+      const status = document.getElementById("statusText");
+
+      simBtn.disabled = true;
+      benchBtn.disabled = true;
+      progWrap.style.display = "block";
+      progFill.style.width = "0%";
+
+      const liveData = {
+        egreedy: new Array(10).fill(null),
+        gradient: new Array(10).fill(null),
+        ucb: new Array(10).fill(null),
+        opt: new Array(10).fill(null)
+      };
+
+      // Build task queue matching Figure 2.6 parameter ranges
+      const tasks = [];
+      for (let i = 0; i <= 5; i++) tasks.push({ algo: "egreedy", i });
+      for (let i = 2; i <= 9; i++) tasks.push({ algo: "gradient", i });
+      for (let i = 3; i <= 9; i++) tasks.push({ algo: "ucb", i });
+      for (let i = 5; i <= 9; i++) tasks.push({ algo: "opt", i });
+
+      let idx = 0;
+      function nextTask() {
+        if (idx >= tasks.length) {
+          renderChart(liveData);
+          status.textContent = `Showing: Live Monte Carlo (${runs} runs × 1,000 steps)`;
+          simBtn.disabled = false;
+          benchBtn.disabled = false;
+          progWrap.style.display = "none";
+          return;
+        }
+
+        const t = tasks[idx];
+        liveData[t.algo][t.i] = simulatePoint(t.algo, PARAMS[t.i], runs, 1000);
+        idx++;
+
+        const pct = Math.round((idx / tasks.length) * 100);
+        progFill.style.width = `${pct}%`;
+        status.textContent = `Simulating ${t.algo.toUpperCase()} (${LABELS[t.i]})... ${pct}%`;
+
+        setTimeout(nextTask, 0);
+      }
+
+      nextTask();
+    }
+
+    loadBenchmark();
+  </script>
+</body>
+</html>

@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RL Example 1: Mobile Trash-Collecting Robot</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 860px;
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+    }
+
+    h1 { margin: 0 0 6px; font-size: 1.4rem; }
+    .subtitle { margin: 0 0 20px; color: var(--muted); font-size: 0.92rem; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 720px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    /* 5x5 Room Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      background: #e2e8f0;
+      padding: 8px;
+      border-radius: 10px;
+      aspect-ratio: 1 / 1;
+    }
+
+    .cell {
+      background: #ffffff;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.6rem;
+      position: relative;
+      transition: background 0.2s;
+    }
+
+    .cell.charger { background: #dcfce7; border: 2px solid #86efac; }
+    .cell.robot { background: #dbeafe; border: 2px solid var(--primary); }
+    .cell.dead { background: #fee2e2; border: 2px solid var(--danger); }
+
+    /* Stats & Controls */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .stat-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; }
+    .stat-value { font-size: 1.25rem; font-weight: 700; margin-top: 2px; }
+
+    .battery-wrap { margin-bottom: 16px; }
+    .battery-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .battery-bar {
+      height: 14px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .battery-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--success);
+      transition: width 0.25s, background 0.25s;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    button {
+      padding: 8px 14px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    .btn-search { background: var(--primary); color: #fff; }
+    .btn-recharge { background: var(--success); color: #fff; }
+    .btn-wait { background: #64748b; color: #fff; }
+    .btn-auto { background: #7c3aed; color: #fff; }
+    .btn-reset { background: #e2e8f0; color: var(--text); }
+
+    .policy-box {
+      background: #f1f5f9;
+      padding: 12px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-size: 0.88rem;
+    }
+    .policy-box input { width: 100%; margin-top: 6px; }
+
+    .log {
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.8rem;
+      padding: 12px;
+      border-radius: 8px;
+      height: 130px;
+      overflow-y: auto;
+      line-height: 1.5;
+    }
+    .log .pos { color: #4ade80; }
+    .log .neg { color: #f87171; }
+    .log .info { color: #93c5fd; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🤖 Mobile Trash-Collecting Robot</h1>
+    <p class="subtitle">
+      Balance collecting trash (+10) against battery drain. Running out of battery away from the charger triggers a rescue penalty (-30).
+    </p>
+
+    <div class="layout">
+      <!-- Environment Grid -->
+      <div class="grid" id="grid"></div>
+
+      <!-- Dashboard -->
+      <div>
+        <div class="stats">
+          <div class="stat-box">
+            <div class="stat-label">Total Reward</div>
+            <div class="stat-value" id="reward">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Trash Collected</div>
+            <div class="stat-value" id="trashCount">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Steps</div>
+            <div class="stat-value" id="steps">0</div>
+          </div>
+        </div>
+
+        <div class="battery-wrap">
+          <div class="battery-header">
+            <span>Battery Level</span>
+            <span id="batteryText">100%</span>
+          </div>
+          <div class="battery-bar">
+            <div class="battery-fill" id="batteryFill"></div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button class="btn-search" onclick="step('search')">Search</button>
+          <button class="btn-recharge" onclick="step('recharge')">Go Recharge</button>
+          <button class="btn-wait" onclick="step('wait')">Wait</button>
+          <button class="btn-auto" id="autoBtn" onclick="toggleAuto()">▶ Auto-Pilot</button>
+          <button class="btn-reset" onclick="resetSim()">Reset</button>
+        </div>
+
+        <div class="policy-box">
+          <label for="threshold">
+            <strong>Auto-Pilot Policy:</strong> Return to charger when battery ≤ <span id="threshVal">35</span>%
+          </label>
+          <input type="range" id="threshold" min="10" max="80" step="5" value="35"
+                 oninput="document.getElementById('threshVal').textContent = this.value" />
+        </div>
+
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SIZE = 5;
+    const CHARGER = { x: 0, y: 0 };
+
+    let robot = { x: 0, y: 0 };
+    let battery = 100;
+    let totalReward = 0;
+    let trashCollected = 0;
+    let steps = 0;
+    let trash = [];
+    let autoTimer = null;
+
+    function spawnTrash(count = 4) {
+      while (trash.length < count) {
+        const x = Math.floor(Math.random() * SIZE);
+        const y = Math.floor(Math.random() * SIZE);
+        const isCharger = x === CHARGER.x && y === CHARGER.y;
+        const isRobot = x === robot.x && y === robot.y;
+        const exists = trash.some(t => t.x === x && t.y === y);
+        if (!isCharger && !isRobot && !exists) trash.push({ x, y });
+      }
+    }
+
+    function addLog(msg, cls = "info") {
+      const log = document.getElementById("log");
+      log.innerHTML = `<div class="${cls}">[Step ${steps}] ${msg}</div>` + log.innerHTML;
+    }
+
+    function moveToward(target) {
+      if (robot.x < target.x) robot.x++;
+      else if (robot.x > target.x) robot.x--;
+      else if (robot.y < target.y) robot.y++;
+      else if (robot.y > target.y) robot.y--;
+    }
+
+    function getNearestTrash() {
+      let best = trash[0];
+      let minDist = Infinity;
+      for (const t of trash) {
+        const d = Math.abs(t.x - robot.x) + Math.abs(t.y - robot.y);
+        if (d < minDist) { minDist = d; best = t; }
+      }
+      return best;
+    }
+
+    function step(action) {
+      steps++;
+      let r = 0;
+
+      if (action === "search") {
+        const target = getNearestTrash();
+        moveToward(target);
+        battery = Math.max(0, battery - 15);
+
+        const idx = trash.findIndex(t => t.x === robot.x && t.y === robot.y);
+        if (idx !== -1) {
+          trash.splice(idx, 1);
+          trashCollected++;
+          r += 10;
+          spawnTrash(4);
+          addLog(`Action: SEARCH → Collected trash! (+10 reward, Battery: ${battery}%)`, "pos");
+        } else {
+          addLog(`Action: SEARCH → Moving to trash (0 reward, Battery: ${battery}%)`, "info");
+        }
+      } else if (action === "recharge") {
+        if (robot.x === CHARGER.x && robot.y === CHARGER.y) {
+          battery = 100;
+          addLog(`Action: RECHARGE → Battery full (100%)`, "pos");
+        } else {
+          moveToward(CHARGER);
+          battery = Math.max(0, battery - 8);
+          if (robot.x === CHARGER.x && robot.y === CHARGER.y) {
+            battery = 100;
+            addLog(`Action: RECHARGE → Docked & recharged to 100%`, "pos");
+          } else {
+            addLog(`Action: RECHARGE → Heading to dock (Battery: ${battery}%)`, "info");
+          }
+        }
+      } else if (action === "wait") {
+        battery = Math.max(0, battery - 2);
+        r += 1;
+        addLog(`Action: WAIT → Conserved energy (+1 reward, Battery: ${battery}%)`, "info");
+      }
+
+      // Rescue penalty if battery hits 0 away from charger
+      if (battery <= 0 && !(robot.x === CHARGER.x && robot.y === CHARGER.y)) {
+        r -= 30;
+        addLog(`BATTERY DEPLETED! Human rescue required (-30 reward). Returned to dock.`, "neg");
+        robot = { x: CHARGER.x, y: CHARGER.y };
+        battery = 100;
+      }
+
+      totalReward += r;
+      render();
+    }
+
+    function toggleAuto() {
+      const btn = document.getElementById("autoBtn");
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        btn.textContent = "▶ Auto-Pilot";
+      } else {
+        btn.textContent = "⏸ Pause";
+        autoTimer = setInterval(() => {
+          const threshold = Number(document.getElementById("threshold").value);
+          if (battery <= threshold) step("recharge");
+          else step("search");
+        }, 450);
+      }
+    }
+
+    function render() {
+      const grid = document.getElementById("grid");
+      grid.innerHTML = "";
+
+      for (let y = 0; y < SIZE; y++) {
+        for (let x = 0; x < SIZE; x++) {
+          const cell = document.createElement("div");
+          cell.className = "cell";
+
+          const isCharger = x === CHARGER.x && y === CHARGER.y;
+          const isRobot = x === robot.x && y === robot.y;
+          const hasTrash = trash.some(t => t.x === x && t.y === y);
+
+          if (isCharger) cell.classList.add("charger");
+          if (isRobot) cell.classList.add("robot");
+
+          if (isRobot) cell.textContent = "🤖";
+          else if (isCharger) cell.textContent = "⚡";
+          else if (hasTrash) cell.textContent = "🗑️";
+
+          grid.appendChild(cell);
+        }
+      }
+
+      document.getElementById("reward").textContent = totalReward;
+      document.getElementById("trashCount").textContent = trashCollected;
+      document.getElementById("steps").textContent = steps;
+      document.getElementById("batteryText").textContent = `${battery}%`;
+
+      const fill = document.getElementById("batteryFill");
+      fill.style.width = `${battery}%`;
+      fill.style.background = battery > 50 ? "#16a34a" : battery > 25 ? "#d97706" : "#dc2626";
+    }
+
+    function resetSim() {
+      if (autoTimer) toggleAuto();
+      robot = { x: 0, y: 0 };
+      battery = 100;
+      totalReward = 0;
+      trashCollected = 0;
+      steps = 0;
+      trash = [];
+      spawnTrash(4);
+      document.getElementById("log").innerHTML = "";
+      addLog("Simulation initialized. Choose an action or start Auto-Pilot.", "info");
+      render();
+    }
+
+    resetSim();
+  </script>
+</body>
+</html>

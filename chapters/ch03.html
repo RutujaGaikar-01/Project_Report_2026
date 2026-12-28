@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 3: Finite Markov Decision Processes</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <style>
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.93rem; }
+    th, td { border: 1px solid var(--border); padding: 0.6rem 0.8rem; text-align: left; }
+    th { background: #eff6ff; color: var(--primary); }
+    .eq-box {
+      background: #f1f5f9; border-left: 4px solid var(--accent);
+      padding: 0.85rem 1.15rem; margin: 1rem 0; border-radius: 6px; text-align: center;
+      overflow-x: auto;
+    }
+    .callout {
+      background: #f1f5f9; border-left: 4px solid var(--primary);
+      padding: 0.9rem 1.15rem; margin: 1rem 0; border-radius: 6px; font-size: 0.94rem;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 0.75rem; }
+    .mini-card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; }
+    .mini-card h3 { font-size: 1.02rem; color: var(--primary); margin-bottom: 0.35rem; }
+    .result-card {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 1.25rem; margin-top: 1.25rem;
+    }
+    .result-card h3 { font-size: 1.08rem; color: var(--primary); margin-bottom: 0.35rem; }
+    .plot-img {
+      width: 100%; max-width: 820px; display: block; margin: 0.9rem auto;
+      border-radius: 8px; border: 1px solid var(--border); background: #fff;
+      cursor: zoom-in; transition: transform 0.15s ease;
+    }
+    .plot-img:hover { transform: scale(1.01); }
+    .terminal-box {
+      background: #0f172a; color: #e2e8f0; border-radius: 8px;
+      padding: 0.9rem 1.1rem; margin: 0.85rem 0;
+      font-family: Consolas, "Courier New", monospace; font-size: 0.86rem;
+      line-height: 1.55; overflow-x: auto; border: 1px solid #334155;
+    }
+    .terminal-header {
+      color: #94a3b8; font-size: 0.78rem; text-transform: uppercase;
+      letter-spacing: 0.05em; margin-bottom: 0.45rem;
+      border-bottom: 1px solid #1e293b; padding-bottom: 0.35rem;
+    }
+    .terminal-box .prompt { color: #38bdf8; }
+    .terminal-box .val { color: #4ade80; font-weight: 600; }
+    .sim-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 0.75rem; }
+    .sim-tab {
+      padding: 0.5rem 0.9rem; border: 1px solid var(--border); border-radius: 6px;
+      background: var(--bg); color: var(--text); font-weight: 600; font-size: 0.88rem;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .sim-tab:hover { border-color: var(--accent); color: var(--accent); }
+    .sim-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .io-tabs { display: flex; gap: 0.5rem; margin: 0.85rem 0; }
+    .io-btn {
+      padding: 0.45rem 0.9rem; border: 1px solid var(--border); border-radius: 6px;
+      background: #fff; color: var(--text); font-weight: 600; font-size: 0.85rem;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .io-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .io-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .io-panel { display: none; }
+    .io-panel.active { display: block; }
+    ul, ol { margin-left: 1.25rem; margin-top: 0.4rem; }
+    li { margin-bottom: 0.35rem; }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <a href="../index.html">RL Project Report 2026</a>
+    <nav>
+      <a href="../index.html">All Chapters</a>
+      <a href="#interface">MDP Dynamics</a>
+      <a href="#returns">Returns &amp; Episodes</a>
+      <a href="#bellman">Bellman Equations</a>
+      <a href="#viz">Visualizations</a>
+      <a href="#code">Python Results</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <h1>Chapter 3: Finite Markov Decision Processes</h1>
+    <p style="color: var(--muted); margin-bottom: 1.5rem;">
+      Based on Sutton &amp; Barto (2nd Ed.) &bull; Author: Rutuja Gaikar &bull; Guide: Dr. Ajit Kumar
+    </p>
+
+    <!-- 1. AGENT-ENVIRONMENT INTERFACE & DYNAMICS -->
+    <section id="interface" class="section-box">
+      <h2>1. The Agent–Environment Interface &amp; MDP Dynamics</h2>
+      <p>
+        A <strong>Finite Markov Decision Process (MDP)</strong> formalizes sequential decision making where actions affect both immediate rewards and subsequent states. At each discrete time step $t = 0, 1, 2, \dots$, the agent observes state $S_t \in \mathcal{S}$, takes action $A_t \in \mathcal{A}(S_t)$, receives reward $R_{t+1} \in \mathcal{R} \subset \mathbb{R}$, and transitions to $S_{t+1}$, generating a trajectory:
+      </p>
+      <div class="eq-box">
+        $$S_0, A_0, R_1, S_1, A_1, R_2, S_2, A_2, R_3, \dots$$
+      </div>
+      <p>
+        Under the <strong>Markov property</strong>, the environment's dynamics depend only on the immediately preceding state and action, completely specified by the four-argument dynamics function $p$:
+      </p>
+      <div class="eq-box">
+        $$p(s', r \mid s, a) \doteq \Pr\{S_t = s', R_t = r \mid S_{t-1} = s, A_{t-1} = a\}, \qquad \sum_{s' \in \mathcal{S}} \sum_{r \in \mathcal{R}} p(s', r \mid s, a) = 1$$
+      </div>
+      <p>From $p(s', r \mid s, a)$, we can derive state-transition probabilities and expected rewards:</p>
+      <ul>
+        <li><strong>State-transition probabilities:</strong> $p(s' \mid s, a) = \sum_{r \in \mathcal{R}} p(s', r \mid s, a)$</li>
+        <li><strong>Expected state–action reward:</strong> $r(s, a) = \sum_{r \in \mathcal{R}} r \sum_{s' \in \mathcal{S}} p(s', r \mid s, a)$</li>
+      </ul>
+
+      <h3 style="color: var(--primary); margin-top: 1.15rem;">Example 3.3: Recycling Robot Dynamics</h3>
+      <p style="font-size: 0.93rem; color: var(--muted);">
+        A mobile robot collects empty cans with battery states $\mathcal{S} = \{\text{high}, \text{low}\}$ and actions $\mathcal{A}(\text{high}) = \{\text{search}, \text{wait}\}$, $\mathcal{A}(\text{low}) = \{\text{search}, \text{wait}, \text{recharge}\}$:
+      </p>
+      <table>
+        <thead>
+          <tr><th>State ($s$)</th><th>Action ($a$)</th><th>Next State ($s'$)</th><th>$p(s' \mid s, a)$</th><th>Expected Reward $r(s, a, s')$</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>high</td><td>search</td><td>high</td><td>$\alpha$</td><td>$r_{\text{search}}$</td></tr>
+          <tr><td>high</td><td>search</td><td>low</td><td>$1 - \alpha$</td><td>$r_{\text{search}}$</td></tr>
+          <tr><td>low</td><td>search</td><td>high (rescued)</td><td>$1 - \beta$</td><td>$-3$</td></tr>
+          <tr><td>low</td><td>search</td><td>low</td><td>$\beta$</td><td>$r_{\text{search}}$</td></tr>
+          <tr><td>high / low</td><td>wait</td><td>high / low</td><td>$1$</td><td>$r_{\text{wait}}$</td></tr>
+          <tr><td>low</td><td>recharge</td><td>high</td><td>$1$</td><td>$0$</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 2. GOALS, REWARDS, RETURNS & UNIFIED NOTATION -->
+    <section id="returns" class="section-box">
+      <h2>2. Goals, Rewards, Returns &amp; Unified Notation</h2>
+      <div class="callout">
+        <strong>The Reward Hypothesis:</strong> All of what we mean by goals and purposes can be well thought of as the maximization of the expected value of the cumulative sum of a received scalar signal (called reward). <em>Rewards communicate what you want achieved, not how to achieve it.</em>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>Task Type</th><th>Structure</th><th>Return Formulation ($G_t$)</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Episodic Tasks</strong></td>
+            <td>Ends at a terminal state $S_T$ (e.g., chess, maze, episodic CartPole)</td>
+            <td>$G_t \doteq R_{t+1} + R_{t+2} + \dots + R_T$</td>
+          </tr>
+          <tr>
+            <td><strong>Continuing Tasks</strong></td>
+            <td>Runs indefinitely ($T = \infty$); uses discount rate $0 \le \gamma < 1$</td>
+            <td>$G_t \doteq \sum_{k=0}^{\infty} \gamma^k R_{t+k+1}$</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>
+        By treating episode termination as entering a special <em>absorbing state</em> that loops to itself with reward $0$, both episodic and continuing tasks unify into a single recursive return formula:
+      </p>
+      <div class="eq-box">
+        $$G_t \doteq \sum_{k=t+1}^{T} \gamma^{k-t-1} R_k = R_{t+1} + \gamma G_{t+1}$$
+      </div>
+      <p style="font-size: 0.93rem; color: var(--muted);">
+        When $\gamma = 0$, the agent is <em>myopic</em> (maximizes only immediate reward $R_{t+1}$). As $\gamma \to 1$, the agent becomes increasingly <em>farsighted</em>.
+      </p>
+    </section>
+
+    <!-- 3. POLICIES, VALUE FUNCTIONS & BELLMAN EQUATIONS -->
+    <section id="bellman" class="section-box">
+      <h2>3. Policies, Value Functions &amp; Bellman Equations</h2>
+      <p>
+        A <strong>policy</strong> $\pi(a \mid s)$ maps each state $s$ to a probability distribution over actions $a \in \mathcal{A}(s)$. Value functions quantify how good states and state–action pairs are under $\pi$:
+      </p>
+      <div class="grid-2">
+        <div class="mini-card">
+          <h3>State-Value Function ($v_\pi$)</h3>
+          <p>$$v_\pi(s) \doteq \mathbb{E}_\pi\big[G_t \mid S_t = s\big]$$</p>
+        </div>
+        <div class="mini-card">
+          <h3>Action-Value Function ($q_\pi$)</h3>
+          <p>$$q_\pi(s, a) \doteq \mathbb{E}_\pi\big[G_t \mid S_t = s, A_t = a\big]$$</p>
+        </div>
+      </div>
+
+      <h3 style="color: var(--primary); margin-top: 1.2rem;">Bellman Expectation Equation for $v_\pi$ (Sec. 3.5)</h3>
+      <p>Relates the value of a state to the expected immediate reward and discounted values of its successor states:</p>
+      <div class="eq-box">
+        $$v_\pi(s) = \sum_{a} \pi(a \mid s) \sum_{s', r} p(s', r \mid s, a)\big[r + \gamma v_\pi(s')\big], \quad \forall s \in \mathcal{S}$$
+      </div>
+
+      <h3 style="color: var(--primary); margin-top: 1.2rem;">Optimal Policies &amp; Bellman Optimality Equations (Sec. 3.6)</h3>
+      <p>
+        Optimal policies $\pi_*$ achieve $v_*(s) \doteq \max_\pi v_\pi(s)$ and $q_*(s, a) \doteq \max_\pi q_\pi(s, a)$ for all states. Any policy greedy with respect to $v_*$ (via one-step lookahead) or $q_*$ (directly via $\arg\max_a q_*(s, a)$) is optimal:
+      </p>
+      <div class="eq-box">
+        $$v_*(s) = \max_{a \in \mathcal{A}(s)} \sum_{s', r} p(s', r \mid s, a)\big[r + \gamma v_*(s')\big]$$
+        $$q_*(s, a) = \sum_{s', r} p(s', r \mid s, a)\big[r + \gamma \max_{a'} q_*(s', a')\big]$$
+      </div>
+
+      <div class="callout">
+        <strong>Optimality vs. Approximation (Sec. 3.7):</strong> Solving the Bellman optimality equations directly requires (1) exact knowledge of $p(s', r \mid s, a)$, (2) massive compute/memory, and (3) the Markov property. Because real problems (like Backgammon with $10^{20}$ states) violate these limits, RL focuses on approximating optimal behavior—concentrating effort on frequently visited states.
+      </div>
+    </section>
+
+    <!-- 4. INTERACTIVE VISUALIZATIONS -->
+    <section id="viz" class="section-box">
+      <h2>4. Interactive Chapter 3 Visualizations</h2>
+      <p style="font-size: 0.93rem; color: var(--muted);">
+        Switch between the Pole-Balancing physics task (Example 3.4), the 5×5 Gridworld Bellman Explorer (Figures 3.2 &amp; 3.5), and the Recycling Robot MDP (Examples 3.3 &amp; 3.9):
+      </p>
+
+      <div class="sim-tabs">
+        <button class="sim-tab active" onclick="loadMdpSim(this, '../visualizations/cartpole.html', 'Example 3.4 (Pole-Balancing): Use Left/Right arrow keys to balance the inverted pendulum. Illustrates episodic (+1/step) vs. continuing (-1 on failure) reward design.')">
+          1. Pole-Balancing / CartPole (Ex. 3.4)
+        </button>
+        <button class="sim-tab" onclick="loadMdpSim(this, '../visualizations/mdp_gridworld.html', 'Examples 3.5 & 3.8 (5×5 Gridworld): Toggle between equiprobable random policy (v_π) and optimal policy (v_*, π_*), adjust γ, and inspect cell-level Bellman equations.')">
+          2. 5×5 Gridworld MDP (Figs. 3.2 &amp; 3.5)
+        </button>
+        <button class="sim-tab" onclick="loadMdpSim(this, '../visualizations/recycling_robot.html', 'Examples 3.3 & 3.9 (Recycling Robot): Vary α, β, γ, and rewards to see how v_*(high), v_*(low), and the optimal action switch between search, wait, and recharge.')">
+          3. Recycling Robot MDP (Ex. 3.3 &amp; 3.9)
+        </button>
+      </div>
+
+      <p id="mdp-desc" style="font-size: 0.93rem; color: var(--muted); margin-bottom: 0.5rem;">
+        Example 3.4 (Pole-Balancing): Use Left/Right arrow keys to balance the inverted pendulum. Illustrates episodic (+1/step) vs. continuing (-1 on failure) reward design.
+      </p>
+
+      <iframe id="mdp-frame" class="viz-frame" src="../visualizations/cartpole.html" title="Interactive Chapter 3 MDP Visualization"></iframe>
+      <br />
+      <a id="mdp-full" class="btn" href="../visualizations/cartpole.html" target="_blank">Open Visualization Fullscreen</a>
+    </section>
+
+    <!-- 5. PYTHON IMPLEMENTATIONS & OUTPUTS -->
+    <section id="code" class="section-box">
+      <h2>5. Python Implementations &amp; Experimental Outputs</h2>
+      <p>
+        Both scripts solve the Chapter 3 Bellman equations from scratch in NumPy and Matplotlib. Use the buttons below to toggle between the <strong>Output</strong> (click any plot to open full size) and the <strong>Input Code</strong>:
+      </p>
+
+      <!-- Experiment 1: 5x5 Gridworld -->
+      <div class="result-card">
+        <h3>Experiment 1: 5×5 Gridworld Linear Solve &amp; Optimality (Figures 3.2 &amp; 3.5)</h3>
+        <p style="font-size: 0.93rem; color: var(--muted);">
+          Solves the 25-state linear Bellman system $(I - \gamma P_\pi)v_\pi = r_\pi$ for the equiprobable random policy ($\gamma = 0.9$), then computes the exact nonlinear optimal value function $v_*$ and optimal policy $\pi_*$.
+        </p>
+
+        <div class="io-tabs">
+          <button class="io-btn active" onclick="toggleIO('ch3-exp1', 'output', this)">📊 View Output</button>
+          <button class="io-btn" onclick="toggleIO('ch3-exp1', 'input', this)">💻 View Input (Python Code)</button>
+        </div>
+
+        <div id="ch3-exp1-output" class="io-panel active">
+          <a href="../assets/images/ch03_gridworld.png" target="_blank" title="Click to open full-size image">
+            <img class="plot-img" src="../assets/images/ch03_gridworld.png" alt="5x5 Gridworld Random Policy vs Optimal Value Function" />
+          </a>
+          <div class="terminal-box">
+            <div class="terminal-header">Terminal Output &bull; python code/ch03_gridworld_mdp.py</div>
+            <div><span class="prompt">$</span> python code/ch03_gridworld_mdp.py</div>
+            <div>--- Figure 3.2: Random Policy v_pi (gamma = 0.9) ---</div>
+            <div>v_pi(A=[0,1]) = <span class="val">8.79</span> | v_pi(B=[0,3]) = <span class="val">5.32</span> | Center[2,2] = <span class="val">0.67</span></div>
+            <div>--- Figure 3.5: Optimal Value v_* (gamma = 0.9) ---</div>
+            <div>v_*(A=[0,1])  = <span class="val">24.42</span> | v_*(B=[0,3])  = <span class="val">19.42</span> | Bottom-Right[4,4] = <span class="val">11.72</span></div>
+          </div>
+        </div>
+
+        <div id="ch3-exp1-input" class="io-panel">
+          <pre><code># 5x5 Gridworld Exact Bellman Solvers (code/ch03_gridworld_mdp.py)
+# 1. Exact linear solve: v_pi = np.linalg.solve(I - gamma * P_pi, r_pi)
+# 2. Nonlinear Bellman optimality iteration for v_* and optimal policy arrows pi_*
+# Click below to download the complete NumPy script.</code></pre>
+          <a class="btn" href="../code/ch03_gridworld_mdp.py" download>Download ch03_gridworld_mdp.py</a>
+        </div>
+      </div>
+
+      <!-- Experiment 2: Recycling Robot -->
+      <div class="result-card">
+        <h3>Experiment 2: Recycling Robot Bellman Optimality (Example 3.9)</h3>
+        <p style="font-size: 0.93rem; color: var(--muted);">
+          Solves the two coupled nonlinear Bellman optimality equations for $v_*(\text{high})$ and $v_*(\text{low})$, mapping how the optimal action in the <code>low</code> battery state transitions across $\beta$ and $\gamma$.
+        </p>
+
+        <div class="io-tabs">
+          <button class="io-btn active" onclick="toggleIO('ch3-exp2', 'output', this)">📊 View Output</button>
+          <button class="io-btn" onclick="toggleIO('ch3-exp2', 'input', this)">💻 View Input (Python Code)</button>
+        </div>
+
+        <div id="ch3-exp2-output" class="io-panel active">
+          <a href="../assets/images/ch03_recycling_robot.png" target="_blank" title="Click to open full-size image">
+            <img class="plot-img" src="../assets/images/ch03_recycling_robot.png" alt="Recycling Robot Optimal Policy Map across Beta and Gamma" />
+          </a>
+          <div class="terminal-box">
+            <div class="terminal-header">Terminal Output &bull; python code/ch03_recycling_robot.py</div>
+            <div><span class="prompt">$</span> python code/ch03_recycling_robot.py</div>
+            <div>Params: alpha=0.7, beta=0.4, r_search=2.0, r_wait=0.5, gamma=0.9</div>
+            <div>v_*(high) = <span class="val">15.32</span> (Optimal: <span class="val">search</span>)</div>
+            <div>v_*(low)  = <span class="val">13.79</span> (Optimal: <span class="val">recharge</span>)</div>
+          </div>
+        </div>
+
+        <div id="ch3-exp2-input" class="io-panel">
+          <pre><code># Recycling Robot Exact Bellman Optimality Solver (code/ch03_recycling_robot.py)
+# Solves v_*(h) and v_*(l) from Example 3.9 and plots the optimal low-battery
+# decision boundary (search vs. wait vs. recharge) across beta and gamma.</code></pre>
+          <a class="btn" href="../code/ch03_recycling_robot.py" download>Download ch03_recycling_robot.py</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="chapter-nav">
+      <a class="btn" href="ch02.html">&larr; Previous: Chapter 2</a>
+      <a class="btn" href="ch04.html">Next: Chapter 4 (Dynamic Programming) &rarr;</a>
+    </div>
+  </main>
+
+  <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
+
+  <script>
+    function loadMdpSim(btn, url, desc) {
+      document.querySelectorAll('.sim-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('mdp-frame').src = url;
+      document.getElementById('mdp-full').href = url;
+      document.getElementById('mdp-desc').innerText = desc;
+    }
+
+    function toggleIO(expId, mode, btn) {
+      const tabBar = btn.parentElement;
+      tabBar.querySelectorAll('.io-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      document.getElementById(expId + '-output').classList.toggle('active', mode === 'output');
+      document.getElementById(expId + '-input').classList.toggle('active', mode === 'input');
+    }
+  </script>
+</body>
+</html>

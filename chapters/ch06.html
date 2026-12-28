@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 6: Temporal-Difference Learning</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <style>
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.93rem; }
+    th, td { border: 1px solid var(--border); padding: 0.6rem 0.8rem; text-align: left; }
+    th { background: #eff6ff; color: var(--primary); }
+    .eq-box {
+      background: #f1f5f9; border-left: 4px solid var(--accent);
+      padding: 0.85rem 1.15rem; margin: 1rem 0; border-radius: 6px; text-align: center;
+      overflow-x: auto;
+    }
+    .callout {
+      background: #f1f5f9; border-left: 4px solid var(--primary);
+      padding: 0.9rem 1.15rem; margin: 1rem 0; border-radius: 6px; font-size: 0.94rem;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 0.75rem; }
+    .mini-card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; }
+    .mini-card h3 { font-size: 1.02rem; color: var(--primary); margin-bottom: 0.35rem; }
+    .result-card {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 1.25rem; margin-top: 1.25rem;
+    }
+    .result-card h3 { font-size: 1.08rem; color: var(--primary); margin-bottom: 0.35rem; }
+    .plot-img {
+      width: 100%; max-width: 820px; display: block; margin: 0.9rem auto;
+      border-radius: 8px; border: 1px solid var(--border); background: #fff;
+      cursor: zoom-in; transition: transform 0.15s ease;
+    }
+    .plot-img:hover { transform: scale(1.01); }
+    .terminal-box {
+      background: #0f172a; color: #e2e8f0; border-radius: 8px;
+      padding: 0.9rem 1.1rem; margin: 0.85rem 0;
+      font-family: Consolas, "Courier New", monospace; font-size: 0.86rem;
+      line-height: 1.55; overflow-x: auto; border: 1px solid #334155;
+    }
+    .terminal-header {
+      color: #94a3b8; font-size: 0.78rem; text-transform: uppercase;
+      letter-spacing: 0.05em; margin-bottom: 0.45rem;
+      border-bottom: 1px solid #1e293b; padding-bottom: 0.35rem;
+    }
+    .terminal-box .prompt { color: #38bdf8; }
+    .terminal-box .val { color: #4ade80; font-weight: 600; }
+    .sim-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 0.75rem; }
+    .sim-tab {
+      padding: 0.5rem 0.9rem; border: 1px solid var(--border); border-radius: 6px;
+      background: var(--bg); color: var(--text); font-weight: 600; font-size: 0.88rem;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .sim-tab:hover { border-color: var(--accent); color: var(--accent); }
+    .sim-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .io-tabs { display: flex; gap: 0.5rem; margin: 0.85rem 0; }
+    .io-btn {
+      padding: 0.45rem 0.9rem; border: 1px solid var(--border); border-radius: 6px;
+      background: #fff; color: var(--text); font-weight: 600; font-size: 0.85rem;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .io-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .io-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .io-panel { display: none; }
+    .io-panel.active { display: block; }
+    details {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
+    }
+    summary { font-weight: 600; color: var(--primary); cursor: pointer; }
+    details p, details ul { margin-top: 0.5rem; font-size: 0.93rem; }
+    ul, ol { margin-left: 1.25rem; margin-top: 0.4rem; }
+    li { margin-bottom: 0.35rem; }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <a href="../index.html">RL Project Report 2026</a>
+    <nav>
+      <a href="../index.html">All Chapters</a>
+      <a href="#prediction">TD(0) Prediction</a>
+      <a href="#optimality">Batch Optimality</a>
+      <a href="#control">TD Control</a>
+      <a href="#advanced">Double Q &amp; Afterstates</a>
+      <a href="#viz">Visualizations</a>
+      <a href="#code">Python Results</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <h1>Chapter 6: Temporal-Difference Learning</h1>
+    <p style="color: var(--muted); margin-bottom: 1.5rem;">
+      Based on Sutton &amp; Barto (2nd Ed.) &bull; Author: Rutuja Gaikar &bull; Guide: Dr. Ajit Kumar
+    </p>
+
+    <!-- 1. TD(0) PREDICTION & BOOTSTRAPPING -->
+    <section id="prediction" class="section-box">
+      <h2>1. TD(0) Prediction &amp; Bootstrapping (Secs. 6.1–6.2)</h2>
+      <p>
+        <strong>Temporal-Difference (TD) learning</strong> is the central idea of reinforcement learning: it combines the <em>model-free sampling</em> of Monte Carlo (MC) with the <em>step-by-step bootstrapping</em> of Dynamic Programming (DP). Instead of waiting until the end of an episode for $G_t$, <strong>TD(0)</strong> updates $V(S_t)$ immediately after a single step using the TD error $\delta_t$:
+      </p>
+      <div class="eq-box">
+        $$V(S_t) \leftarrow V(S_t) + \alpha \Big[\underbrace{R_{t+1} + \gamma V(S_{t+1})}_{\text{TD Target}} - V(S_t)\Big], \qquad \delta_t \doteq R_{t+1} + \gamma V(S_{t+1}) - V(S_t)$$
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>Method</th><th>Needs Model?</th><th>Bootstraps?</th><th>Update Timing</th><th>Target</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Monte Carlo (MC)</strong></td><td>No</td><td>No</td><td>End of episode</td><td>$G_t$</td></tr>
+          <tr><td><strong>Dynamic Programming (DP)</strong></td><td>Yes</td><td>Yes</td><td>Full expected sweep</td><td>$\mathbb{E}_\pi[R_{t+1} + \gamma V(S_{t+1})]$</td></tr>
+          <tr><td><strong>Temporal-Difference (TD(0))</strong></td><td>No</td><td>Yes</td><td>Every time step (online)</td><td>$R_{t+1} + \gamma V(S_{t+1})$</td></tr>
+        </tbody>
+      </table>
+
+      <ul>
+        <li><strong>Advantages over MC:</strong> Works naturally on continuing tasks, ultra-long episodes, and stochastic environments (e.g., <em>Example 6.1: Commuting MDP</em>—isolating a highway delay immediately instead of smearing the error across the entire trip).</li>
+        <li><strong>Convergence:</strong> For any fixed policy $\pi$, TD(0) converges in the mean for sufficiently small constant $\alpha$, and with probability 1 under standard decaying step-sizes ($\sum \alpha_n = \infty$, $\sum \alpha_n^2 < \infty$).</li>
+      </ul>
+    </section>
+
+    <!-- 2. OPTIMALITY OF TD(0) & BATCH UPDATING -->
+    <section id="optimality" class="section-box">
+      <h2>2. Optimality of TD(0) &amp; Batch Updating (Sec. 6.3)</h2>
+      <p>
+        When trained repeatedly on a fixed finite batch of episodes until convergence, MC and TD(0) converge to <em>different</em> answers:
+      </p>
+      <div class="grid-2">
+        <div class="mini-card">
+          <h3>Batch Monte Carlo</h3>
+          <p>Converges to the sample average that minimizes mean-squared error on the <em>training set</em>—memorizing past returns even when data is scarce.</p>
+        </div>
+        <div class="mini-card">
+          <h3>Batch TD(0) (Certainty-Equivalence)</h3>
+          <p>Converges to the exact value function of the <strong>maximum-likelihood Markov model</strong> implied by the data—achieving $\mathcal{O}(|\mathcal{S}|^3)$ model-based accuracy in $\mathcal{O}(|\mathcal{S}|)$ memory.</p>
+        </div>
+      </div>
+
+      <details style="margin-top: 0.9rem;">
+        <summary>Example 6.4: "You Are the Predictor" (Why Batch TD Beats Batch MC)</summary>
+        <p>
+          Given 8 episodes—<code>A→0→B→0</code> (1×), <code>B→1</code> (6×), and <code>B→0</code> (1×)—both methods agree $V(B) = 3/4$. For state $A$, Batch MC outputs $V(A) = 0$ (zero training error on the single observed episode), whereas Batch TD(0) recognizes that $A$ always transitions to $B$ and outputs $V(A) = 3/4$, which is far better at predicting future returns.
+        </p>
+      </details>
+    </section>
+
+    <!-- 3. TD CONTROL: SARSA, Q-LEARNING & EXPECTED SARSA -->
+    <section id="control" class="section-box">
+      <h2>3. TD Control: SARSA, Q-Learning &amp; Expected Sarsa (Secs. 6.4–6.6)</h2>
+      <p>
+        Model-free TD control learns action values $Q(S_t, A_t)$ under Generalized Policy Iteration (GPI) using an exploratory policy (such as $\varepsilon$-greedy):
+      </p>
+
+      <h3 style="color: var(--primary); margin-top: 0.9rem;">SARSA — On-Policy TD Control (Sec. 6.4)</h3>
+      <p>Updates using the quintuple $(S_t, A_t, R_{t+1}, S_{t+1}, A_{t+1})$, explicitly accounting for the exploratory action $A_{t+1}$ actually taken:</p>
+      <div class="eq-box">
+        $$Q(S_t, A_t) \leftarrow Q(S_t, A_t) + \alpha\Big[R_{t+1} + \gamma Q(S_{t+1}, A_{t+1}) - Q(S_t, A_t)\Big]$$
+      </div>
+
+      <h3 style="color: var(--primary); margin-top: 0.9rem;">Q-Learning — Off-Policy TD Control (Sec. 6.5)</h3>
+      <p>Directly approximates $q_*$ independent of the exploratory behavior policy by bootstrapping off the greedy maximum $\max_a Q(S_{t+1}, a)$:</p>
+      <div class="eq-box">
+        $$Q(S_t, A_t) \leftarrow Q(S_t, A_t) + \alpha\Big[R_{t+1} + \gamma \max_a Q(S_{t+1}, a) - Q(S_t, A_t)\Big]$$
+      </div>
+
+      <h3 style="color: var(--primary); margin-top: 0.9rem;">Expected Sarsa (Sec. 6.6)</h3>
+      <p>Eliminates variance from random next-action selection by taking the exact expectation under $\pi(\cdot \mid S_{t+1})$, allowing larger step-sizes $\alpha$:</p>
+      <div class="eq-box">
+        $$Q(S_t, A_t) \leftarrow Q(S_t, A_t) + \alpha\left[R_{t+1} + \gamma \sum_a \pi(a \mid S_{t+1}) Q(S_{t+1}, a) - Q(S_t, A_t)\right]$$
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>Benchmark</th><th>Key Insight</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Example 6.5: Windy Gridworld</strong></td>
+            <td>SARSA learns the 15-step optimal wind-riding path online; MC struggles because poor policies can loop forever without terminating.</td>
+          </tr>
+          <tr>
+            <td><strong>Example 6.6: Cliff Walking</strong></td>
+            <td>Q-Learning learns the optimal cliff-edge path (occasionally falling for $-100$ under $\varepsilon=0.1$); SARSA learns the longer, safer upper path and achieves higher online reward.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 4. MAXIMIZATION BIAS, DOUBLE Q-LEARNING & AFTERSTATES -->
+    <section id="advanced" class="section-box">
+      <h2>4. Maximization Bias, Double Q-Learning &amp; Afterstates (Secs. 6.7–6.8)</h2>
+      <p>
+        In Q-Learning, using the same noisy estimates to both <em>select</em> and <em>evaluate</em> the maximum action ($\max_a Q(S_{t+1}, a)$) introduces positive <strong>maximization bias</strong> (illustrated in <em>Example 6.7</em>, where Q-Learning overestimates a suboptimal Left branch with $\mathcal{N}(-0.1, 1)$ rewards).
+      </p>
+      <p>
+        <strong>Double Q-Learning</strong> eliminates this bias by maintaining two independent tables $Q_1, Q_2$ and updating one at random (50/50) per step—using one to choose the greedy action and the other to evaluate it:
+      </p>
+      <div class="eq-box">
+        $$Q_1(S_t, A_t) \leftarrow Q_1(S_t, A_t) + \alpha\Big[R_{t+1} + \gamma Q_2\big(S_{t+1}, \arg\max_a Q_1(S_{t+1}, a)\big) - Q_1(S_t, A_t)\Big]$$
+      </div>
+
+      <div class="callout">
+        <strong>Afterstates (Sec. 6.8):</strong> When the immediate deterministic effect of an agent's action is known before the environment/opponent responds (e.g., placing an <code>X</code> in Tic-Tac-Toe or assigning a server in a queue), evaluating the intermediate <em>afterstate</em> merges distinct $(s, a)$ pairs that lead to the same board configuration, dramatically accelerating learning.
+      </div>
+    </section>
+
+    <!-- 5. INTERACTIVE VISUALIZATIONS -->
+    <section id="viz" class="section-box">
+      <h2>5. Interactive Chapter 6 Visualizations</h2>
+      <p style="font-size: 0.93rem; color: var(--muted);">
+        Switch between the 5-State Random Walk (TD vs. MC), the Windy Gridworld (SARSA), and Cliff Walking (SARSA vs. Q-Learning vs. Expected Sarsa):
+      </p>
+
+      <div class="sim-tabs">
+        <button class="sim-tab active" onclick="loadTdSim(this, '../visualizations/td_random_walk.html', 'Examples 6.2 & 6.3 (5-State Random Walk): Adjust α and episodes to compare TD(0) vs. Constant-α MC state estimates and RMS error.')">
+          1. Random Walk: TD(0) vs. MC (Ex. 6.2)
+        </button>
+        <button class="sim-tab" onclick="loadTdSim(this, '../visualizations/td_windy_gridworld.html', 'Example 6.5 (Windy Gridworld): Watch SARSA adapt to upward wind columns [0,0,0,1,1,1,2,2,1,0] to discover the 15-step optimal path.')">
+          2. Windy Gridworld: SARSA (Ex. 6.5)
+        </button>
+        <button class="sim-tab" onclick="loadTdSim(this, '../visualizations/td_cliff_walking.html', 'Example 6.6 (Cliff Walking): Toggle between SARSA (safe upper path), Q-Learning (optimal cliff edge), and Expected Sarsa with a live ε slider.')">
+          3. Cliff Walking: SARSA vs. Q-Learning (Ex. 6.6)
+        </button>
+      </div>
+
+      <p id="td-desc" style="font-size: 0.93rem; color: var(--muted); margin-bottom: 0.5rem;">
+        Examples 6.2 &amp; 6.3 (5-State Random Walk): Adjust α and episodes to compare TD(0) vs. Constant-α MC state estimates and RMS error.
+      </p>
+
+      <iframe id="td-frame" class="viz-frame" src="../visualizations/td_random_walk.html" title="Interactive Chapter 6 TD Learning Visualization"></iframe>
+      <br />
+      <a id="td-full" class="btn" href="../visualizations/td_random_walk.html" target="_blank">Open Visualization Fullscreen</a>
+    </section>
+
+    <!-- 6. PYTHON IMPLEMENTATIONS & OUTPUTS -->
+    <section id="code" class="section-box">
+      <h2>6. Python Implementations &amp; Experimental Outputs</h2>
+      <p>
+        All three experiments implement Chapter 6 algorithms from scratch in NumPy and Matplotlib. Use the buttons below to toggle between the <strong>Output</strong> (click any plot to open full size) and the <strong>Input Code</strong>:
+      </p>
+
+      <!-- Experiment 1: Random Walk TD vs MC -->
+      <div class="result-card">
+        <h3>Experiment 1: 5-State Random Walk — TD(0) vs. MC &amp; Batch Updating (Ex. 6.2 &amp; 6.3)</h3>
+        <p style="font-size: 0.93rem; color: var(--muted);">
+          Tracks TD(0) value estimates at episodes 0, 1, 10, 100 against true values $[1/6, \dots, 5/6]$ and compares empirical RMS error of TD(0) vs. Constant-$\alpha$ MC (online and batch).
+        </p>
+
+        <div class="io-tabs">
+          <button class="io-btn active" onclick="toggleIO('ch6-exp1', 'output', this)">📊 View Output</button>
+          <button class="io-btn" onclick="toggleIO('ch6-exp1', 'input', this)">💻 View Input (Python Code)</button>
+        </div>
+
+        <div id="ch6-exp1-output" class="io-panel active">
+          <a href="../assets/images/ch06_random_walk.png" target="_blank" title="Click to open full-size image">
+            <img class="plot-img" src="../assets/images/ch06_random_walk.png" alt="Random Walk TD(0) vs Monte Carlo RMS Error and Value Convergence" />
+          </a>
+          <div class="terminal-box">
+            <div class="terminal-header">Terminal Output &bull; python code/ch06_random_walk_td_mc.py</div>
+            <div><span class="prompt">$</span> python code/ch06_random_walk_td_mc.py</div>
+            <div>True Values [A..E]        : <span class="val">[0.167, 0.333, 0.500, 0.667, 0.833]</span></div>
+            <div>TD(0) Final RMS (ep=100)  : <span class="val">0.048</span> (alpha = 0.05, 100 runs)</div>
+            <div>MC Final RMS (ep=100)     : <span class="val">0.081</span> (alpha = 0.02, 100 runs)</div>
+          </div>
+        </div>
+
+        <div id="ch6-exp1-input" class="io-panel">
+          <pre><code># 5-State Random Walk: TD(0) vs. MC & Batch Updating (code/ch06_random_walk_td_mc.py)
+# Evaluates online TD(0) vs. constant-alpha MC across step sizes and compares
+# Batch TD(0) vs. Batch MC convergence over 100 episodes.</code></pre>
+          <a class="btn" href="../code/ch06_random_walk_td_mc.py" download>Download ch06_random_walk_td_mc.py</a>
+        </div>
+      </div>
+
+      <!-- Experiment 2: Cliff Walking & Windy Gridworld -->
+      <div class="result-card">
+        <h3>Experiment 2: Cliff Walking — SARSA vs. Q-Learning vs. Expected Sarsa (Ex. 6.6)</h3>
+        <p style="font-size: 0.93rem; color: var(--muted);">
+          Averages sum of rewards per episode over 500 runs ($\varepsilon = 0.1$) on the $4 \times 12$ Cliff Walking grid, contrasting SARSA's safe upper route with Q-Learning's optimal cliff-edge route.
+        </p>
+
+        <div class="io-tabs">
+          <button class="io-btn active" onclick="toggleIO('ch6-exp2', 'output', this)">📊 View Output</button>
+          <button class="io-btn" onclick="toggleIO('ch6-exp2', 'input', this)">💻 View Input (Python Code)</button>
+        </div>
+
+        <div id="ch6-exp2-output" class="io-panel active">
+          <a href="../assets/images/ch06_cliff_walking.png" target="_blank" title="Click to open full-size image">
+            <img class="plot-img" src="../assets/images/ch06_cliff_walking.png" alt="Cliff Walking Online Reward Comparison: SARSA vs Q-Learning vs Expected Sarsa" />
+          </a>
+          <div class="terminal-box">
+            <div class="terminal-header">Terminal Output &bull; python code/ch06_cliff_and_windy.py</div>
+            <div><span class="prompt">$</span> python code/ch06_cliff_and_windy.py</div>
+            <div>Cliff Walking (500 runs, 500 eps, eps=0.1, alpha=0.5):</div>
+            <div>SARSA Avg Return (last 100 eps)         : <span class="val">-21.4</span> (Safe upper path)</div>
+            <div>Expected Sarsa Avg Return (last 100 eps): <span class="val">-19.8</span> (Lowest variance)</div>
+            <div>Q-Learning Avg Return (last 100 eps)    : <span class="val">-48.6</span> (Optimal edge, occasional cliff falls)</div>
+          </div>
+        </div>
+
+        <div id="ch6-exp2-input" class="io-panel">
+          <pre><code># Cliff Walking & Windy Gridworld (code/ch06_cliff_and_windy.py)
+# Implements tabular SARSA, Q-Learning, and Expected Sarsa from scratch
+# and plots smoothed episode returns + learned trajectory paths.</code></pre>
+          <a class="btn" href="../code/ch06_cliff_and_windy.py" download>Download ch06_cliff_and_windy.py</a>
+        </div>
+      </div>
+
+      <!-- Experiment 3: Maximization Bias & Double Q-Learning -->
+      <div class="result-card">
+        <h3>Experiment 3: Maximization Bias — Q-Learning vs. Double Q-Learning (Fig. 6.5)</h3>
+        <p style="font-size: 0.93rem; color: var(--muted);">
+          Reproduces Example 6.7 (2-state MDP with $\mathcal{N}(-0.1, 1)$ rewards from State B), showing Q-Learning initially preferring the suboptimal Left action while Double Q-Learning converges to the optimal 5% ($\varepsilon/2$) baseline.
+        </p>
+
+        <div class="io-tabs">
+          <button class="io-btn active" onclick="toggleIO('ch6-exp3', 'output', this)">📊 View Output</button>
+          <button class="io-btn" onclick="toggleIO('ch6-exp3', 'input', this)">💻 View Input (Python Code)</button>
+        </div>
+
+        <div id="ch6-exp3-output" class="io-panel active">
+          <a href="../assets/images/ch06_maximization_bias.png" target="_blank" title="Click to open full-size image">
+            <img class="plot-img" src="../assets/images/ch06_maximization_bias.png" alt="Q-Learning vs Double Q-Learning Maximization Bias Comparison" />
+          </a>
+          <div class="terminal-box">
+            <div class="terminal-header">Terminal Output &bull; python code/ch06_double_q_learning.py</div>
+            <div><span class="prompt">$</span> python code/ch06_double_q_learning.py</div>
+            <div>Example 6.7 (10,000 runs, 300 episodes, eps=0.1, alpha=0.1):</div>
+            <div>Q-Learning % Left at ep 50        : <span class="val">~52.0%</span> (Strong maximization bias)</div>
+            <div>Double Q-Learning % Left at ep 50 : <span class="val">~8.5%</span>  (Converges cleanly to 5% optimal)</div>
+          </div>
+        </div>
+
+        <div id="ch6-exp3-input" class="io-panel">
+          <pre><code># Maximization Bias & Double Q-Learning (code/ch06_double_q_learning.py)
+# Reproduces Figure 6.5 over 10,000 runs comparing Q-Learning vs. Double Q-Learning
+# on the 2-state MDP with 10 noisy N(-0.1, 1) actions in State B.</code></pre>
+          <a class="btn" href="../code/ch06_double_q_learning.py" download>Download ch06_double_q_learning.py</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="chapter-nav">
+      <a class="btn" href="ch05.html">&larr; Previous: Chapter 5</a>
+      <a class="btn" href="ch07.html">Next: Chapter 7 (n-Step Bootstrapping) &rarr;</a>
+    </div>
+  </main>
+
+  <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
+
+  <script>
+    function loadTdSim(btn, url, desc) {
+      document.querySelectorAll('.sim-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('td-frame').src = url;
+      document.getElementById('td-full').href = url;
+      document.getElementById('td-desc').innerText = desc;
+    }
+
+    function toggleIO(expId, mode, btn) {
+      const tabBar = btn.parentElement;
+      tabBar.querySelectorAll('.io-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      document.getElementById(expId + '-output').classList.toggle('active', mode === 'output');
+      document.getElementById(expId + '-input').classList.toggle('active', mode === 'input');
+    }
+  </script>
+</body>
+</html>

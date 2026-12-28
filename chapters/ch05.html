@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 5: Monte Carlo Methods</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <style>
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.93rem; }
+    th, td { border: 1px solid var(--border); padding: 0.6rem 0.8rem; text-align: left; }
+    th { background: #eff6ff; color: var(--primary); }
+    .eq-box {
+      background: #f1f5f9; border-left: 4px solid var(--accent);
+      padding: 0.85rem 1.15rem; margin: 1rem 0; border-radius: 6px; text-align: center;
+      overflow-x: auto;
+    }
+    .callout {
+      background: #f1f5f9; border-left: 4px solid var(--primary);
+      padding: 0.9rem 1.15rem; margin: 1rem 0; border-radius: 6px; font-size: 0.94rem;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 0.75rem; }
+    .mini-card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; }
+    .mini-card h3 { font-size: 1.02rem; color: var(--primary); margin-bottom: 0.35rem; }
+    .result-card {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 1.25rem; margin-top: 1.25rem;
+    }
+    .result-card h3 { font-size: 1.08rem; color: var(--primary); margin-bottom: 0.35rem; }
+    .plot-img {
+      width: 100%; max-width: 820px; display: block; margin: 0.9rem auto;
+      border-radius: 8px; border: 1px solid var(--border); background: #fff;
+      cursor: zoom-in; transition: transform 0.15s ease;
+    }
+    .plot-img:hover { transform: scale(1.01); }
+    .terminal-box {
+      background: #0f172a; color: #e2e8f0; border-radius: 8px;
+      padding: 0.9rem 1.1rem; margin: 0.85rem 0;
+      font-family: Consolas, "Courier New", monospace; font-size: 0.86rem;
+      line-height: 1.55; overflow-x: auto; border: 1px solid #334155;
+    }
+    .terminal-header {
+      color: #94a3b8; font-size: 0.78rem; text-transform: uppercase;
+      letter-spacing: 0.05em; margin-bottom: 0.45rem;
+      border-bottom: 1px solid #1e293b; padding-bottom: 0.35rem;
+    }
+    .terminal-box .prompt { color: #38bdf8; }
+    .terminal-box .val { color: #4ade80; font-weight: 600; }
+    .sim-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 0.75rem; }
+    .sim-tab {
+      padding: 0.5rem 0.9rem; border: 1px solid var(--border); border-radius: 6px;
+      background: var(--bg); color: var(--text); font-weight: 600; font-size: 0.88rem;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .sim-tab:hover { border-color: var(--accent); color: var(--accent); }
+    .sim-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .io-tabs { display: flex; gap: 0.5rem; margin: 0.85rem 0; }
+    .io-btn {
+      padding: 0.45rem 0.9rem; border: 1px solid var(--border); border-radius: 6px;
+      background: #fff; color: var(--text); font-weight: 600; font-size: 0.85rem;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .io-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .io-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .io-panel { display: none; }
+    .io-panel.active { display: block; }
+    details {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
+    }
+    summary { font-weight: 600; color: var(--primary); cursor: pointer; }
+    details p, details ul { margin-top: 0.5rem; font-size: 0.93rem; }
+    ul, ol { margin-left: 1.25rem; margin-top: 0.4rem; }
+    li { margin-bottom: 0.35rem; }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <a href="../index.html">RL Project Report 2026</a>
+    <nav>
+      <a href="../index.html">All Chapters</a>
+      <a href="#prediction">MC Prediction</a>
+      <a href="#control">MC Control</a>
+      <a href="#offpolicy">Off-Policy &amp; IS</a>
+      <a href="#viz">Visualizations</a>
+      <a href="#code">Python Results</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <h1>Chapter 5: Monte Carlo Methods</h1>
+    <p style="color: var(--muted); margin-bottom: 1.5rem;">
+      Based on Sutton &amp; Barto (2nd Ed.) &bull; Author: Rutuja Gaikar &bull; Guide: Dr. Ajit Kumar
+    </p>
+
+    <!-- 1. MONTE CARLO PREDICTION -->
+    <section id="prediction" class="section-box">
+      <h2>1. Monte Carlo Prediction (Model-Free Learning from Experience)</h2>
+      <p>
+        <strong>Monte Carlo (MC)</strong> methods remove Dynamic Programming's requirement for a known transition model $p(s', r \mid s, a)$. Instead, they learn directly from complete <em>episodic</em> trajectories of states, actions, and rewards by averaging observed returns $G_t$:
+      </p>
+      <div class="eq-box">
+        $$V(s) \approx \frac{1}{n} \sum_{i=1}^{n} G_i(s) \quad \xrightarrow{n \to \infty} \quad v_\pi(s)$$
+      </div>
+      <ul>
+        <li><strong>First-Visit vs. Every-Visit MC:</strong> <em>First-Visit MC</em> averages returns only after the first occurrence of $s$ in each episode (giving i.i.d. samples with error decaying as $1/\sqrt{n}$); <em>Every-Visit MC</em> averages returns after all visits. Both converge to $v_\pi(s)$.</li>
+        <li><strong>No Bootstrapping:</strong> Unlike DP, MC does not update one state's estimate using another state's estimate. The cost of estimating a single state is independent of $|\mathcal{S}|$ (illustrated by the <em>Soap Bubble</em> random-walk metaphor).</li>
+        <li><strong>Example 5.1 (Blackjack):</strong> A compact $200$-state episodic MDP (player sum $12\text{--}21$, dealer upcard $A\text{--}10$, usable Ace $\in \{\text{T}, \text{F}\}$) with rewards $+1, -1, 0$ and $\gamma = 1$. Simulating 500,000 hands bypasses the combinatorial nightmare of building an exact transition matrix.</li>
+      </ul>
+    </section>
+
+    <!-- 2. MONTE CARLO CONTROL -->
+    <section id="control" class="section-box">
+      <h2>2. Monte Carlo Control: Exploring Starts &amp; On-Policy $\varepsilon$-Soft</h2>
+      <p>
+        Without a model $p(s', r \mid s, a)$, state values $V(s)$ alone cannot determine which action leads to the best next state. Model-free control therefore estimates <strong>action values $Q(s, a)$</strong> within the Generalized Policy Iteration (GPI) loop:
+      </p>
+      <div class="eq-box">
+        $$\pi_0 \xrightarrow{E} q_{\pi_0} \xrightarrow{I} \pi_1 \xrightarrow{E} q_{\pi_1} \dots \xrightarrow{I} \pi_* \xrightarrow{E} q_*, \qquad \pi(s) \doteq \arg\max_a Q(s, a)$$
+      </div>
+
+      <div class="grid-2">
+        <div class="mini-card">
+          <h3>Monte Carlo ES (Exploring Starts)</h3>
+          <p>Forces every episode to begin at a randomly chosen state–action pair $(S_0, A_0)$ so all pairs are visited infinitely often. Updates $Q(s,a)$ and $\pi(s)$ after every single episode—effective in simulators like Blackjack, but impractical in physical environments.</p>
+        </div>
+        <div class="mini-card">
+          <h3>On-Policy $\varepsilon$-Soft Control</h3>
+          <p>Eliminates Exploring Starts by keeping the policy stochastic ($\pi(a \mid s) \ge \frac{\varepsilon}{|\mathcal{A}(s)|}$). The greedy action gets probability $1 - \varepsilon + \frac{\varepsilon}{|\mathcal{A}(s)|}$, guaranteeing monotonic policy improvement while maintaining continual exploration.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. OFF-POLICY PREDICTION & CONTROL -->
+    <section id="offpolicy" class="section-box">
+      <h2>3. Off-Policy Learning &amp; Importance Sampling</h2>
+      <p>
+        <strong>Off-policy</strong> methods separate the exploratory <strong>behavior policy ($b$)</strong> that generates data from the greedy <strong>target policy ($\pi$)</strong> being learned. Under the <em>coverage assumption</em> ($\pi(a \mid s) > 0 \implies b(a \mid s) > 0$), returns are reweighted using the <strong>importance-sampling ratio</strong>, where unknown environment dynamics $p$ cancel out completely:
+      </p>
+      <div class="eq-box">
+        $$\rho_{t:T-1} \doteq \prod_{k=t}^{T-1} \frac{\pi(A_k \mid S_k)\, p(S_{k+1}, R_{k+1} \mid S_k, A_k)}{b(A_k \mid S_k)\, p(S_{k+1}, R_{k+1} \mid S_k, A_k)} = \prod_{k=t}^{T-1} \frac{\pi(A_k \mid S_k)}{b(A_k \mid S_k)}$$
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>Estimator</th><th>Formula</th><th>Bias</th><th>Variance</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Ordinary IS</strong></td>
+            <td>$V(s) = \dfrac{\sum_{t \in \mathcal{T}(s)} \rho_{t:T(t)-1} G_t}{|\mathcal{T}(s)|}$</td>
+            <td>Unbiased</td>
+            <td>Unbounded (can be infinite, e.g., Ex. 5.5)</td>
+          </tr>
+          <tr>
+            <td><strong>Weighted IS</strong></td>
+            <td>$V(s) = \dfrac{\sum_{t \in \mathcal{T}(s)} \rho_{t:T(t)-1} G_t}{\sum_{t \in \mathcal{T}(s)} \rho_{t:T(t)-1}}$</td>
+            <td>Biased (bias $\to 0$ as $n \to \infty$)</td>
+            <td>Bounded &amp; dramatically lower in practice</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3 style="color: var(--primary); margin-top: 1.1rem;">Incremental Weighted IS &amp; Variance Reduction (Secs. 5.6–5.10)</h3>
+      <p>
+        Weighted IS updates incrementally in $O(1)$ memory by tracking cumulative weights $C_{n} = C_{n-1} + W_n$:
+      </p>
+      <div class="eq-box">
+        $$V_{n} \doteq V_{n-1} + \frac{W_n}{C_n}\big[G_n - V_{n-1}\big]$$
+      </div>
+      <ul>
+        <li><strong>Off-Policy MC Control ("Tails" Bottleneck):</strong> Sweeping backward from $T-1$ to $0$ exits immediately whenever $b$ takes a non-greedy action ($\pi = 0 \implies W = 0$), so learning only uses the greedy <em>tails</em> of episodes.</li>
+        <li><strong>Discounting-Aware &amp; Per-Decision IS (Secs. 5.8–5.9):</strong> Viewing $\gamma$ as a termination probability truncates long ratio products $\rho_{t:h-1}$, and weighting each reward $R_{t+k}$ only by $\rho_{t:t+k-1}$ reduces variance while preserving unbiasedness.</li>
+      </ul>
+
+      <details style="margin-top: 0.85rem;">
+        <summary>Example 5.5: Why Ordinary IS Has Infinite Variance (1-State MDP Proof)</summary>
+        <p>
+          In a 1-state MDP with target $\pi(\text{back}) = 1$, behavior $b(\text{back}) = 0.5$, and $0.9$ probability of staying in state per step, an episode of length $k$ has probability $0.1 \cdot (0.9 \cdot 0.5)^k$ and squared ratio $(2^k)^2 = 4^k$. Summing over $k$ yields $\mathbb{E}[X^2] = 0.2 \sum_{k=0}^{\infty} 1.8^k = \infty$, proving $\text{Var}[X] = \infty$ for Ordinary IS while Weighted IS stays bounded.
+        </p>
+      </details>
+    </section>
+
+    <!-- 4. INTERACTIVE VISUALIZATIONS -->
+    <section id="viz" class="section-box">
+      <h2>4. Interactive Chapter 5 Visualizations</h2>
+      <p style="font-size: 0.93rem; color: var(--muted);">
+        Switch between the interactive Blackjack Monte Carlo Lab (Examples 5.1 &amp; 5.3) and the Ordinary vs. Weighted Importance Sampling Variance Lab (Examples 5.4 &amp; 5.5):
+      </p>
+
+      <div class="sim-tabs">
+        <button class="sim-tab active" onclick="loadMcSim(this, '../visualizations/mc_blackjack.html', 'Examples 5.1 & 5.3 (Blackjack MC Lab): Play hands or train First-Visit MC / MC-ES in the browser to watch the Usable Ace and No Usable Ace optimal Hit/Stick policies emerge.')">
+          1. Blackjack Monte Carlo Lab (Figs. 5.1 &amp; 5.2)
+        </button>
+        <button class="sim-tab" onclick="loadMcSim(this, '../visualizations/mc_importance_sampling.html', 'Examples 5.4 & 5.5 (Importance Sampling Lab): Compare Ordinary IS vs. Weighted IS on Blackjack and the 1-state infinite-variance MDP to watch variance spikes vs. smooth convergence.')">
+          2. Ordinary vs. Weighted IS Variance Lab (Figs. 5.3 &amp; 5.4)
+        </button>
+      </div>
+
+      <p id="mc-desc" style="font-size: 0.93rem; color: var(--muted); margin-bottom: 0.5rem;">
+        Examples 5.1 &amp; 5.3 (Blackjack MC Lab): Play hands or train First-Visit MC / MC-ES in the browser to watch the Usable Ace and No Usable Ace optimal Hit/Stick policies emerge.
+      </p>
+
+      <iframe id="mc-frame" class="viz-frame" src="../visualizations/mc_blackjack.html" title="Interactive Chapter 5 Monte Carlo Visualization"></iframe>
+      <br />
+      <a id="mc-full" class="btn" href="../visualizations/mc_blackjack.html" target="_blank">Open Visualization Fullscreen</a>
+    </section>
+
+    <!-- 5. PYTHON IMPLEMENTATIONS & OUTPUTS -->
+    <section id="code" class="section-box">
+      <h2>5. Python Implementations &amp; Experimental Outputs</h2>
+      <p>
+        Both scripts implement Chapter 5 Monte Carlo algorithms from scratch in NumPy and Matplotlib. Use the buttons below to toggle between the <strong>Output</strong> (click any plot to open full size) and the <strong>Input Code</strong>:
+      </p>
+
+      <!-- Experiment 1: Blackjack MC -->
+      <div class="result-card">
+        <h3>Experiment 1: Blackjack First-Visit MC Prediction &amp; MC-ES Control (Figs. 5.1 &amp; 5.2)</h3>
+        <p style="font-size: 0.93rem; color: var(--muted);">
+          Evaluates the "stick on 20/21" policy over 10k and 500k hands, then runs incremental Monte Carlo ES (500,000 episodes) to recover the optimal Hit/Stick strategy for both Usable Ace and No Usable Ace states.
+        </p>
+
+        <div class="io-tabs">
+          <button class="io-btn active" onclick="toggleIO('ch5-exp1', 'output', this)">📊 View Output</button>
+          <button class="io-btn" onclick="toggleIO('ch5-exp1', 'input', this)">💻 View Input (Python Code)</button>
+        </div>
+
+        <div id="ch5-exp1-output" class="io-panel active">
+          <a href="../assets/images/ch05_blackjack.png" target="_blank" title="Click to open full-size image">
+            <img class="plot-img" src="../assets/images/ch05_blackjack.png" alt="Blackjack Monte Carlo Value Function and Optimal Policy" />
+          </a>
+          <div class="terminal-box">
+            <div class="terminal-header">Terminal Output &bull; python code/ch05_blackjack_mc.py</div>
+            <div><span class="prompt">$</span> python code/ch05_blackjack_mc.py</div>
+            <div>First-Visit MC Prediction complete (500,000 episodes)</div>
+            <div>MC-ES Control complete (500,000 episodes, incremental O(1) memory)</div>
+            <div>Sample Optimal Actions: (Sum=18, Dealer=10, UsableAce=True) -&gt; <span class="val">Hit</span> | (Sum=17, Dealer=6, NoAce) -&gt; <span class="val">Stick</span></div>
+          </div>
+        </div>
+
+        <div id="ch5-exp1-input" class="io-panel">
+          <pre><code># Blackjack First-Visit MC Prediction & MC-ES Control (code/ch05_blackjack_mc.py)
+# Simulates an infinite-deck Blackjack MDP, tracks incremental Q(s,a) averages,
+# and plots Usable Ace vs. No Usable Ace optimal policy maps and value surfaces.</code></pre>
+          <a class="btn" href="../code/ch05_blackjack_mc.py" download>Download ch05_blackjack_mc.py</a>
+        </div>
+      </div>
+
+      <!-- Experiment 2: Off-Policy Importance Sampling -->
+      <div class="result-card">
+        <h3>Experiment 2: Off-Policy Ordinary vs. Weighted Importance Sampling (Figs. 5.3 &amp; 5.4)</h3>
+        <p style="font-size: 0.93rem; color: var(--muted);">
+          Compares Ordinary IS and Weighted IS MSE on Blackjack state <code>(sum=13, dealer=2, usable_ace=True)</code> ($v_\pi \approx -0.27726$), and demonstrates infinite-variance spikes on the 1-state MDP (Example 5.5).
+        </p>
+
+        <div class="io-tabs">
+          <button class="io-btn active" onclick="toggleIO('ch5-exp2', 'output', this)">📊 View Output</button>
+          <button class="io-btn" onclick="toggleIO('ch5-exp2', 'input', this)">💻 View Input (Python Code)</button>
+        </div>
+
+        <div id="ch5-exp2-output" class="io-panel active">
+          <a href="../assets/images/ch05_importance_sampling.png" target="_blank" title="Click to open full-size image">
+            <img class="plot-img" src="../assets/images/ch05_importance_sampling.png" alt="Ordinary vs Weighted Importance Sampling MSE and Infinite Variance" />
+          </a>
+          <div class="terminal-box">
+            <div class="terminal-header">Terminal Output &bull; python code/ch05_offpolicy_is.py</div>
+            <div><span class="prompt">$</span> python code/ch05_offpolicy_is.py</div>
+            <div>Blackjack State (13, 2, UsableAce) | True Value = <span class="val">-0.27726</span></div>
+            <div>Final MSE (10,000 eps, 100 runs) | Ordinary IS: <span class="val">0.084</span> | Weighted IS: <span class="val">0.004</span></div>
+            <div>1-State MDP (Ex. 5.5): Ordinary IS exhibited extreme variance spikes (&gt; <span class="val">10^3</span>)</div>
+          </div>
+        </div>
+
+        <div id="ch5-exp2-input" class="io-panel">
+          <pre><code># Off-Policy Importance Sampling Benchmark (code/ch05_offpolicy_is.py)
+# Compares Ordinary IS vs. Weighted IS on Blackjack (100 runs x 10,000 episodes)
+# and plots 10 runs of Ordinary IS on the 1-state infinite-variance MDP.</code></pre>
+          <a class="btn" href="../code/ch05_offpolicy_is.py" download>Download ch05_offpolicy_is.py</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="chapter-nav">
+      <a class="btn" href="ch04.html">&larr; Previous: Chapter 4</a>
+      <a class="btn" href="ch06.html">Next: Chapter 6 (Temporal-Difference Learning) &rarr;</a>
+    </div>
+  </main>
+
+  <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
+
+  <script>
+    function loadMcSim(btn, url, desc) {
+      document.querySelectorAll('.sim-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('mc-frame').src = url;
+      document.getElementById('mc-full').href = url;
+      document.getElementById('mc-desc').innerText = desc;
+    }
+
+    function toggleIO(expId, mode, btn) {
+      const tabBar = btn.parentElement;
+      tabBar.querySelectorAll('.io-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      document.getElementById(expId + '-output').classList.toggle('active', mode === 'output');
+      document.getElementById(expId + '-input').classList.toggle('active', mode === 'input');
+    }
+  </script>
+</body>
+</html>

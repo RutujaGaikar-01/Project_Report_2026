@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RL Example 2: Chemical / Petroleum Refinery Controller</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --purple: #7c3aed;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 920px;
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+    }
+
+    h1 { margin: 0 0 6px; font-size: 1.4rem; }
+    .subtitle { margin: 0 0 20px; color: var(--muted); font-size: 0.92rem; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 760px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    /* Reactor Visual Panel */
+    .reactor-card {
+      background: #0f172a;
+      color: #f8fafc;
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .status-pill {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #166534;
+      color: #bbf7d0;
+      margin-bottom: 12px;
+      letter-spacing: 0.03em;
+    }
+    .status-pill.danger {
+      background: #991b1b;
+      color: #fecaca;
+      animation: pulse 0.9s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.55; }
+    }
+
+    .feed-badge {
+      width: 100%;
+      background: #1e293b;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+      margin-top: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Stats */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 560px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+    .stat-value { font-size: 1.15rem; font-weight: 700; margin-top: 2px; }
+
+    /* Sliders */
+    .sliders {
+      background: #f1f5f9;
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .slider-row label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.86rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .slider-row .limit {
+      font-weight: 400;
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+    .slider-row input { width: 100%; cursor: pointer; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    button {
+      padding: 8px 14px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.86rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    .btn-step { background: var(--primary); color: #fff; }
+    .btn-run { background: var(--success); color: #fff; }
+    .btn-ai { background: var(--purple); color: #fff; }
+    .btn-reset { background: #e2e8f0; color: var(--text); }
+
+    canvas {
+      width: 100%;
+      height: 120px;
+      background: #0f172a;
+      border-radius: 8px;
+      display: block;
+      margin-bottom: 12px;
+    }
+
+    .log {
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.78rem;
+      padding: 10px 12px;
+      border-radius: 8px;
+      height: 110px;
+      overflow-y: auto;
+      line-height: 1.5;
+    }
+    .log .pos { color: #4ade80; }
+    .log .neg { color: #f87171; }
+    .log .info { color: #93c5fd; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🏭 Chemical / Petroleum Refinery Controller</h1>
+    <p class="subtitle">
+      Continuously tune Temperature, Pressure, and Valve Flow to maximize net profit (Yield × Purity − Energy Cost) as crude feedstock grade shifts over time.
+    </p>
+
+    <div class="layout">
+      <!-- Reactor Column Visual -->
+      <div class="reactor-card">
+        <div class="status-pill" id="statusPill">SAFE OPERATING ZONE</div>
+
+        <svg viewBox="0 0 220 260" width="220" height="260" aria-label="Refinery Distillation Column">
+          <!-- Feed Pipe -->
+          <rect x="8" y="162" width="54" height="12" rx="4" fill="#475569" />
+          <rect id="flowBar" x="10" y="165" width="50" height="6" rx="3" fill="#38bdf8" />
+          <!-- Valve Icon -->
+          <circle cx="34" cy="168" r="10" fill="#1e293b" stroke="#94a3b8" stroke-width="2" />
+          <text x="34" y="172" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="bold">V</text>
+
+          <!-- Distillation Column Body -->
+          <rect x="62" y="24" width="96" height="200" rx="28" fill="#1e293b" stroke="#94a3b8" stroke-width="3" />
+          <!-- Liquid/Heat Fill -->
+          <clipPath id="colClip">
+            <rect x="65" y="27" width="90" height="194" rx="25" />
+          </clipPath>
+          <rect id="heatGlow" x="65" y="100" width="90" height="125" fill="#f97316" opacity="0.55" clip-path="url(#colClip)" />
+
+          <!-- Trays -->
+          <line x1="72" y1="80" x2="148" y2="80" stroke="#64748b" stroke-width="2" stroke-dasharray="6,4" />
+          <line x1="72" y1="120" x2="148" y2="120" stroke="#64748b" stroke-width="2" stroke-dasharray="6,4" />
+          <line x1="72" y1="160" x2="148" y2="160" stroke="#64748b" stroke-width="2" stroke-dasharray="6,4" />
+
+          <!-- Output Pipe -->
+          <rect x="158" y="54" width="54" height="12" rx="4" fill="#475569" />
+          <rect id="outBar" x="158" y="57" width="50" height="6" rx="3" fill="#4ade80" />
+
+          <!-- Live Column Labels -->
+          <text id="svgTemp" x="110" y="106" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="bold">380°C</text>
+          <text id="svgPres" x="110" y="146" text-anchor="middle" fill="#cbd5e1" font-size="13" font-weight="bold">20 bar</text>
+          <text id="svgValve" x="110" y="188" text-anchor="middle" fill="#93c5fd" font-size="12">Valve: 75%</text>
+        </svg>
+
+        <div class="feed-badge">
+          <span>Crude Feedstock:</span>
+          <strong id="feedText" style="color:#38bdf8;">Medium (50%)</strong>
+        </div>
+        <div class="feed-badge">
+          <span>Cumulative Profit:</span>
+          <strong id="cumReward" style="color:#4ade80;">0.0</strong>
+        </div>
+      </div>
+
+      <!-- Controls & Telemetry -->
+      <div>
+        <div class="stats">
+          <div class="stat-box">
+            <div class="stat-label">Step Reward</div>
+            <div class="stat-value" id="stepReward">0.0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Yield</div>
+            <div class="stat-value" id="yieldVal">0%</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Purity</div>
+            <div class="stat-value" id="purityVal">0%</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Energy Cost</div>
+            <div class="stat-value" id="costVal">0.0</div>
+          </div>
+        </div>
+
+        <div class="sliders">
+          <div class="slider-row">
+            <label>
+              <span>🔥 Temperature: <strong id="tempLbl">380</strong> °C</span>
+              <span class="limit">Safe limit ≤ 435°C</span>
+            </label>
+            <input type="range" id="tempSlider" min="300" max="460" step="1" value="380" oninput="syncSliders()" />
+          </div>
+
+          <div class="slider-row">
+            <label>
+              <span>💨 Pressure: <strong id="presLbl">20</strong> bar</span>
+              <span class="limit">Safe limit ≤ 31 bar</span>
+            </label>
+            <input type="range" id="presSlider" min="10" max="35" step="0.5" value="20" oninput="syncSliders()" />
+          </div>
+
+          <div class="slider-row">
+            <label>
+              <span>🚰 Feed Valve: <strong id="valveLbl">75</strong> %</span>
+              <span class="limit">High flow lowers purity</span>
+            </label>
+            <input type="range" id="valveSlider" min="20" max="100" step="1" value="75" oninput="syncSliders()" />
+          </div>
+        </div>
+
+        <div class="controls">
+          <button class="btn-step" onclick="simStep()">Step (+1 min)</button>
+          <button class="btn-run" id="runBtn" onclick="toggleRun()">▶ Run Plant</button>
+          <button class="btn-ai" id="aiBtn" onclick="toggleAI()">🤖 AI Controller: OFF</button>
+          <button class="btn-reset" onclick="resetSim()">Reset</button>
+        </div>
+
+        <canvas id="chart" width="540" height="120"></canvas>
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let tStep = 0;
+    let feedGrade = 0.5; // 0 = heavy crude, 1 = light crude
+    let cumReward = 0;
+    let rewardHistory = [];
+    let runTimer = null;
+    let aiEnabled = false;
+
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+    function getControls() {
+      return {
+        temp: Number(document.getElementById("tempSlider").value),
+        pres: Number(document.getElementById("presSlider").value),
+        valve: Number(document.getElementById("valveSlider").value)
+      };
+    }
+
+    function setControls(temp, pres, valve) {
+      document.getElementById("tempSlider").value = clamp(temp, 300, 460).toFixed(0);
+      document.getElementById("presSlider").value = clamp(pres, 10, 35).toFixed(1);
+      document.getElementById("valveSlider").value = clamp(valve, 20, 100).toFixed(0);
+      syncSliders();
+    }
+
+    function syncSliders() {
+      const { temp, pres, valve } = getControls();
+      document.getElementById("tempLbl").textContent = temp;
+      document.getElementById("presLbl").textContent = pres;
+      document.getElementById("valveLbl").textContent = valve;
+
+      document.getElementById("svgTemp").textContent = `${temp}°C`;
+      document.getElementById("svgPres").textContent = `${pres} bar`;
+      document.getElementById("svgValve").textContent = `Valve: ${valve}%`;
+
+      // Visual color shift for temperature
+      const heatRatio = (temp - 300) / 160;
+      const heatEl = document.getElementById("heatGlow");
+      heatEl.setAttribute("y", (200 - heatRatio * 155).toFixed(0));
+      heatEl.setAttribute("height", (25 + heatRatio * 155).toFixed(0));
+      heatEl.setAttribute("fill", temp > 435 ? "#ef4444" : temp > 400 ? "#f97316" : "#eab308");
+    }
+
+    function evaluatePlant(temp, pres, valve, grade) {
+      // Optimal operating point shifts dynamically with crude feedstock grade
+      const optT = 360 + (1 - grade) * 50; // 360°C (light) to 410°C (heavy)
+      const optP = 18 + (1 - grade) * 8;   // 18 bar (light) to 26 bar (heavy)
+
+      const tempDiff = Math.abs(temp - optT);
+      const presDiff = Math.abs(pres - optP);
+
+      const purity = clamp(
+        98.5 - 0.48 * tempDiff - 2.3 * presDiff - Math.max(0, valve - 82) * 0.45,
+        25,
+        99.5
+      );
+
+      const yieldPct = clamp(
+        valve * 0.86 * (1 - Math.max(0, optT - temp) * 0.008) * (1 - Math.max(0, temp - 425) * 0.015),
+        10,
+        98
+      );
+
+      const cost = (temp - 280) * 0.14 + (pres - 8) * 0.65 + valve * 0.08;
+      const revenue = yieldPct * (purity / 100) * 0.88;
+      const danger = temp > 435 || pres > 31;
+      const safetyPenalty = danger ? 35 : 0;
+      const reward = revenue - cost - safetyPenalty;
+
+      return { purity, yieldPct, cost, reward, danger, optT, optP };
+    }
+
+    // Online RL-style adaptive controller (finite-difference policy gradient + safety clipping)
+    function aiAdjust() {
+      const { temp, pres, valve } = getControls();
+      const base = evaluatePlant(temp, pres, valve, feedGrade).reward;
+
+      const dT = (evaluatePlant(temp + 2, pres, valve, feedGrade).reward - base) / 2;
+      const dP = (evaluatePlant(temp, pres + 0.5, valve, feedGrade).reward - base) / 0.5;
+      const dV = (evaluatePlant(temp, pres, valve + 2, feedGrade).reward - base) / 2;
+
+      const nextT = clamp(temp + clamp(dT * 6, -8, 8) + (Math.random() - 0.5) * 1.2, 310, 430);
+      const nextP = clamp(pres + clamp(dP * 1.8, -2, 2) + (Math.random() - 0.5) * 0.3, 12, 30);
+      const nextV = clamp(valve + clamp(dV * 8, -6, 6) + (Math.random() - 0.5) * 1.0, 30, 96);
+
+      setControls(nextT, nextP, nextV);
+    }
+
+    function addLog(msg, cls = "info") {
+      const log = document.getElementById("log");
+      log.innerHTML = `<div class="${cls}">[t=${tStep}] ${msg}</div>` + log.innerHTML;
+    }
+
+    function drawChart() {
+      const canvas = document.getElementById("chart");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width, H = canvas.height;
+
+      ctx.clearRect(0, 0, W, H);
+
+      // Zero baseline
+      const zeroY = H * 0.65;
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, zeroY);
+      ctx.lineTo(W, zeroY);
+      ctx.stroke();
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "11px system-ui";
+      ctx.fillText("Reward History (per minute)", 10, 16);
+
+      if (rewardHistory.length < 2) return;
+
+      const maxPoints = 50;
+      const slice = rewardHistory.slice(-maxPoints);
+      const dx = (W - 20) / (maxPoints - 1);
+
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      slice.forEach((val, i) => {
+        const x = 10 + i * dx;
+        const y = clamp(zeroY - val * 1.7, 14, H - 10);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    function simStep() {
+      tStep++;
+
+      // Smoothly drift crude feedstock quality over time
+      feedGrade = clamp(0.5 + 0.42 * Math.sin(tStep * 0.14) + (Math.random() - 0.5) * 0.04, 0.05, 0.95);
+
+      if (aiEnabled) aiAdjust();
+
+      const { temp, pres, valve } = getControls();
+      const res = evaluatePlant(temp, pres, valve, feedGrade);
+      cumReward += res.reward;
+      rewardHistory.push(res.reward);
+
+      // Update UI stats
+      document.getElementById("stepReward").textContent = (res.reward >= 0 ? "+" : "") + res.reward.toFixed(1);
+      document.getElementById("stepReward").style.color = res.reward >= 15 ? "#16a34a" : res.reward >= 0 ? "#d97706" : "#dc2626";
+      document.getElementById("yieldVal").textContent = `${res.yieldPct.toFixed(1)}%`;
+      document.getElementById("purityVal").textContent = `${res.purity.toFixed(1)}%`;
+      document.getElementById("costVal").textContent = res.cost.toFixed(1);
+      document.getElementById("cumReward").textContent = cumReward.toFixed(1);
+
+      const gradeName = feedGrade > 0.66 ? "Light" : feedGrade < 0.33 ? "Heavy" : "Medium";
+      document.getElementById("feedText").textContent = `${gradeName} (${Math.round(feedGrade * 100)}%)`;
+
+      const pill = document.getElementById("statusPill");
+      if (res.danger) {
+        pill.textContent = "⚠ OVER-LIMIT PENALTY (-35)";
+        pill.classList.add("danger");
+        addLog(`SAFETY ALARM! T=${temp}°C, P=${pres} bar → Reward: ${res.reward.toFixed(1)}`, "neg");
+      } else {
+        pill.textContent = "SAFE OPERATING ZONE";
+        pill.classList.remove("danger");
+        addLog(
+          `T=${temp}°C, P=${pres}bar, V=${valve}% | Yield ${res.yieldPct.toFixed(0)}%, Purity ${res.purity.toFixed(0)}% → Reward ${res.reward >= 0 ? "+" : ""}${res.reward.toFixed(1)}`,
+          res.reward >= 15 ? "pos" : "info"
+        );
+      }
+
+      document.getElementById("outBar").setAttribute("fill", res.purity > 88 ? "#4ade80" : res.purity > 70 ? "#facc15" : "#f87171");
+      drawChart();
+    }
+
+    function toggleRun() {
+      const btn = document.getElementById("runBtn");
+      if (runTimer) {
+        clearInterval(runTimer);
+        runTimer = null;
+        btn.textContent = "▶ Run Plant";
+      } else {
+        btn.textContent = "⏸ Pause";
+        runTimer = setInterval(simStep, 500);
+      }
+    }
+
+    function toggleAI() {
+      aiEnabled = !aiEnabled;
+      const btn = document.getElementById("aiBtn");
+      btn.textContent = aiEnabled ? "🤖 AI Controller: ON" : "🤖 AI Controller: OFF";
+      btn.style.background = aiEnabled ? "#16a34a" : "#7c3aed";
+    }
+
+    function resetSim() {
+      if (runTimer) toggleRun();
+      tStep = 0;
+      feedGrade = 0.5;
+      cumReward = 0;
+      rewardHistory = [];
+      setControls(380, 20, 75);
+      document.getElementById("log").innerHTML = "";
+      document.getElementById("stepReward").textContent = "0.0";
+      document.getElementById("yieldVal").textContent = "0%";
+      document.getElementById("purityVal").textContent = "0%";
+      document.getElementById("costVal").textContent = "0.0";
+      document.getElementById("cumReward").textContent = "0.0";
+      addLog("Refinery initialized. Adjust controls or turn on the AI Controller.", "info");
+      drawChart();
+    }
+
+    resetSim();
+  </script>
+</body>
+</html>

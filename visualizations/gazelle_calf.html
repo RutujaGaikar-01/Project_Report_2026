@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RL Example 4: Newborn Gazelle Calf</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --purple: #7c3aed;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 920px;
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+    }
+
+    h1 { margin: 0 0 6px; font-size: 1.4rem; }
+    .subtitle { margin: 0 0 20px; color: var(--muted); font-size: 0.92rem; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 780px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    /* Savanna Viewport */
+    .stage-card {
+      background: #0f172a;
+      border-radius: 10px;
+      padding: 14px;
+      color: #f8fafc;
+    }
+
+    .stage-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 0.82rem;
+    }
+
+    .phase-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.76rem;
+      background: #7f1d1d;
+      color: #fecaca;
+    }
+    .phase-pill.walking { background: #78350f; color: #fde68a; }
+    .phase-pill.running { background: #14532d; color: #bbf7d0; }
+
+    #sceneCanvas {
+      width: 100%;
+      height: 220px;
+      border-radius: 8px;
+      display: block;
+      background: linear-gradient(180deg, #38bdf8 0%, #bae6fd 62%, #eab308 62%, #ca8a04 100%);
+    }
+
+    .speed-meter {
+      margin-top: 12px;
+      background: #1e293b;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .speed-meter-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      margin-bottom: 6px;
+    }
+    .bar-bg {
+      height: 10px;
+      background: #334155;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: #4ade80;
+      transition: width 0.25s;
+    }
+
+    /* Stats */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 560px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+    .stat-value { font-size: 1.15rem; font-weight: 700; margin-top: 2px; }
+
+    /* Sliders */
+    .sliders {
+      background: #f1f5f9;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      display: grid;
+      gap: 10px;
+    }
+    .slider-row label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .slider-row input { width: 100%; cursor: pointer; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    button {
+      padding: 8px 13px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.84rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-purple { background: var(--purple); color: #fff; }
+    .btn-reset { background: #e2e8f0; color: var(--text); }
+
+    #chartCanvas {
+      width: 100%;
+      height: 110px;
+      background: #0f172a;
+      border-radius: 8px;
+      display: block;
+      margin-bottom: 10px;
+    }
+
+    .log {
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.78rem;
+      padding: 10px 12px;
+      border-radius: 8px;
+      height: 105px;
+      overflow-y: auto;
+      line-height: 1.5;
+    }
+    .log .pos { color: #4ade80; }
+    .log .neg { color: #f87171; }
+    .log .info { color: #93c5fd; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🦌 Newborn Gazelle Calf</h1>
+    <p class="subtitle">
+      No teacher, no manual: the calf adjusts its motor parameters purely through trial-and-error feedback, progressing from wobbling falls to a 20 mph gallop.
+    </p>
+
+    <div class="layout">
+      <!-- Live Animation Stage -->
+      <div class="stage-card">
+        <div class="stage-header">
+          <span>Savanna Motor Trial</span>
+          <span class="phase-pill" id="phasePill">STRUGGLING TO STAND</span>
+        </div>
+
+        <canvas id="sceneCanvas" width="332" height="220"></canvas>
+
+        <div class="speed-meter">
+          <div class="speed-meter-top">
+            <span>Target Speed: 20.0 mph</span>
+            <strong id="meterPct" style="color:#4ade80;">0%</strong>
+          </div>
+          <div class="bar-bg">
+            <div class="bar-fill" id="meterFill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Controls & Telemetry -->
+      <div>
+        <div class="stats">
+          <div class="stat-box">
+            <div class="stat-label">Time Elapsed</div>
+            <div class="stat-value" id="timeStat">0 min</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Current Speed</div>
+            <div class="stat-value" id="speedStat">0.0 mph</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Best Speed</div>
+            <div class="stat-value" id="bestStat">0.0 mph</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Trials</div>
+            <div class="stat-value" id="trialStat">0</div>
+          </div>
+        </div>
+
+        <div class="sliders">
+          <div class="slider-row">
+            <label>
+              <span>🦵 Stride Frequency</span>
+              <span id="freqLbl">15%</span>
+            </label>
+            <input type="range" id="freqSlider" min="5" max="100" value="15" oninput="syncSliders()" />
+          </div>
+
+          <div class="slider-row">
+            <label>
+              <span>💪 Leg Push Force</span>
+              <span id="forceLbl">20%</span>
+            </label>
+            <input type="range" id="forceSlider" min="5" max="100" value="20" oninput="syncSliders()" />
+          </div>
+
+          <div class="slider-row">
+            <label>
+              <span>⚖️ Leg Phase Sync (Balance)</span>
+              <span id="syncLbl">15%</span>
+            </label>
+            <input type="range" id="syncSlider" min="5" max="100" value="15" oninput="syncSliders()" />
+          </div>
+        </div>
+
+        <div class="controls">
+          <button class="btn-primary" onclick="runManualTrial()">Test Gait (1 Trial)</button>
+          <button class="btn-purple" id="autoBtn" onclick="toggleAuto()">▶ Auto-Learn (Trial & Error)</button>
+          <button class="btn-reset" onclick="resetSim()">Reset</button>
+        </div>
+
+        <canvas id="chartCanvas" width="520" height="110"></canvas>
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Hidden optimal motor parameters the calf must discover through interaction
+    const OPT = { freq: 78, force: 82, sync: 88 };
+
+    let policy = { freq: 15, force: 20, sync: 15 };
+    let bestPolicy = { ...policy };
+    let bestSpeed = 0;
+    let currentSpeed = 0;
+    let fallen = true;
+    let trials = 0;
+    let simMinutes = 0;
+    let speedHistory = [];
+    let autoTimer = null;
+
+    // Animation state
+    let animPhase = 0;
+    let groundOffset = 0;
+
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+    function getSliders() {
+      return {
+        freq: Number(document.getElementById("freqSlider").value),
+        force: Number(document.getElementById("forceSlider").value),
+        sync: Number(document.getElementById("syncSlider").value)
+      };
+    }
+
+    function setSliders(p) {
+      document.getElementById("freqSlider").value = Math.round(p.freq);
+      document.getElementById("forceSlider").value = Math.round(p.force);
+      document.getElementById("syncSlider").value = Math.round(p.sync);
+      syncSliders();
+    }
+
+    function syncSliders() {
+      const p = getSliders();
+      document.getElementById("freqLbl").textContent = `${p.freq}%`;
+      document.getElementById("forceLbl").textContent = `${p.force}%`;
+      document.getElementById("syncLbl").textContent = `${p.sync}%`;
+    }
+
+    // Physics / Reward evaluation of a motor policy
+    function evaluateGait(p) {
+      const dFreq = (p.freq - OPT.freq) / 42;
+      const dForce = (p.force - OPT.force) / 42;
+      const dSync = (p.sync - OPT.sync) / 36;
+
+      // Balance collapses if phase sync is too poor or force overwhelms balance
+      const stability = Math.exp(-(dSync * dSync * 1.4)) - Math.max(0, (p.force - p.sync - 28) * 0.012);
+      if (stability < 0.36) {
+        return { speed: 0, fallen: true, reward: -5 };
+      }
+
+      const speed = 20.5 * Math.exp(-0.55 * (dFreq * dFreq + dForce * dForce + dSync * dSync));
+      const clampedSpeed = clamp(speed, 0.4, 20.4);
+      return { speed: clampedSpeed, fallen: false, reward: clampedSpeed };
+    }
+
+    function addLog(msg, cls = "info") {
+      const log = document.getElementById("log");
+      log.innerHTML = `<div class="${cls}">[Min ${simMinutes.toFixed(1)}] ${msg}</div>` + log.innerHTML;
+    }
+
+    function updateUI() {
+      document.getElementById("timeStat").textContent = `${Math.min(30, simMinutes).toFixed(1)} min`;
+      document.getElementById("speedStat").textContent = `${currentSpeed.toFixed(1)} mph`;
+      document.getElementById("bestStat").textContent = `${bestSpeed.toFixed(1)} mph`;
+      document.getElementById("trialStat").textContent = trials;
+
+      const pct = clamp((currentSpeed / 20) * 100, 0, 100);
+      document.getElementById("meterPct").textContent = `${Math.round(pct)}%`;
+      document.getElementById("meterFill").style.width = `${pct}%`;
+
+      const pill = document.getElementById("phasePill");
+      pill.className = "phase-pill";
+      if (fallen || currentSpeed < 2) {
+        pill.textContent = "STRUGGLING TO STAND";
+      } else if (currentSpeed < 12) {
+        pill.textContent = "WOBBLY TROT";
+        pill.classList.add("walking");
+      } else {
+        pill.textContent = currentSpeed >= 19 ? "20 MPH GALLOP!" : "FAST GALLOP";
+        pill.classList.add("running");
+      }
+
+      drawChart();
+    }
+
+    function runManualTrial() {
+      trials++;
+      simMinutes = Math.min(30, simMinutes + 0.8);
+      policy = getSliders();
+      const res = evaluateGait(policy);
+      currentSpeed = res.speed;
+      fallen = res.fallen;
+      speedHistory.push(currentSpeed);
+
+      if (currentSpeed > bestSpeed) {
+        bestSpeed = currentSpeed;
+        bestPolicy = { ...policy };
+        addLog(`New best gait! Speed: ${currentSpeed.toFixed(1)} mph (Reward +${res.reward.toFixed(1)})`, "pos");
+      } else if (fallen) {
+        addLog(`Lost balance and fell! (Reward -5.0)`, "neg");
+      } else {
+        addLog(`Tested gait → ${currentSpeed.toFixed(1)} mph`, "info");
+      }
+      updateUI();
+    }
+
+    // Evolutionary / Hill-Climbing Trial-and-Error RL step
+    function autoLearnStep() {
+      trials++;
+      simMinutes = Math.min(30, simMinutes + 0.75);
+
+      // Exploration radius shrinks as the calf gets closer to 20 mph
+      const explore = Math.max(3, 24 * (1 - bestSpeed / 22));
+      const candidate = {
+        freq: clamp(bestPolicy.freq + (Math.random() * 2 - 1) * explore, 5, 100),
+        force: clamp(bestPolicy.force + (Math.random() * 2 - 1) * explore, 5, 100),
+        sync: clamp(bestPolicy.sync + (Math.random() * 2 - 1) * explore, 5, 100)
+      };
+
+      const res = evaluateGait(candidate);
+      policy = candidate;
+      currentSpeed = res.speed;
+      fallen = res.fallen;
+      setSliders(candidate);
+      speedHistory.push(currentSpeed);
+
+      if (currentSpeed > bestSpeed) {
+        bestSpeed = currentSpeed;
+        bestPolicy = { ...candidate };
+        addLog(`Improved! Speed: ${currentSpeed.toFixed(1)} mph (kept new motor policy)`, "pos");
+      } else if (fallen) {
+        addLog(`Trial #${trials}: Stumbled & fell (-5 reward) → reverting to best gait`, "neg");
+      } else {
+        addLog(`Trial #${trials}: ${currentSpeed.toFixed(1)} mph (below best ${bestSpeed.toFixed(1)} mph)`, "info");
+      }
+
+      updateUI();
+
+      if (bestSpeed >= 19.8 || simMinutes >= 30) {
+        setSliders(bestPolicy);
+        currentSpeed = bestSpeed;
+        fallen = false;
+        updateUI();
+        if (autoTimer) toggleAuto();
+        addLog(`Goal achieved! Running steadily at ${bestSpeed.toFixed(1)} mph.`, "pos");
+      }
+    }
+
+    function toggleAuto() {
+      const btn = document.getElementById("autoBtn");
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        btn.textContent = "▶ Auto-Learn (Trial & Error)";
+      } else {
+        if (simMinutes >= 30) resetSim();
+        btn.textContent = "⏸ Pause Learning";
+        autoTimer = setInterval(autoLearnStep, 360);
+      }
+    }
+
+    function drawChart() {
+      const canvas = document.getElementById("chartCanvas");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      // 20 mph target dashed line
+      ctx.strokeStyle = "#334155";
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(0, 18);
+      ctx.lineTo(W, 18);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "11px system-ui";
+      ctx.fillText("Speed Learning Curve (Target: 20 mph)", 10, 14);
+
+      if (speedHistory.length < 2) return;
+      const maxPts = 45;
+      const slice = speedHistory.slice(-maxPts);
+      const dx = (W - 20) / (maxPts - 1);
+
+      ctx.strokeStyle = "#4ade80";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      slice.forEach((spd, i) => {
+        const x = 10 + i * dx;
+        const y = H - 12 - (spd / 20.5) * (H - 32);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    // Continuous 60fps Savanna & Gazelle Animation
+    function drawScene() {
+      const canvas = document.getElementById("sceneCanvas");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const groundY = H * 0.68;
+
+      // Scrolling grass tufts to convey speed
+      groundOffset = (groundOffset + (fallen ? 0 : currentSpeed * 0.45)) % 60;
+      ctx.strokeStyle = "#a16207";
+      ctx.lineWidth = 2;
+      for (let x = -groundOffset; x < W + 60; x += 60) {
+        ctx.beginPath();
+        ctx.moveTo(x, groundY + 14);
+        ctx.lineTo(x - 5, groundY + 4);
+        ctx.moveTo(x, groundY + 14);
+        ctx.lineTo(x + 4, groundY + 5);
+        ctx.stroke();
+      }
+
+      // Gazelle body coordinates
+      animPhase += fallen ? 0.04 : 0.08 + currentSpeed * 0.018;
+      const cx = W * 0.5;
+      const bounce = fallen ? 0 : Math.abs(Math.sin(animPhase)) * (currentSpeed * 0.45);
+      const cy = fallen ? groundY + 4 : groundY - 38 - bounce;
+      const tilt = fallen ? 0.28 : Math.sin(animPhase) * (0.04 + (20 - currentSpeed) * 0.005);
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(tilt);
+
+      // Legs
+      ctx.strokeStyle = "#78350f";
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+
+      const legAngles = fallen
+        ? [0.9, 1.2, -0.8, -1.1]
+        : [
+            Math.sin(animPhase) * (0.35 + currentSpeed * 0.025),
+            Math.sin(animPhase + 0.6) * (0.35 + currentSpeed * 0.025),
+            Math.sin(animPhase + Math.PI) * (0.35 + currentSpeed * 0.025),
+            Math.sin(animPhase + Math.PI + 0.6) * (0.35 + currentSpeed * 0.025)
+          ];
+
+      const legOffsets = [-22, -16, 16, 22];
+      legOffsets.forEach((lx, i) => {
+        const ang = legAngles[i];
+        const kneeX = lx + Math.sin(ang) * 18;
+        const kneeY = 10 + Math.cos(ang) * 18;
+        const footX = kneeX + Math.sin(ang * 0.7) * 16;
+        const footY = kneeY + Math.cos(ang * 0.7) * 16;
+        ctx.beginPath();
+        ctx.moveTo(lx, 6);
+        ctx.lineTo(kneeX, kneeY);
+        ctx.lineTo(footX, footY);
+        ctx.stroke();
+      });
+
+      // Torso
+      ctx.fillStyle = "#d97706";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 28, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Belly stripe
+      ctx.fillStyle = "#fef3c7";
+      ctx.beginPath();
+      ctx.ellipse(0, 5, 20, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Neck & Head
+      ctx.strokeStyle = "#d97706";
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(22, -4);
+      ctx.lineTo(34, -22);
+      ctx.stroke();
+
+      ctx.fillStyle = "#b45309";
+      ctx.beginPath();
+      ctx.ellipse(40, -24, 10, 6, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ears / Small Horns
+      ctx.strokeStyle = "#78350f";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(35, -28);
+      ctx.lineTo(31, -38);
+      ctx.moveTo(38, -28);
+      ctx.lineTo(37, -38);
+      ctx.stroke();
+
+      // Eye
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(43, -25, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+      requestAnimationFrame(drawScene);
+    }
+
+    function resetSim() {
+      if (autoTimer) toggleAuto();
+      policy = { freq: 15, force: 20, sync: 15 };
+      bestPolicy = { ...policy };
+      bestSpeed = 0;
+      currentSpeed = 0;
+      fallen = true;
+      trials = 0;
+      simMinutes = 0;
+      speedHistory = [];
+      setSliders(policy);
+      document.getElementById("log").innerHTML = "";
+      addLog("Calf born! Struggling to stand. Click Auto-Learn to start trial-and-error.", "info");
+      updateUI();
+    }
+
+    resetSim();
+    drawScene();
+  </script>
+</body>
+</html>

@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 6: 4×12 Cliff Walking — SARSA vs. Q-Learning vs. Expected Sarsa (Example 6.6)</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --purple: #7c3aed;
+      --warning: #d97706;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 1040px;
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+    }
+
+    h1 { margin: 0 0 6px; font-size: 1.44rem; }
+    .subtitle { margin: 0 0 18px; color: var(--muted); font-size: 0.92rem; }
+
+    /* Controls Bar */
+    .controls-bar {
+      display: grid;
+      grid-template-columns: 1.1fr 1.1fr 1.3fr;
+      gap: 16px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      align-items: center;
+    }
+    @media (max-width: 840px) {
+      .controls-bar { grid-template-columns: 1fr; }
+    }
+
+    .slider-group label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .slider-group input[type="range"] { width: 100%; cursor: pointer; }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+    @media (max-width: 840px) {
+      .btn-group { justify-content: flex-start; }
+    }
+
+    button {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.83rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-green { background: var(--success); color: #fff; }
+    .btn-purple { background: var(--purple); color: #fff; }
+    .btn-reset { background: #e2e8f0; color: var(--text); }
+
+    /* Algorithm View Tabs */
+    .algo-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .tab-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab-btn {
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      padding: 7px 14px;
+    }
+    .tab-btn.active-sarsa { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .tab-btn.active-q { background: #dc2626; color: #fff; border-color: #dc2626; }
+    .tab-btn.active-exp { background: #16a34a; color: #fff; border-color: #16a34a; }
+
+    /* KPI Strip */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 640px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+    .stat-value { font-size: 1.15rem; font-weight: 800; margin-top: 2px; }
+
+    /* 4x12 Grid */
+    .grid-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .grid-4x12 {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 4px;
+      background: #cbd5e1;
+      padding: 6px;
+      border-radius: 8px;
+      user-select: none;
+    }
+    .cell {
+      aspect-ratio: 1 / 1;
+      background: #ffffff;
+      border-radius: 5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: #334155;
+    }
+    .cell.cliff {
+      background: #1e293b !important;
+      color: #f87171 !important;
+      font-size: 0.72rem;
+    }
+    .cell.path-sarsa { background: #dbeafe !important; border: 2px solid #2563eb; }
+    .cell.path-q { background: #fee2e2 !important; border: 2px solid #dc2626; }
+    .cell.path-exp { background: #dcfce7 !important; border: 2px solid #16a34a; }
+    .cell.start { background: #2563eb !important; color: #ffffff !important; }
+    .cell.goal { background: #16a34a !important; color: #ffffff !important; }
+    .cell.agent {
+      box-shadow: inset 0 0 0 3px #f59e0b;
+      z-index: 2;
+    }
+    .cell-tag {
+      position: absolute;
+      top: 2px;
+      left: 4px;
+      font-size: 0.6rem;
+      font-weight: 800;
+      opacity: 0.9;
+    }
+
+    /* Chart */
+    .chart-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .chart-card h3 {
+      margin: 0 0 8px;
+      font-size: 0.92rem;
+      color: #1e293b;
+    }
+    .chart-wrap {
+      position: relative;
+      height: 250px;
+      width: 100%;
+    }
+
+    .insight-box {
+      background: #eff6ff;
+      border-left: 4px solid var(--primary);
+      border-radius: 6px;
+      padding: 12px 14px;
+      font-size: 0.85rem;
+      color: #1e293b;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>⛰️ 4×12 Cliff Walking: SARSA vs. Q-Learning vs. Expected Sarsa (Example 6.6)</h1>
+    <p class="subtitle">
+      Every step gives −1 reward; stepping into the cliff gives −100 and resets to Start. Compare how on-policy <strong>SARSA</strong> and <strong>Expected Sarsa</strong> hug the safe upper path while off-policy <strong>Q-Learning</strong> walks the optimal cliff edge.
+    </p>
+
+    <div class="controls-bar">
+      <div class="slider-group">
+        <label for="epsSlider">
+          <span>Exploration (ε)</span>
+          <strong id="epsVal" style="color:#2563eb;">0.10</strong>
+        </label>
+        <input type="range" id="epsSlider" min="0.00" max="0.30" step="0.01" value="0.10" oninput="onParamChange()" />
+      </div>
+
+      <div class="slider-group">
+        <label for="alphaSlider">
+          <span>Step Size (α)</span>
+          <strong id="alphaVal" style="color:#7c3aed;">0.50</strong>
+        </label>
+        <input type="range" id="alphaSlider" min="0.10" max="0.90" step="0.05" value="0.50" oninput="onParamChange()" />
+      </div>
+
+      <div class="btn-group">
+        <button class="btn-primary" onclick="trainEpisodes(10)">+10 Eps</button>
+        <button class="btn-primary" onclick="trainEpisodes(100)">+100 Eps</button>
+        <button class="btn-purple" onclick="trainTo(500)">Run 500 Eps</button>
+        <button class="btn-reset" onclick="resetAll()">Reset</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-label">Episodes Trained</div>
+        <div class="stat-value" id="statEp">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">SARSA Avg (Last 50)</div>
+        <div class="stat-value" id="statSarsa" style="color:#2563eb;">—</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Q-Learning Avg (Last 50)</div>
+        <div class="stat-value" id="statQ" style="color:#dc2626;">—</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Expected Sarsa (Last 50)</div>
+        <div class="stat-value" id="statExp" style="color:#16a34a;">—</div>
+      </div>
+    </div>
+
+    <!-- 4x12 Grid -->
+    <div class="grid-card">
+      <div class="algo-tabs">
+        <div class="tab-row">
+          <button class="tab-btn active-sarsa" id="tab-sarsa" onclick="setViewAlgo('sarsa')">SARSA (Safe Path)</button>
+          <button class="tab-btn" id="tab-q" onclick="setViewAlgo('q')">Q-Learning (Optimal Edge)</button>
+          <button class="tab-btn" id="tab-exp" onclick="setViewAlgo('exp')">Expected Sarsa</button>
+        </div>
+        <button class="btn-green" onclick="animateGreedyPath()">🏃 Animate Greedy Path</button>
+      </div>
+
+      <div class="grid-4x12" id="gridEl"></div>
+    </div>
+
+    <!-- Smoothed Reward Chart -->
+    <div class="chart-card">
+      <h3>Sum of Rewards per Episode (15-Episode Moving Average)</h3>
+      <div class="chart-wrap">
+        <canvas id="rewardChart"></canvas>
+      </div>
+    </div>
+
+    <div class="insight-box">
+      <strong>On-Policy vs. Off-Policy Trade-off:</strong> Q-Learning learns the values of the <em>optimal</em> cliff-edge path (length 13, return −13), but because it explores with probability $\varepsilon$, it occasionally falls off the cliff (−100), giving worse <em>online</em> reward. SARSA and Expected Sarsa account for $\varepsilon$-greedy exploration in their backups, so they learn the safer upper route and earn higher online returns.
+    </div>
+  </div>
+
+  <script>
+    const ROWS = 4;
+    const COLS = 12;
+    const START = { r: 3, c: 0 };
+    const GOAL = { r: 3, c: 11 };
+
+    const ACTIONS = [
+      { dr: -1, dc: 0, arrow: "↑" },
+      { dr: 1,  dc: 0, arrow: "↓" },
+      { dr: 0,  dc: 1, arrow: "→" },
+      { dr: 0,  dc: -1, arrow: "←" }
+    ];
+
+    let epsilon = 0.10;
+    let alpha = 0.50;
+    let viewAlgo = "sarsa"; // "sarsa" | "q" | "exp"
+
+    let Q = { sarsa: null, q: null, exp: null };
+    let rewards = { sarsa: [], q: [], exp: [] };
+    let episodes = 0;
+
+    let animTimer = null;
+    let animPos = null;
+    let chart = null;
+
+    const isCliff = (r, c) => r === 3 && c >= 1 && c <= 10;
+
+    function createQTable() {
+      return Array.from({ length: ROWS }, () =>
+        Array.from({ length: COLS }, () => new Float64Array(4))
+      );
+    }
+
+    function stepEnv(r, c, aIdx) {
+      const a = ACTIONS[aIdx];
+      let nr = Math.max(0, Math.min(ROWS - 1, r + a.dr));
+      let nc = Math.max(0, Math.min(COLS - 1, c + a.dc));
+
+      if (isCliff(nr, nc)) {
+        return { nr: START.r, nc: START.c, reward: -100, done: false };
+      }
+      const done = nr === GOAL.r && nc === GOAL.c;
+      return { nr, nc, reward: -1, done };
+    }
+
+    function bestAction(qTable, r, c) {
+      const row = qTable[r][c];
+      let maxQ = -Infinity;
+      let best = [];
+      for (let i = 0; i < 4; i++) {
+        if (row[i] > maxQ + 1e-9) {
+          maxQ = row[i];
+          best = [i];
+        } else if (Math.abs(row[i] - maxQ) <= 1e-9) {
+          best.push(i);
+        }
+      }
+      return best[(Math.random() * best.length) | 0];
+    }
+
+    function chooseEpsilonGreedy(qTable, r, c) {
+      if (Math.random() < epsilon) return (Math.random() * 4) | 0;
+      return bestAction(qTable, r, c);
+    }
+
+    function expectedQ(qTable, r, c) {
+      const row = qTable[r][c];
+      let maxQ = -Infinity;
+      for (let i = 0; i < 4; i++) if (row[i] > maxQ) maxQ = row[i];
+      let nBest = 0;
+      for (let i = 0; i < 4; i++) if (Math.abs(row[i] - maxQ) <= 1e-9) nBest++;
+
+      let expVal = 0;
+      for (let i = 0; i < 4; i++) {
+        const isBest = Math.abs(row[i] - maxQ) <= 1e-9;
+        const prob = (epsilon / 4) + (isBest ? (1 - epsilon) / nBest : 0);
+        expVal += prob * row[i];
+      }
+      return expVal;
+    }
+
+    function runEpisode(algo) {
+      const qTable = Q[algo];
+      let r = START.r, c = START.c;
+      let a = chooseEpsilonGreedy(qTable, r, c);
+      let epReward = 0;
+      let steps = 0;
+
+      while (steps < 500) {
+        const { nr, nc, reward, done } = stepEnv(r, c, a);
+        epReward += reward;
+        steps++;
+
+        if (done) {
+          qTable[r][c][a] += alpha * (reward - qTable[r][c][a]);
+          break;
+        }
+
+        if (algo === "sarsa") {
+          const na = chooseEpsilonGreedy(qTable, nr, nc);
+          qTable[r][c][a] += alpha * (reward + qTable[nr][nc][na] - qTable[r][c][a]);
+          r = nr; c = nc; a = na;
+        } else if (algo === "q") {
+          const maxNext = Math.max(...qTable[nr][nc]);
+          qTable[r][c][a] += alpha * (reward + maxNext - qTable[r][c][a]);
+          r = nr; c = nc;
+          a = chooseEpsilonGreedy(qTable, r, c);
+        } else {
+          // Expected Sarsa
+          const expNext = expectedQ(qTable, nr, nc);
+          qTable[r][c][a] += alpha * (reward + expNext - qTable[r][c][a]);
+          r = nr; c = nc;
+          a = chooseEpsilonGreedy(qTable, r, c);
+        }
+      }
+
+      rewards[algo].push(epReward);
+    }
+
+    function trainEpisodes(count) {
+      stopAnim();
+      for (let i = 0; i < count; i++) {
+        runEpisode("sarsa");
+        runEpisode("q");
+        runEpisode("exp");
+        episodes++;
+      }
+      render();
+    }
+
+    function trainTo(target) {
+      if (episodes >= target) resetAll();
+      trainEpisodes(target - episodes);
+    }
+
+    function computeGreedyPath(algo) {
+      const qTable = Q[algo];
+      const path = [{ r: START.r, c: START.c }];
+      const seen = new Set([`${START.r},${START.c}`]);
+      let r = START.r, c = START.c;
+
+      for (let i = 0; i < 40; i++) {
+        if (r === GOAL.r && c === GOAL.c) break;
+        const a = bestAction(qTable, r, c);
+        const { nr, nc } = stepEnv(r, c, a);
+        r = nr; c = nc;
+        path.push({ r, c });
+        if (r === GOAL.r && c === GOAL.c) break;
+        const key = `${r},${c}`;
+        if (seen.has(key)) break;
+        seen.add(key);
+      }
+      return path;
+    }
+
+    function stopAnim() {
+      if (animTimer) {
+        clearInterval(animTimer);
+        animTimer = null;
+      }
+      animPos = null;
+    }
+
+    function animateGreedyPath() {
+      stopAnim();
+      const path = computeGreedyPath(viewAlgo);
+      let idx = 0;
+      animPos = path[0];
+      renderGrid();
+
+      animTimer = setInterval(() => {
+        idx++;
+        if (idx >= path.length) {
+          stopAnim();
+          renderGrid();
+          return;
+        }
+        animPos = path[idx];
+        renderGrid();
+      }, 150);
+    }
+
+    function movingAverage(arr, win = 15) {
+      const out = [];
+      let sum = 0;
+      for (let i = 0; i < arr.length; i++) {
+        sum += arr[i];
+        if (i >= win) sum -= arr[i - win];
+        out.push(sum / Math.min(i + 1, win));
+      }
+      return out;
+    }
+
+    function avgLast(arr, n = 50) {
+      if (arr.length === 0) return "—";
+      const slice = arr.slice(-n);
+      const mean = slice.reduce((a, b) => a + b, 0) / slice.length;
+      return mean.toFixed(1);
+    }
+
+    function renderGrid() {
+      const gridEl = document.getElementById("gridEl");
+      gridEl.innerHTML = "";
+      const qTable = Q[viewAlgo];
+      const path = episodes > 0 ? computeGreedyPath(viewAlgo) : [];
+      const pathSet = new Set(path.map(p => `${p.r},${p.c}`));
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = document.createElement("div");
+          cell.className = "cell";
+
+          if (isCliff(r, c)) {
+            cell.classList.add("cliff");
+            cell.textContent = "CLIFF";
+          } else {
+            const isStart = r === START.r && c === START.c;
+            const isGoal = r === GOAL.r && c === GOAL.c;
+
+            if (pathSet.has(`${r},${c}`)) cell.classList.add(`path-${viewAlgo}`);
+            if (isStart) cell.classList.add("start");
+            if (isGoal) cell.classList.add("goal");
+            if (animPos && animPos.r === r && animPos.c === c) cell.classList.add("agent");
+
+            const hasLearned = qTable[r][c].some(v => Math.abs(v) > 1e-6);
+            const arrow = isGoal ? "G" : (hasLearned ? ACTIONS[bestAction(qTable, r, c)].arrow : "·");
+
+            cell.innerHTML = `
+              ${isStart ? `<span class="cell-tag">S</span>` : ""}
+              <span>${arrow}</span>
+            `;
+          }
+          gridEl.appendChild(cell);
+        }
+      }
+    }
+
+    function render() {
+      renderGrid();
+
+      document.getElementById("statEp").textContent = episodes;
+      document.getElementById("statSarsa").textContent = avgLast(rewards.sarsa);
+      document.getElementById("statQ").textContent = avgLast(rewards.q);
+      document.getElementById("statExp").textContent = avgLast(rewards.exp);
+
+      const labels = Array.from({ length: episodes }, (_, i) => i + 1);
+      chart.data.labels = labels;
+      chart.data.datasets[0].data = movingAverage(rewards.sarsa);
+      chart.data.datasets[1].data = movingAverage(rewards.q);
+      chart.data.datasets[2].data = movingAverage(rewards.exp);
+      chart.update();
+    }
+
+    function setViewAlgo(algo) {
+      stopAnim();
+      viewAlgo = algo;
+      document.getElementById("tab-sarsa").className = `tab-btn ${algo === "sarsa" ? "active-sarsa" : ""}`;
+      document.getElementById("tab-q").className = `tab-btn ${algo === "q" ? "active-q" : ""}`;
+      document.getElementById("tab-exp").className = `tab-btn ${algo === "exp" ? "active-exp" : ""}`;
+      renderGrid();
+    }
+
+    function onParamChange() {
+      epsilon = Number(document.getElementById("epsSlider").value);
+      alpha = Number(document.getElementById("alphaSlider").value);
+      document.getElementById("epsVal").textContent = epsilon.toFixed(2);
+      document.getElementById("alphaVal").textContent = alpha.toFixed(2);
+      resetAll();
+      trainEpisodes(500);
+    }
+
+    function initChart() {
+      chart = new Chart(document.getElementById("rewardChart"), {
+        type: "line",
+        data: {
+          labels: [],
+          datasets: [
+            { label: "SARSA", data: [], borderColor: "#2563eb", borderWidth: 2.2, pointRadius: 0 },
+            { label: "Q-Learning", data: [], borderColor: "#dc2626", borderWidth: 2.0, pointRadius: 0 },
+            { label: "Expected Sarsa", data: [], borderColor: "#16a34a", borderWidth: 2.2, pointRadius: 0 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          scales: {
+            x: { title: { display: true, text: "Episodes" }, ticks: { maxTicksLimit: 10 } },
+            y: { min: -100, max: -10, title: { display: true, text: "Sum of Rewards (Smoothed)" } }
+          },
+          plugins: { legend: { position: "top" } }
+        }
+      });
+    }
+
+    function resetAll() {
+      stopAnim();
+      Q = { sarsa: createQTable(), q: createQTable(), exp: createQTable() };
+      rewards = { sarsa: [], q: [], exp: [] };
+      episodes = 0;
+      render();
+    }
+
+    initChart();
+    resetAll();
+    trainEpisodes(500); // Pre-train 500 episodes on load so paths & curves are immediately visible
+  </script>
+</body>
+</html>

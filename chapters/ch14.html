@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 14: Psychology &amp; Reinforcement Learning</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <style>
+    :root { --p3: #5b21b6; --p3-light: #f5f3ff; --p3-border: #c4b5fd; }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.93rem; }
+    th, td { border: 1px solid var(--border); padding: 0.65rem 0.85rem; text-align: left; }
+    th { background: var(--p3-light); color: var(--p3); }
+    .eq-box {
+      background: #f8fafc; border-left: 4px solid var(--p3);
+      padding: 0.85rem 1.15rem; margin: 1rem 0; border-radius: 6px; text-align: center;
+      overflow-x: auto;
+    }
+    .real-world {
+      background: linear-gradient(135deg, #f5f3ff, #eff6ff);
+      border: 1px solid var(--p3-border); border-left: 5px solid var(--p3);
+      padding: 1rem 1.2rem; margin: 1rem 0; border-radius: 8px; font-size: 0.94rem;
+    }
+    .real-world strong.rw-title {
+      display: block; color: var(--p3); font-size: 0.96rem; margin-bottom: 0.35rem;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 0.75rem; }
+    .mini-card {
+      background: var(--bg); border: 1px solid var(--border);
+      border-top: 3px solid var(--p3); border-radius: 8px; padding: 1rem;
+    }
+    .mini-card h3 { font-size: 1.03rem; color: var(--p3); margin-bottom: 0.35rem; }
+    .svg-box {
+      background: #ffffff; border: 1px solid var(--border); border-radius: 10px;
+      padding: 1.1rem; margin: 1.1rem 0; text-align: center; overflow-x: auto;
+    }
+    .svg-caption { font-size: 0.85rem; color: var(--muted); margin-top: 0.45rem; }
+    details {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
+    }
+    summary { font-weight: 600; color: var(--p3); cursor: pointer; }
+    details p, details ul { margin-top: 0.5rem; font-size: 0.93rem; }
+    ul, ol { margin-left: 1.25rem; margin-top: 0.4rem; }
+    li { margin-bottom: 0.35rem; }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <a href="../index.html">RL Project Report 2026</a>
+    <nav>
+      <a href="../index.html">All Chapters</a>
+      <a href="#bridge">Prediction &amp; Control</a>
+      <a href="#classical">Classical Conditioning</a>
+      <a href="#td-model">Rescorla–Wagner vs. TD</a>
+      <a href="#instrumental">Instrumental &amp; Delay</a>
+      <a href="#habits">Habits vs. Goals</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <h1>Chapter 14: Psychology &amp; Reinforcement Learning</h1>
+    <p style="color: var(--muted); margin-bottom: 1.5rem;">
+      Part III: Looking Deeper &bull; Based on Sutton &amp; Barto (2nd Ed.) &bull; Author: Rutuja Gaikar &bull; Guide: Dr. Ajit Kumar
+    </p>
+
+    <!-- 1. PREDICTION AND CONTROL -->
+    <section id="bridge" class="section-box">
+      <h2>1. Prediction &amp; Control: Bridging Psychology and RL (Sec. 14.1)</h2>
+      <p>
+        Modern Reinforcement Learning did not come solely from computer science—many of its core algorithms were directly inspired by <strong>animal learning psychology</strong>. In return, computational RL now provides psychologists with precise mathematical models of how biological brains learn from experience.
+      </p>
+
+      <table>
+        <thead>
+          <tr><th>RL Concept</th><th>Psychology Counterpart</th><th>Core Question Answered</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Prediction (Value Estimation)</strong></td><td>Classical (Pavlovian) Conditioning</td><td><em>"Given this cue/state, what outcome should I expect?"</em></td></tr>
+          <tr><td><strong>Control (Policy Optimization)</strong></td><td>Instrumental (Operant) Conditioning</td><td><em>"Which action should I take to maximize future reward?"</em></td></tr>
+          <tr><td><strong>Model-Free RL</strong></td><td>Habitual Behavior</td><td>Fast, automatic stimulus–response reflexes cached from past rewards.</td></tr>
+          <tr><td><strong>Model-Based RL</strong></td><td>Goal-Directed Behavior &amp; Cognitive Maps</td><td>Flexible planning using an internal mental model of the world.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 2. CLASSICAL CONDITIONING -->
+    <section id="classical" class="section-box">
+      <h2>2. Classical (Pavlovian) Conditioning &amp; Blocking (Sec. 14.2)</h2>
+      <p>
+        In <strong>classical conditioning</strong>, an initially neutral <em>Conditioned Stimulus</em> (CS, e.g., a bell or tone) is repeatedly paired with a biologically meaningful <em>Unconditioned Stimulus</em> (US, e.g., food or an air puff) that naturally triggers an <em>Unconditioned Response</em> (UR). Over time, the CS alone elicits an anticipatory <em>Conditioned Response</em> (CR).
+      </p>
+
+      <div class="grid-2">
+        <div class="mini-card">
+          <h3>Blocking (Kamin, 1969)</h3>
+          <p>If Stimulus A (tone) already predicts food, and later Stimulus A + B (tone + light) are paired with food, the animal learns <em>almost nothing</em> about B. Learning requires <strong>surprise (prediction error)</strong>—not mere co-occurrence.</p>
+        </div>
+        <div class="mini-card">
+          <h3>Second-Order Conditioning</h3>
+          <p>Once CS1 (bell) predicts food, pairing CS2 (light) with CS1 alone—with <em>no food at all</em>—causes the animal to respond to CS2. CS1 acts as a <strong>secondary reinforcer</strong>, exactly like TD bootstrapping off $V(S_{t+1})$.</p>
+        </div>
+      </div>
+
+      <div class="svg-box" aria-label="Blocking Experiment Flowchart">
+        <svg viewBox="0 0 680 175" width="100%" style="max-width: 660px; height: auto;">
+          <defs>
+            <marker id="arr14" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#5b21b6" />
+            </marker>
+          </defs>
+          <!-- Stage 1 -->
+          <rect x="16" y="34" width="185" height="96" rx="10" fill="#f5f3ff" stroke="#5b21b6" stroke-width="1.7" />
+          <text x="108" y="57" text-anchor="middle" font-size="12.5" font-weight="700" fill="#5b21b6">Stage 1: Pre-Training</text>
+          <text x="108" y="79" text-anchor="middle" font-size="11.5" fill="#0f172a">Tone (A) &rarr; Food (US)</text>
+          <text x="108" y="100" text-anchor="middle" font-size="11" fill="#475569">V(A) rises to &lambda; (fully predicted)</text>
+          <text x="108" y="118" text-anchor="middle" font-size="10.5" font-weight="600" fill="#047857">Prediction Error &delta; &rarr; 0</text>
+
+          <line x1="201" y1="82" x2="245" y2="82" stroke="#5b21b6" stroke-width="2" marker-end="url(#arr14)" />
+
+          <!-- Stage 2 -->
+          <rect x="247" y="34" width="188" height="96" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.7" />
+          <text x="341" y="57" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">Stage 2: Compound</text>
+          <text x="341" y="79" text-anchor="middle" font-size="11.5" fill="#0f172a">Tone (A) + Light (B) &rarr; Food</text>
+          <text x="341" y="100" text-anchor="middle" font-size="11" fill="#475569">Total V(A+B) = V(A) + 0 &approx; &lambda;</text>
+          <text x="341" y="118" text-anchor="middle" font-size="10.5" font-weight="600" fill="#dc2626">No Surprise (&delta; &approx; 0) &rarr; &Delta;V(B) &approx; 0</text>
+
+          <line x1="435" y1="82" x2="479" y2="82" stroke="#5b21b6" stroke-width="2" marker-end="url(#arr14)" />
+
+          <!-- Test -->
+          <rect x="481" y="34" width="183" height="96" rx="10" fill="#fef2f2" stroke="#dc2626" stroke-width="1.7" />
+          <text x="572" y="57" text-anchor="middle" font-size="12.5" font-weight="700" fill="#991b1b">Test: Light Alone</text>
+          <text x="572" y="79" text-anchor="middle" font-size="11.5" fill="#0f172a">Light (B) &rarr; ?</text>
+          <text x="572" y="101" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">BLOCKED!</text>
+          <text x="572" y="118" text-anchor="middle" font-size="10.5" fill="#475569">Weak or zero response to B</text>
+        </svg>
+        <div class="svg-caption">
+          <strong>Blocking Mechanism:</strong> Because Tone (A) already eliminates the prediction error $\delta$, adding Light (B) produces no surprise and therefore no weight update.
+        </div>
+      </div>
+
+      <div class="real-world">
+        <strong class="rw-title">Real-World Connection: Smartphone Notifications &amp; Food Cravings</strong>
+        Your phone's notification chime (CS) predicts a social message (US)—triggering an immediate urge to check it. Similarly, seeing a familiar restaurant logo or smelling coffee (secondary reinforcers) triggers anticipation before you even taste anything.
+      </div>
+    </section>
+
+    <!-- 3. RESCORLA-WAGNER VS. TD MODEL -->
+    <section id="td-model" class="section-box">
+      <h2>3. Rescorla–Wagner Model vs. The TD Model (Sec. 14.2)</h2>
+      <p>
+        The famous <strong>Rescorla–Wagner (1972) model</strong> was the first error-correction theory to explain blocking and conditioned inhibition. It updates associative weights $\mathbf{w}$ at the <em>trial level</em> (mathematically equivalent to the LMS / Widrow–Hoff rule):
+      </p>
+      <div class="eq-box">
+        $$\mathbf{w}_{t+1} = \mathbf{w}_t + \alpha\big(R_t - \mathbf{w}_t^\top \mathbf{x}_t\big)\mathbf{x}_t$$
+      </div>
+      <p>
+        However, Rescorla–Wagner treats an entire trial as a single time step—so it <strong>cannot</strong> explain within-trial timing effects (Inter-Stimulus Interval) or second-order conditioning. Sutton &amp; Barto's <strong>TD Model of Classical Conditioning</strong> extends Rescorla–Wagner to <em>real-time steps</em> using TD($\lambda$) with eligibility traces $\mathbf{z}_t$:
+      </p>
+      <div class="eq-box">
+        $$\delta_t = R_{t+1} + \gamma \mathbf{w}_t^\top \mathbf{x}_{t+1} - \mathbf{w}_t^\top \mathbf{x}_t, \qquad \mathbf{w}_{t+1} = \mathbf{w}_t + \alpha\,\delta_t\,\mathbf{z}_t$$
+      </div>
+      <ul>
+        <li><strong>Complete Serial Compound (CSC):</strong> Representing a stimulus as a sequence of time-stamped micro-stimuli lets TD($\lambda$) predict <em>when</em> the US will arrive—matching animal timing data and explaining second-order conditioning via bootstrapping ($\gamma \mathbf{w}_t^\top \mathbf{x}_{t+1}$).</li>
+      </ul>
+    </section>
+
+    <!-- 4. INSTRUMENTAL CONDITIONING & DELAYED REINFORCEMENT -->
+    <section id="instrumental" class="section-box">
+      <h2>4. Instrumental Conditioning, Law of Effect &amp; Delayed Reinforcement (Secs. 14.3–14.4)</h2>
+      <p>
+        In <strong>instrumental (operant) conditioning</strong>, outcomes depend on the animal's own actions. Edward Thorndike's <strong>Law of Effect</strong> (1911) states that actions followed by satisfying outcomes become more likely to recur in the same situation, while actions followed by discomfort become less likely—the exact intuition behind RL's policy improvement and Actor–Critic updates.
+      </p>
+      <ul>
+        <li><strong>Delayed Reinforcement (Credit Assignment):</strong> In real life, rewards arrive long after the decisive action. Biological learners bridge this delay through two mechanisms that mirror RL: <strong>eligibility traces</strong> (decaying memory of recent actions) and <strong>secondary reinforcers / TD bootstrapping</strong> (learning intermediate value cues along the path to the goal).</li>
+        <li><strong>Shaping:</strong> Training complex behaviors by rewarding successive approximations (e.g., training a dog or guiding a robot arm) directly corresponds to <em>reward shaping</em> in RL.</li>
+      </ul>
+
+      <div class="real-world">
+        <strong class="rw-title">Real-World Connection: Why Instant Feedback Beats Delayed Rewards</strong>
+        Studying for an exam three months away is hard because the primary reward is heavily discounted ($\gamma^t$). Breaking study sessions into daily streaks, quiz scores, or small milestones creates <em>secondary reinforcers</em> that generate immediate positive TD errors $\delta_t$.
+      </div>
+    </section>
+
+    <!-- 5. COGNITIVE MAPS & HABITUAL VS GOAL-DIRECTED BEHAVIOR -->
+    <section id="habits" class="section-box">
+      <h2>5. Cognitive Maps: Habitual (Model-Free) vs. Goal-Directed (Model-Based) (Secs. 14.5–14.6)</h2>
+      <p>
+        Edward Tolman's <strong>latent learning</strong> experiments (1948) showed that rats exploring a maze <em>without any food reward</em> still built an internal <strong>cognitive map</strong>—and immediately took the shortest path once food was introduced. Modern psychology and RL recognize that brains run <em>both</em> systems in parallel:
+      </p>
+
+      <div class="svg-box" aria-label="Habitual Model-Free vs Goal-Directed Model-Based Flowchart">
+        <svg viewBox="0 0 680 210" width="100%" style="max-width: 660px; height: auto;">
+          <defs>
+            <marker id="arr14b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#1e3a8a" />
+            </marker>
+            <marker id="arr14g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#047857" />
+            </marker>
+          </defs>
+          <!-- Input State -->
+          <rect x="16" y="76" width="115" height="54" rx="8" fill="#f1f5f9" stroke="#334155" stroke-width="1.6" />
+          <text x="73" y="100" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">Current State</text>
+          <text x="73" y="117" text-anchor="middle" font-size="11" fill="#475569">Stimulus S_t</text>
+
+          <!-- Top Branch: Habitual (Model-Free) -->
+          <rect x="195" y="18" width="265" height="64" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8" />
+          <text x="327" y="40" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">Habitual System (Model-Free RL)</text>
+          <text x="327" y="58" text-anchor="middle" font-size="11" fill="#334155">Cached Q(s, a) lookup &bull; Fast &amp; automatic</text>
+          <text x="327" y="73" text-anchor="middle" font-size="10.5" fill="#1d4ed8">Slow to adapt if goal value changes</text>
+
+          <!-- Bottom Branch: Goal-Directed (Model-Based) -->
+          <rect x="195" y="122" width="265" height="68" rx="10" fill="#ecfdf5" stroke="#047857" stroke-width="1.8" />
+          <text x="327" y="144" text-anchor="middle" font-size="12.5" font-weight="700" fill="#065f46">Goal-Directed (Model-Based RL)</text>
+          <text x="327" y="162" text-anchor="middle" font-size="11" fill="#334155">Cognitive Map p(s', r | s, a) &rarr; Forward Planning</text>
+          <text x="327" y="178" text-anchor="middle" font-size="10.5" fill="#047857">Flexible &amp; instant replanning, but slower</text>
+
+          <!-- Output Action -->
+          <rect x="530" y="76" width="132" height="54" rx="8" fill="#f5f3ff" stroke="#5b21b6" stroke-width="1.8" />
+          <text x="596" y="100" text-anchor="middle" font-size="12.5" font-weight="700" fill="#5b21b6">Selected Action</text>
+          <text x="596" y="117" text-anchor="middle" font-size="11" fill="#475569">Behavior A_t</text>
+
+          <!-- Arrows -->
+          <path d="M 131 94 L 193 52" fill="none" stroke="#1e3a8a" stroke-width="1.8" marker-end="url(#arr14b)" />
+          <path d="M 131 112 L 193 154" fill="none" stroke="#047857" stroke-width="1.8" marker-end="url(#arr14g)" />
+          <path d="M 460 52 L 528 94" fill="none" stroke="#1e3a8a" stroke-width="1.8" marker-end="url(#arr14b)" />
+          <path d="M 460 154 L 528 112" fill="none" stroke="#047857" stroke-width="1.8" marker-end="url(#arr14g)" />
+        </svg>
+        <div class="svg-caption">
+          <strong>Dual-System Control (Sec. 14.6):</strong> Outcome-devaluation experiments prove that over-trained habits persist even when a reward is devalued (model-free), whereas goal-directed behavior adapts immediately via the cognitive map (model-based).
+        </div>
+      </div>
+
+      <div class="real-world">
+        <strong class="rw-title">Real-World Connection: Driving Your Daily Commute on Autopilot</strong>
+        When driving to work every day, your <strong>model-free habitual system</strong> takes over—you turn at familiar intersections effortlessly. If you intend to stop at a grocery store on Saturday but accidentally drive toward your office instead, you just experienced a classic <em>habitual slip</em>! When a road is suddenly closed, your <strong>model-based cognitive map</strong> takes over to plan a detour.
+      </div>
+    </section>
+
+    <div class="chapter-nav">
+      <a class="btn" href="ch13.html">&larr; Previous: Chapter 13</a>
+      <a class="btn" href="ch15.html">Next: Chapter 15 (Neuroscience) &rarr;</a>
+    </div>
+  </main>
+
+  <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
+</body>
+</html>

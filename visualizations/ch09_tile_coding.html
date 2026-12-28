@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 9: Interactive 2D Tile Coding Explorer (Section 9.5.4)</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --purple: #7c3aed;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 1040px;
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+    }
+
+    h1 { margin: 0 0 6px; font-size: 1.44rem; }
+    .subtitle { margin: 0 0 18px; color: var(--muted); font-size: 0.92rem; }
+
+    /* Controls Bar */
+    .controls-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.25fr;
+      gap: 16px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      align-items: center;
+    }
+    @media (max-width: 840px) {
+      .controls-bar { grid-template-columns: 1fr; }
+    }
+
+    .slider-group label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .slider-group input[type="range"] { width: 100%; cursor: pointer; }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+    @media (max-width: 840px) {
+      .btn-group { justify-content: flex-start; }
+    }
+
+    button {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    .btn-mode { background: #ffffff; color: #334155; border: 1px solid #cbd5e1; }
+    .btn-mode.active-s1 { background: var(--primary); color: #ffffff; border-color: var(--primary); }
+    .btn-mode.active-s2 { background: var(--warning); color: #ffffff; border-color: var(--warning); }
+    .btn-offset { background: #ffffff; color: #334155; border: 1px solid #cbd5e1; }
+    .btn-offset.active { background: var(--purple); color: #ffffff; border-color: var(--purple); }
+
+    /* KPI Strip */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 640px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+    .stat-value { font-size: 1.15rem; font-weight: 800; margin-top: 2px; }
+
+    /* Main Workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: 1.08fr 1fr;
+      gap: 20px;
+      align-items: start;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 860px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .panel h3 {
+      margin: 0 0 10px;
+      font-size: 0.92rem;
+      color: #1e293b;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .canvas-wrap {
+      display: flex;
+      justify-content: center;
+    }
+    canvas {
+      width: 100%;
+      max-width: 440px;
+      aspect-ratio: 1 / 1;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      cursor: crosshair;
+      display: block;
+    }
+
+    /* Tiling List & Feature Vector */
+    .tiling-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 330px;
+      overflow-y: auto;
+      margin-bottom: 12px;
+    }
+    .tiling-row {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-size: 0.8rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .t-badge {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      margin-right: 6px;
+      vertical-align: -1px;
+    }
+    .shared-pill {
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #dcfce7;
+      color: #15803d;
+    }
+    .diff-pill {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: #64748b;
+    }
+
+    /* Sparse Vector Strip */
+    .vec-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px;
+      background: #0f172a;
+      padding: 8px;
+      border-radius: 6px;
+      max-height: 82px;
+      overflow-y: auto;
+    }
+    .bit {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      background: #334155;
+    }
+    .bit.on-s1 { background: #38bdf8; }
+    .bit.on-s2 { background: #fbbf24; }
+    .bit.on-both { background: #4ade80; }
+
+    /* Formula Inspector */
+    .inspector {
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.81rem;
+      padding: 13px 16px;
+      border-radius: 8px;
+      line-height: 1.6;
+    }
+    .hl { color: #38bdf8; font-weight: 700; }
+    .pos { color: #4ade80; font-weight: 700; }
+    .warn { color: #fbbf24; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🧱 Interactive 2D Tile Coding Explorer (Section 9.5.4)</h1>
+    <p class="subtitle">
+      Click anywhere in the 2D state space [0, 1]² to place <strong>State s₁</strong> (blue) or <strong>State s₂</strong> (amber). Watch how overlapping offset tilings create a sparse binary feature vector <strong>x(s)</strong> and share weights between nearby states.
+    </p>
+
+    <div class="controls-bar">
+      <div class="slider-group">
+        <label for="tilingsSlider">
+          <span>Number of Tilings (m)</span>
+          <strong id="tilingsVal" style="color:#2563eb;">4</strong>
+        </label>
+        <input type="range" id="tilingsSlider" min="1" max="8" step="1" value="4" oninput="render()" />
+      </div>
+
+      <div class="slider-group">
+        <label for="resSlider">
+          <span>Grid Resolution (k × k)</span>
+          <strong id="resVal" style="color:#7c3aed;">4 × 4</strong>
+        </label>
+        <input type="range" id="resSlider" min="3" max="8" step="1" value="4" oninput="render()" />
+      </div>
+
+      <div class="btn-group">
+        <button class="btn-mode active-s1" id="btnS1" onclick="setPlaceMode('s1')">Place s₁ (Blue)</button>
+        <button class="btn-mode" id="btnS2" onclick="setPlaceMode('s2')">Place s₂ (Amber)</button>
+        <button class="btn-offset active" id="btnOffset" onclick="toggleOffsetMode()">Offsets: Asymmetric (1,3)</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-label">Active Features ‖x(s₁)‖₀</div>
+        <div class="stat-value" id="statActive" style="color:#2563eb;">4</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Total Feature Dim (d)</div>
+        <div class="stat-value" id="statDim">100</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Feature Sparsity</div>
+        <div class="stat-value" id="statSparsity" style="color:#7c3aed;">96.0%</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Shared Weights (s₁ ∩ s₂)</div>
+        <div class="stat-value" id="statShared" style="color:#16a34a;">3 / 4 (75%)</div>
+      </div>
+    </div>
+
+    <div class="workspace">
+      <!-- Left: 2D State Space Canvas -->
+      <div class="panel">
+        <h3>
+          <span>2D Continuous State Space [0, 1]²</span>
+          <span style="font-size:0.75rem; color:#64748b;" id="coordLbl">s₁=(0.42, 0.56) | s₂=(0.50, 0.62)</span>
+        </h3>
+        <div class="canvas-wrap">
+          <canvas id="tileCanvas" width="440" height="440"></canvas>
+        </div>
+      </div>
+
+      <!-- Right: Active Tiles & Binary Feature Vector -->
+      <div class="panel">
+        <h3>
+          <span>Active Tiles per Tiling &amp; Weight Sharing</span>
+          <span style="font-size:0.75rem; color:#64748b;">Green = Shared Weight</span>
+        </h3>
+        <div class="tiling-list" id="tilingList"></div>
+
+        <h3 style="margin-top:8px;">
+          <span>Binary Feature Vector x(s)</span>
+          <span style="font-size:0.74rem; color:#64748b;">Blue=s₁ • Amber=s₂ • Green=Both</span>
+        </h3>
+        <div class="vec-strip" id="vecStrip"></div>
+      </div>
+    </div>
+
+    <div class="inspector" id="inspector"></div>
+  </div>
+
+  <script>
+    const PALETTE = [
+      "#2563eb", "#dc2626", "#16a34a", "#7c3aed",
+      "#ea580c", "#0891b2", "#db2777", "#4f46e5"
+    ];
+
+    let placeMode = "s1"; // "s1" | "s2"
+    let asymmetric = true;
+
+    // Normalized 2D states in [0, 1] x [0, 1]
+    let s1 = { x: 0.42, y: 0.56 };
+    let s2 = { x: 0.50, y: 0.62 };
+
+    const canvas = document.getElementById("tileCanvas");
+    const ctx = canvas.getContext("2d");
+
+    function getOffsets(m, tileWidth) {
+      // Shift each tiling so [0, 1]^2 is always covered by (k+1) x (k+1) tiles
+      const offsets = [];
+      for (let t = 0; t < m; t++) {
+        if (asymmetric) {
+          // Sutton & Barto Sec. 9.5.4 asymmetric displacement (1, 3)
+          const ox = -((t * 1) % m) * (tileWidth / m);
+          const oy = -((t * 3) % m) * (tileWidth / m);
+          offsets.push({ ox, oy });
+        } else {
+          const ox = -(t * tileWidth) / m;
+          const oy = -(t * tileWidth) / m;
+          offsets.push({ ox, oy });
+        }
+      }
+      return offsets;
+    }
+
+    function activeTileForState(st, k, ox, oy) {
+      const w = 1.0 / k;
+      const cellsPerAxis = k + 1;
+      const col = Math.max(0, Math.min(cellsPerAxis - 1, Math.floor((st.x - ox) / w)));
+      const row = Math.max(0, Math.min(cellsPerAxis - 1, Math.floor((st.y - oy) / w)));
+      return { row, col, localIdx: row * cellsPerAxis + col };
+    }
+
+    function render() {
+      const m = Number(document.getElementById("tilingsSlider").value);
+      const k = Number(document.getElementById("resSlider").value);
+      document.getElementById("tilingsVal").textContent = m;
+      document.getElementById("resVal").textContent = `${k} × ${k}`;
+
+      const w = 1.0 / k;
+      const cellsPerAxis = k + 1;
+      const tilesPerTiling = cellsPerAxis * cellsPerAxis;
+      const totalDim = m * tilesPerTiling;
+      const offsets = getOffsets(m, w);
+
+      const act1 = [];
+      const act2 = [];
+      let sharedCount = 0;
+
+      for (let t = 0; t < m; t++) {
+        const a1 = activeTileForState(s1, k, offsets[t].ox, offsets[t].oy);
+        const a2 = activeTileForState(s2, k, offsets[t].ox, offsets[t].oy);
+        const flat1 = t * tilesPerTiling + a1.localIdx;
+        const flat2 = t * tilesPerTiling + a2.localIdx;
+        const shared = flat1 === flat2;
+        if (shared) sharedCount++;
+        act1.push({ ...a1, flat: flat1, shared });
+        act2.push({ ...a2, flat: flat2, shared });
+      }
+
+      // Draw 2D Canvas
+      const W = canvas.width;
+      const H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      // 1. Draw subtle grid lines for each tiling
+      for (let t = 0; t < m; t++) {
+        const { ox, oy } = offsets[t];
+        ctx.strokeStyle = PALETTE[t % PALETTE.length] + "38";
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= cellsPerAxis; i++) {
+          const xPx = (ox + i * w) * W;
+          const yPx = (1 - (oy + i * w)) * H;
+          ctx.beginPath(); ctx.moveTo(xPx, 0); ctx.lineTo(xPx, H); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, yPx); ctx.lineTo(W, yPx); ctx.stroke();
+        }
+      }
+
+      // 2. Highlight active tiles for s1 (and s2)
+      for (let t = 0; t < m; t++) {
+        const { ox, oy } = offsets[t];
+        const color = PALETTE[t % PALETTE.length];
+
+        // s1 active tile
+        const x1 = (ox + act1[t].col * w) * W;
+        const y1 = (1 - (oy + (act1[t].row + 1) * w)) * H;
+        ctx.fillStyle = color + "26";
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.fillRect(x1, y1, w * W, w * H);
+        ctx.strokeRect(x1, y1, w * W, w * H);
+
+        // s2 active tile (dashed border if different)
+        if (!act1[t].shared) {
+          const x2 = (ox + act2[t].col * w) * W;
+          const y2 = (1 - (oy + (act2[t].row + 1) * w)) * H;
+          ctx.save();
+          ctx.setLineDash([4, 3]);
+          ctx.strokeStyle = "#d97706";
+          ctx.lineWidth = 1.6;
+          ctx.strokeRect(x2, y2, w * W, w * H);
+          ctx.restore();
+        }
+      }
+
+      // 3. Draw State Dots s1 & s2
+      drawPoint(s1.x * W, (1 - s1.y) * H, "#2563eb", "s₁");
+      drawPoint(s2.x * W, (1 - s2.y) * H, "#d97706", "s₂");
+
+      // Update KPIs
+      document.getElementById("statActive").textContent = m;
+      document.getElementById("statDim").textContent = totalDim;
+      document.getElementById("statSparsity").textContent = `${(100 * (1 - m / totalDim)).toFixed(1)}%`;
+      document.getElementById("statShared").textContent = `${sharedCount} / ${m} (${Math.round(100 * sharedCount / m)}%)`;
+      document.getElementById("coordLbl").textContent =
+        `s₁=(${s1.x.toFixed(2)}, ${s1.y.toFixed(2)}) | s₂=(${s2.x.toFixed(2)}, ${s2.y.toFixed(2)})`;
+
+      // Render Tiling Breakdown List
+      const listEl = document.getElementById("tilingList");
+      listEl.innerHTML = act1.map((a, t) => `
+        <div class="tiling-row">
+          <div>
+            <span class="t-badge" style="background:${PALETTE[t % PALETTE.length]};"></span>
+            <strong>Tiling ${t + 1}:</strong> tile (${a.row}, ${a.col}) → idx <code>${a.flat}</code>
+          </div>
+          <span class="${a.shared ? "shared-pill" : "diff-pill"}">
+            ${a.shared ? "Shared with s₂" : `s₂ idx ${act2[t].flat}`}
+          </span>
+        </div>
+      `).join("");
+
+      // Render Binary Feature Vector Strip
+      const set1 = new Set(act1.map(a => a.flat));
+      const set2 = new Set(act2.map(a => a.flat));
+      let bitsHtml = "";
+      for (let i = 0; i < totalDim; i++) {
+        const in1 = set1.has(i);
+        const in2 = set2.has(i);
+        const cls = in1 && in2 ? "on-both" : (in1 ? "on-s1" : (in2 ? "on-s2" : ""));
+        bitsHtml += `<div class="bit ${cls}" title="w[${i}]"></div>`;
+      }
+      document.getElementById("vecStrip").innerHTML = bitsHtml;
+
+      // Update Formula Inspector
+      const idxStr = act1.map(a => `w[${a.flat}]`).join(" + ");
+      document.getElementById("inspector").innerHTML =
+        `<span class="hl">Linear Value Estimate:</span> v̂(s₁, w) = wᵀx(s₁) = ${idxStr}<br>` +
+        `<span class="pos">Generalization:</span> Updating s₁ with step size α = α₀ / ${m} shifts v̂(s₂, w) by ` +
+        `<span class="warn">${sharedCount}/${m} (${Math.round(100 * sharedCount / m)}%)</span> of the update — zero extra computation for inactive weights.`;
+    }
+
+    function drawPoint(x, y, color, label) {
+      ctx.beginPath();
+      ctx.arc(x, y, 7, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "#ffffff";
+      ctx.stroke();
+
+      ctx.font = "bold 12px system-ui, sans-serif";
+      ctx.fillStyle = "#0f172a";
+      ctx.fillText(label, x + 10, y - 6);
+    }
+
+    function setPlaceMode(mode) {
+      placeMode = mode;
+      document.getElementById("btnS1").className = `btn-mode ${mode === "s1" ? "active-s1" : ""}`;
+      document.getElementById("btnS2").className = `btn-mode ${mode === "s2" ? "active-s2" : ""}`;
+    }
+
+    function toggleOffsetMode() {
+      asymmetric = !asymmetric;
+      const btn = document.getElementById("btnOffset");
+      btn.textContent = asymmetric ? "Offsets: Asymmetric (1,3)" : "Offsets: Uniform Diagonal";
+      render();
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const nx = Math.max(0.01, Math.min(0.99, (e.clientX - rect.left) / rect.width));
+      const ny = Math.max(0.01, Math.min(0.99, 1 - (e.clientY - rect.top) / rect.height));
+      if (placeMode === "s1") s1 = { x: nx, y: ny };
+      else s2 = { x: nx, y: ny };
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

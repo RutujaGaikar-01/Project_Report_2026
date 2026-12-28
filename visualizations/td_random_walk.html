@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 6: Random Walk — TD(0) vs. Constant-α MC (Examples 6.2 &amp; 6.3)</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --purple: #7c3aed;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 1020px;
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+    }
+
+    h1 { margin: 0 0 6px; font-size: 1.44rem; }
+    .subtitle { margin: 0 0 18px; color: var(--muted); font-size: 0.92rem; }
+
+    /* Controls Bar */
+    .controls-bar {
+      display: grid;
+      grid-template-columns: 1.2fr 1.3fr;
+      gap: 16px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      align-items: center;
+    }
+    @media (max-width: 760px) {
+      .controls-bar { grid-template-columns: 1fr; }
+    }
+
+    .slider-group label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+    .slider-group input[type="range"] { width: 100%; cursor: pointer; }
+
+    .preset-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+    @media (max-width: 760px) {
+      .btn-group { justify-content: flex-start; }
+    }
+
+    button {
+      padding: 8px 13px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.84rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-purple { background: var(--purple); color: #fff; }
+    .btn-reset { background: #e2e8f0; color: var(--text); }
+    .btn-chip {
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      background: #ffffff;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+    }
+    .btn-chip.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    /* Chain Diagram */
+    .chain-card {
+      background: #0f172a;
+      color: #f8fafc;
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .chain-header {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: #94a3b8;
+      margin-bottom: 14px;
+    }
+    .chain-row {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 8px;
+      align-items: center;
+    }
+    @media (max-width: 640px) {
+      .chain-row { grid-template-columns: repeat(7, minmax(40px, 1fr)); gap: 4px; }
+    }
+    .node {
+      background: #1e293b;
+      border: 2px solid #334155;
+      border-radius: 10px;
+      padding: 10px 6px;
+      text-align: center;
+      transition: border-color 0.15s, transform 0.15s;
+    }
+    .node.terminal {
+      background: #334155;
+      border-color: #64748b;
+    }
+    .node.visited {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+    }
+    .node-name { font-size: 1.05rem; font-weight: 800; margin-bottom: 4px; }
+    .node-val { font-size: 0.74rem; font-family: ui-monospace, SFMono-Regular, monospace; line-height: 1.45; }
+    .c-td { color: #60a5fa; font-weight: 700; }
+    .c-mc { color: #f87171; font-weight: 700; }
+    .c-true { color: #94a3b8; }
+
+    /* KPI Strip */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 640px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+    .stat-value { font-size: 1.15rem; font-weight: 800; margin-top: 2px; }
+
+    /* Dual Charts */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 820px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+    .chart-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .chart-card h3 {
+      margin: 0 0 8px;
+      font-size: 0.92rem;
+      color: #1e293b;
+    }
+    .chart-wrap {
+      position: relative;
+      height: 270px;
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🚶 5-State Random Walk: TD(0) vs. Constant-α MC (Examples 6.2 &amp; 6.3)</h1>
+    <p class="subtitle">
+      Every episode starts at center state <strong>C</strong> and moves left or right with 50% probability. Compare bootstrapping <strong>TD(0)</strong> against <strong>Constant-α Monte Carlo</strong> on the exact same episodes.
+    </p>
+
+    <div class="controls-bar">
+      <div class="slider-group">
+        <label for="alphaSlider">
+          <span>Step-Size Parameter (α)</span>
+          <strong id="alphaVal" style="color:#2563eb;">0.10</strong>
+        </label>
+        <input type="range" id="alphaSlider" min="0.01" max="0.30" step="0.01" value="0.10" oninput="onAlphaChange()" />
+        <div class="preset-row">
+          <button class="btn-chip" onclick="setAlpha(0.01)">α = 0.01</button>
+          <button class="btn-chip" onclick="setAlpha(0.05)">α = 0.05</button>
+          <button class="btn-chip active" onclick="setAlpha(0.10)">α = 0.10</button>
+          <button class="btn-chip" onclick="setAlpha(0.15)">α = 0.15</button>
+        </div>
+      </div>
+
+      <div class="btn-group">
+        <button class="btn-primary" onclick="stepEpisodes(1)">+1 Episode</button>
+        <button class="btn-primary" onclick="stepEpisodes(10)">+10 Episodes</button>
+        <button class="btn-purple" onclick="runBenchmark()">↻ Run 100-Run RMS Avg</button>
+        <button class="btn-reset" onclick="resetSingleRun()">Reset</button>
+      </div>
+    </div>
+
+    <!-- 5-State Chain -->
+    <div class="chain-card">
+      <div class="chain-header">
+        <span><strong>Markov Reward Process:</strong> Terminal Left (R = 0) ← A ↔ B ↔ C ↔ D ↔ E → Terminal Right (R = +1)</span>
+        <span id="lastTraj">Last Trajectory: —</span>
+      </div>
+      <div class="chain-row" id="chainRow"></div>
+    </div>
+
+    <!-- KPI Strip -->
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-label">Single-Run Episodes</div>
+        <div class="stat-value" id="statEp">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Current TD(0) RMS Error</div>
+        <div class="stat-value" id="statTdRms" style="color:#2563eb;">0.000</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Current MC RMS Error</div>
+        <div class="stat-value" id="statMcRms" style="color:#dc2626;">0.000</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">100-Run Avg @ Ep 100</div>
+        <div class="stat-value" id="statBench" style="font-size:0.95rem;">TD: — | MC: —</div>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <h3>Estimated State Values vs. True Values (Single Run)</h3>
+        <div class="chart-wrap">
+          <canvas id="valChart"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <h3>Empirical RMS Error over 100 Episodes (100-Run Average)</h3>
+        <div class="chart-wrap">
+          <canvas id="rmsChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STATE_NAMES = ["T₀", "A", "B", "C", "D", "E", "T₁"];
+    const TRUE_V = [0, 1/6, 2/6, 3/6, 4/6, 5/6, 0];
+
+    let alpha = 0.10;
+    let vTD = [0, 0.5, 0.5, 0.5, 0.5, 0.5, 0];
+    let vMC = [0, 0.5, 0.5, 0.5, 0.5, 0.5, 0];
+    let epCount = 0;
+    let lastVisited = new Set();
+
+    let valChart = null;
+    let rmsChart = null;
+
+    function rmsError(V) {
+      let sumSq = 0;
+      for (let s = 1; s <= 5; s++) {
+        const diff = V[s] - TRUE_V[s];
+        sumSq += diff * diff;
+      }
+      return Math.sqrt(sumSq / 5);
+    }
+
+    function generateEpisode() {
+      let s = 3; // Start at C
+      const states = [3];
+      while (s !== 0 && s !== 6) {
+        s += Math.random() < 0.5 ? -1 : 1;
+        states.push(s);
+      }
+      const G = s === 6 ? 1.0 : 0.0;
+      return { states, G };
+    }
+
+    function updateTD(V, states, G, a) {
+      for (let t = 0; t < states.length - 1; t++) {
+        const s = states[t];
+        const sNext = states[t + 1];
+        const r = sNext === 6 ? 1.0 : 0.0;
+        const target = r + (sNext === 0 || sNext === 6 ? 0.0 : V[sNext]);
+        V[s] += a * (target - V[s]);
+      }
+    }
+
+    function updateMC(V, states, G, a) {
+      for (let t = 0; t < states.length - 1; t++) {
+        const s = states[t];
+        V[s] += a * (G - V[s]);
+      }
+    }
+
+    function stepEpisodes(count) {
+      let last = null;
+      for (let i = 0; i < count; i++) {
+        last = generateEpisode();
+        updateTD(vTD, last.states, last.G, alpha);
+        updateMC(vMC, last.states, last.G, alpha);
+        epCount++;
+      }
+      lastVisited = new Set(last.states);
+      const trajStr = last.states.map(i => STATE_NAMES[i]).join(" → ");
+      document.getElementById("lastTraj").textContent =
+        `Last: ${trajStr} (G = ${last.G})`;
+      renderSingleRun();
+    }
+
+    function runBenchmark() {
+      const nRuns = 100;
+      const nEps = 100;
+      const tdErr = new Float64Array(nEps + 1);
+      const mcErr = new Float64Array(nEps + 1);
+
+      for (let r = 0; r < nRuns; r++) {
+        const vt = [0, 0.5, 0.5, 0.5, 0.5, 0.5, 0];
+        const vm = [0, 0.5, 0.5, 0.5, 0.5, 0.5, 0];
+        tdErr[0] += rmsError(vt);
+        mcErr[0] += rmsError(vm);
+
+        for (let ep = 1; ep <= nEps; ep++) {
+          const { states, G } = generateEpisode();
+          updateTD(vt, states, G, alpha);
+          updateMC(vm, states, G, alpha);
+          tdErr[ep] += rmsError(vt);
+          mcErr[ep] += rmsError(vm);
+        }
+      }
+
+      const labels = Array.from({ length: nEps + 1 }, (_, i) => i);
+      const tdAvg = Array.from(tdErr, x => x / nRuns);
+      const mcAvg = Array.from(mcErr, x => x / nRuns);
+
+      document.getElementById("statBench").innerHTML =
+        `<span style="color:#2563eb;">TD: ${tdAvg[nEps].toFixed(3)}</span> | <span style="color:#dc2626;">MC: ${mcAvg[nEps].toFixed(3)}</span>`;
+
+      rmsChart.data.labels = labels;
+      rmsChart.data.datasets[0].data = tdAvg;
+      rmsChart.data.datasets[1].data = mcAvg;
+      rmsChart.update();
+    }
+
+    function renderChain() {
+      const row = document.getElementById("chainRow");
+      row.innerHTML = "";
+      for (let i = 0; i < 7; i++) {
+        const isTerm = i === 0 || i === 6;
+        const div = document.createElement("div");
+        div.className = `node ${isTerm ? "terminal" : ""} ${lastVisited.has(i) ? "visited" : ""}`;
+        if (isTerm) {
+          div.innerHTML = `
+            <div class="node-name">${STATE_NAMES[i]}</div>
+            <div class="node-val c-true">${i === 6 ? "R = +1" : "R = 0"}</div>
+          `;
+        } else {
+          div.innerHTML = `
+            <div class="node-name">${STATE_NAMES[i]}</div>
+            <div class="node-val">
+              <div class="c-td">TD: ${vTD[i].toFixed(2)}</div>
+              <div class="c-mc">MC: ${vMC[i].toFixed(2)}</div>
+              <div class="c-true">v*: ${TRUE_V[i].toFixed(2)}</div>
+            </div>
+          `;
+        }
+        row.appendChild(div);
+      }
+    }
+
+    function renderSingleRun() {
+      renderChain();
+      document.getElementById("statEp").textContent = epCount;
+      document.getElementById("statTdRms").textContent = rmsError(vTD).toFixed(3);
+      document.getElementById("statMcRms").textContent = rmsError(vMC).toFixed(3);
+
+      valChart.data.datasets[0].data = TRUE_V.slice(1, 6);
+      valChart.data.datasets[1].data = vTD.slice(1, 6);
+      valChart.data.datasets[2].data = vMC.slice(1, 6);
+      valChart.update();
+    }
+
+    function initCharts() {
+      valChart = new Chart(document.getElementById("valChart"), {
+        type: "line",
+        data: {
+          labels: ["A", "B", "C", "D", "E"],
+          datasets: [
+            { label: "True Values", data: TRUE_V.slice(1, 6), borderColor: "#0f172a", borderWidth: 2, borderDash: [5, 5], pointRadius: 4 },
+            { label: "TD(0)", data: vTD.slice(1, 6), borderColor: "#2563eb", backgroundColor: "#2563eb", borderWidth: 2.5, pointRadius: 4 },
+            { label: "Constant-α MC", data: vMC.slice(1, 6), borderColor: "#dc2626", backgroundColor: "#dc2626", borderWidth: 2.2, pointRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          scales: {
+            y: { min: 0, max: 1, title: { display: true, text: "Estimated Value V(s)" } }
+          },
+          plugins: { legend: { position: "bottom" } }
+        }
+      });
+
+      rmsChart = new Chart(document.getElementById("rmsChart"), {
+        type: "line",
+        data: {
+          labels: [],
+          datasets: [
+            { label: "TD(0) RMS Error", data: [], borderColor: "#2563eb", borderWidth: 2.4, pointRadius: 0 },
+            { label: "Constant-α MC RMS Error", data: [], borderColor: "#dc2626", borderWidth: 2.2, borderDash: [5, 3], pointRadius: 0 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          scales: {
+            x: { title: { display: true, text: "Episodes" }, ticks: { maxTicksLimit: 6 } },
+            y: { min: 0, max: 0.28, title: { display: true, text: "RMS Error (100-Run Avg)" } }
+          },
+          plugins: { legend: { position: "bottom" } }
+        }
+      });
+    }
+
+    function setAlpha(val) {
+      alpha = val;
+      document.getElementById("alphaSlider").value = val.toFixed(2);
+      document.getElementById("alphaVal").textContent = val.toFixed(2);
+      document.querySelectorAll(".btn-chip").forEach(btn => {
+        btn.classList.toggle("active", btn.textContent.includes(val.toFixed(2)));
+      });
+      resetSingleRun();
+      runBenchmark();
+    }
+
+    function onAlphaChange() {
+      alpha = Number(document.getElementById("alphaSlider").value);
+      document.getElementById("alphaVal").textContent = alpha.toFixed(2);
+      document.querySelectorAll(".btn-chip").forEach(btn => {
+        btn.classList.toggle("active", btn.textContent.includes(alpha.toFixed(2)));
+      });
+      resetSingleRun();
+      runBenchmark();
+    }
+
+    function resetSingleRun() {
+      vTD = [0, 0.5, 0.5, 0.5, 0.5, 0.5, 0];
+      vMC = [0, 0.5, 0.5, 0.5, 0.5, 0.5, 0];
+      epCount = 0;
+      lastVisited = new Set();
+      document.getElementById("lastTraj").textContent = "Last Trajectory: —";
+      renderSingleRun();
+    }
+
+    initCharts();
+    resetSingleRun();
+    stepEpisodes(10);
+    runBenchmark();
+  </script>
+</body>
+</html>

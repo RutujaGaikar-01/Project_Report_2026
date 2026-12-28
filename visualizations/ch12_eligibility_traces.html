@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 12: Interactive Eligibility Trace &amp; λ-Decay Lab</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --purple: #7c3aed;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 1060px;
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+    }
+
+    h1 { margin: 0 0 6px; font-size: 1.44rem; }
+    .subtitle { margin: 0 0 18px; color: var(--muted); font-size: 0.92rem; }
+
+    /* Trace Mode Tabs */
+    .mode-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+    .mode-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    button {
+      padding: 8px 13px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.83rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+
+    .tab-btn {
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+    }
+    .tab-btn.active {
+      background: var(--purple);
+      color: #ffffff;
+      border-color: var(--purple);
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-green { background: var(--success); color: #fff; }
+    .btn-warn { background: var(--warning); color: #fff; }
+    .btn-reset { background: #e2e8f0; color: var(--text); }
+
+    /* Controls Bar */
+    .controls-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 780px) {
+      .controls-bar { grid-template-columns: 1fr; }
+    }
+
+    .slider-group label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.83rem;
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+    .slider-group input[type="range"] { width: 100%; cursor: pointer; }
+
+    /* KPI Strip */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 640px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+    .stat-value { font-size: 1.15rem; font-weight: 800; margin-top: 2px; }
+
+    /* Main Workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 18px;
+      align-items: start;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 860px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .panel h3 {
+      margin: 0 0 10px;
+      font-size: 0.92rem;
+      color: #1e293b;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* 5x7 Gridworld */
+    .grid-5x7 {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+      background: #cbd5e1;
+      padding: 6px;
+      border-radius: 8px;
+      user-select: none;
+    }
+    .cell {
+      aspect-ratio: 1 / 1;
+      background: #ffffff;
+      border-radius: 6px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid transparent;
+      overflow: hidden;
+      transition: transform 0.1s, border-color 0.15s;
+    }
+    .cell.adj {
+      cursor: pointer;
+      border-color: #93c5fd;
+    }
+    .cell.adj:hover { transform: scale(1.04); border-color: #2563eb; }
+    .cell.agent {
+      border-color: #0f172a;
+      box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.25);
+      z-index: 2;
+    }
+    .cell.goal {
+      background: #dcfce7;
+      border-color: #16a34a;
+    }
+    .cell.updated {
+      box-shadow: inset 0 0 0 2px #16a34a;
+    }
+
+    .trace-fill {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(124, 58, 237, 0.28);
+      transition: height 0.18s ease;
+      pointer-events: none;
+    }
+    .cell-coord {
+      position: absolute;
+      top: 2px;
+      left: 4px;
+      font-size: 0.58rem;
+      color: #64748b;
+      font-weight: 700;
+    }
+    .cell-main {
+      position: relative;
+      z-index: 1;
+      font-size: 0.75rem;
+      font-weight: 800;
+      text-align: center;
+      line-height: 1.25;
+    }
+    .c-z { color: #6d28d9; font-family: ui-monospace, SFMono-Regular, monospace; }
+    .c-v { color: #0f172a; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.68rem; }
+
+    /* Trace Bar List */
+    .trace-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 330px;
+      overflow-y: auto;
+    }
+    .t-item {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-size: 0.8rem;
+    }
+    .t-top {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+    .bar-track {
+      width: 100%;
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 5px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #7c3aed, #2563eb);
+      border-radius: 5px;
+      transition: width 0.18s ease;
+    }
+    .dv-tag {
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.75rem;
+      color: #16a34a;
+      font-weight: 700;
+    }
+
+    /* Formula Inspector */
+    .inspector {
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.81rem;
+      padding: 14px 16px;
+      border-radius: 8px;
+      line-height: 1.65;
+    }
+    .hl { color: #38bdf8; font-weight: 700; }
+    .purp { color: #c084fc; font-weight: 700; }
+    .pos { color: #4ade80; font-weight: 700; }
+    .warn { color: #fbbf24; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>⚡ Interactive Eligibility Trace &amp; λ-Decay Lab (Chapter 12)</h1>
+    <p class="subtitle">
+      Click any blue-bordered adjacent cell (or press <strong>Arrow keys</strong>) to walk the gridworld, or click <strong>Step Demo Path</strong>. Watch eligibility traces <em>z<sub>t</sub>(s)</em> decay by <em>γλ</em> and distribute a single TD error <em>δ<sub>t</sub></em> backward across recently visited states.
+    </p>
+
+    <div class="mode-bar">
+      <div class="mode-tabs">
+        <button class="tab-btn active" id="mode-acc" onclick="setTraceMode('acc')">Accumulating Trace</button>
+        <button class="tab-btn" id="mode-rep" onclick="setTraceMode('rep')">Replacing Trace</button>
+        <button class="tab-btn" id="mode-dutch" onclick="setTraceMode('dutch')">Dutch Trace (True Online)</button>
+      </div>
+
+      <div class="mode-tabs">
+        <button class="btn-primary" onclick="stepDemo()">▶ Step Demo Path</button>
+        <button class="btn-green" onclick="runFullDemo()">⚡ Run to Goal (+1)</button>
+        <button class="btn-reset" onclick="resetLab()">Reset</button>
+      </div>
+    </div>
+
+    <div class="controls-bar">
+      <div class="slider-group">
+        <label for="lambdaSlider">
+          <span>Trace Decay (λ)</span>
+          <strong id="lambdaVal" style="color:#7c3aed;">0.80</strong>
+        </label>
+        <input type="range" id="lambdaSlider" min="0.00" max="1.00" step="0.05" value="0.80" oninput="onSliderChange()" />
+      </div>
+
+      <div class="slider-group">
+        <label for="gammaSlider">
+          <span>Discount Factor (γ)</span>
+          <strong id="gammaVal" style="color:#2563eb;">0.90</strong>
+        </label>
+        <input type="range" id="gammaSlider" min="0.50" max="1.00" step="0.05" value="0.90" oninput="onSliderChange()" />
+      </div>
+
+      <div class="slider-group">
+        <label for="alphaSlider">
+          <span>Step Size (α)</span>
+          <strong id="alphaVal" style="color:#16a34a;">0.40</strong>
+        </label>
+        <input type="range" id="alphaSlider" min="0.10" max="0.90" step="0.05" value="0.40" oninput="onSliderChange()" />
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-label">Time Step (t)</div>
+        <div class="stat-value" id="statStep">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Decay Factor (γλ)</div>
+        <div class="stat-value" id="statDecay" style="color:#7c3aed;">0.720</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Last TD Error (δ<sub>t</sub>)</div>
+        <div class="stat-value" id="statDelta" style="color:#2563eb;">0.000</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Active Traces (z &gt; 0.01)</div>
+        <div class="stat-value" id="statActive" style="color:#16a34a;">0</div>
+      </div>
+    </div>
+
+    <div class="workspace">
+      <!-- Left: 5x7 Gridworld -->
+      <div class="panel">
+        <h3>
+          <span>5×7 Gridworld (Purple Fill = Trace Height z<sub>t</sub>)</span>
+          <span style="font-size:0.75rem; color:#64748b;">Start: (4,0) • Goal: (0,6) [+1]</span>
+        </h3>
+        <div class="grid-5x7" id="gridEl"></div>
+      </div>
+
+      <!-- Right: Active Trace Heights & Credit Distributed -->
+      <div class="panel">
+        <h3>
+          <span>Active Traces &amp; Backward Credit ΔV(s)</span>
+          <span style="font-size:0.75rem; color:#64748b;">Sorted by z<sub>t</sub>(s)</span>
+        </h3>
+        <div class="trace-list" id="traceList"></div>
+      </div>
+    </div>
+
+    <div class="inspector" id="inspector"></div>
+  </div>
+
+  <script>
+    const ROWS = 5;
+    const COLS = 7;
+    const START = { r: 4, c: 0 };
+    const GOAL = { r: 0, c: 6 };
+
+    // Demo path intentionally revisits (3,2) in a small loop so Accumulating vs Replacing vs Dutch is obvious
+    const DEMO_PATH = [
+      { r: 4, c: 1 }, { r: 3, c: 1 }, { r: 3, c: 2 }, { r: 2, c: 2 },
+      { r: 2, c: 3 }, { r: 3, c: 3 }, { r: 3, c: 2 }, // Revisit (3,2)!
+      { r: 2, c: 2 }, { r: 1, c: 2 }, { r: 1, c: 3 }, { r: 1, c: 4 },
+      { r: 1, c: 5 }, { r: 0, c: 5 }, { r: 0, c: 6 }  // Goal (+1)
+    ];
+
+    let traceMode = "acc"; // "acc" | "rep" | "dutch"
+    let lambdaVal = 0.80;
+    let gammaVal = 0.90;
+    let alphaVal = 0.40;
+
+    let V = [];
+    let Z = [];
+    let lastDeltaV = [];
+    let agent = { ...START };
+    let stepCount = 0;
+    let demoIdx = 0;
+    let lastTDError = 0;
+    let episodeDone = false;
+
+    function createGrid(fill = 0) {
+      return Array.from({ length: ROWS }, () => new Float64Array(COLS).fill(fill));
+    }
+
+    function moveTo(nr, nc) {
+      if (episodeDone) return;
+      const prevR = agent.r;
+      const prevC = agent.c;
+
+      const isGoal = (nr === GOAL.r && nc === GOAL.c);
+      const reward = isGoal ? 1.0 : 0.0;
+      const vNext = isGoal ? 0.0 : V[nr][nc];
+      const delta = reward + gammaVal * vNext - V[prevR][prevC];
+      lastTDError = delta;
+
+      // 1. Decay all traces by gamma * lambda
+      const decay = gammaVal * lambdaVal;
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          Z[r][c] *= decay;
+        }
+      }
+
+      // 2. Update trace for current state (prevR, prevC) according to selected trace mode
+      if (traceMode === "acc") {
+        Z[prevR][prevC] += 1.0;
+      } else if (traceMode === "rep") {
+        Z[prevR][prevC] = 1.0;
+      } else {
+        // Dutch trace: z <- gamma*lambda*z + (1 - alpha*gamma*lambda*z)
+        // Since Z[prevR][prevC] was already multiplied by gamma*lambda:
+        Z[prevR][prevC] = Z[prevR][prevC] + (1.0 - alphaVal * Z[prevR][prevC]);
+      }
+
+      // 3. Distribute TD error delta backward to ALL states proportional to Z[r][c]
+      lastDeltaV = createGrid(0);
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (Z[r][c] > 1e-6) {
+            const dv = alphaVal * delta * Z[r][c];
+            V[r][c] += dv;
+            lastDeltaV[r][c] = dv;
+          }
+        }
+      }
+
+      agent = { r: nr, c: nc };
+      stepCount++;
+      if (isGoal) episodeDone = true;
+      render();
+    }
+
+    function stepDemo() {
+      if (episodeDone) {
+        // Start a new episode keeping learned V, resetting traces Z
+        Z = createGrid(0);
+        lastDeltaV = createGrid(0);
+        agent = { ...START };
+        demoIdx = 0;
+        episodeDone = false;
+        lastTDError = 0;
+      }
+      if (demoIdx < DEMO_PATH.length) {
+        const next = DEMO_PATH[demoIdx++];
+        moveTo(next.r, next.c);
+      }
+    }
+
+    function runFullDemo() {
+      if (episodeDone) stepDemo();
+      while (!episodeDone && demoIdx < DEMO_PATH.length) {
+        const next = DEMO_PATH[demoIdx++];
+        moveTo(next.r, next.c);
+      }
+    }
+
+    function renderGrid() {
+      const el = document.getElementById("gridEl");
+      el.innerHTML = "";
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = document.createElement("div");
+          cell.className = "cell";
+
+          const isAgent = agent.r === r && agent.c === c;
+          const isGoal = GOAL.r === r && GOAL.c === c;
+          const isAdj = !episodeDone && (Math.abs(agent.r - r) + Math.abs(agent.c - c) === 1);
+
+          if (isGoal) cell.classList.add("goal");
+          if (isAdj) cell.classList.add("adj");
+          if (isAgent) cell.classList.add("agent");
+          if (Math.abs(lastDeltaV[r][c]) > 1e-4) cell.classList.add("updated");
+
+          // Cap visual fill height at 100% (accumulating trace can exceed 1.0)
+          const fillPct = Math.min(100, Z[r][c] * 75);
+          const tag = isAgent ? "🤖" : (isGoal ? "G (+1)" : (r === START.r && c === START.c ? "S" : ""));
+
+          cell.innerHTML = `
+            <div class="trace-fill" style="height:${fillPct}%"></div>
+            <span class="cell-coord">${r},${c}</span>
+            <div class="cell-main">
+              <div>${tag || "&nbsp;"}</div>
+              <div class="c-z">${Z[r][c] > 0.005 ? "z=" + Z[r][c].toFixed(2) : ""}</div>
+              <div class="c-v">${Math.abs(V[r][c]) > 0.001 ? "V=" + V[r][c].toFixed(2) : ""}</div>
+            </div>
+          `;
+
+          if (isAdj) cell.onclick = () => moveTo(r, c);
+          el.appendChild(cell);
+        }
+      }
+    }
+
+    function renderTraceList() {
+      const listEl = document.getElementById("traceList");
+      const active = [];
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (Z[r][c] > 0.01) {
+            active.push({ r, c, z: Z[r][c], v: V[r][c], dv: lastDeltaV[r][c] });
+          }
+        }
+      }
+      active.sort((a, b) => b.z - a.z);
+      document.getElementById("statActive").textContent = active.length;
+
+      if (active.length === 0) {
+        listEl.innerHTML = `<div style="color:#64748b; font-size:0.84rem; padding:12px;">No active traces yet. Click <strong>Step Demo Path</strong> or an adjacent cell to begin walking.</div>`;
+        return;
+      }
+
+      const maxZ = Math.max(1.0, ...active.map(a => a.z));
+      listEl.innerHTML = active.map(item => `
+        <div class="t-item">
+          <div class="t-top">
+            <span>State (${item.r}, ${item.c}) &nbsp;•&nbsp; V = ${item.v.toFixed(3)}</span>
+            <span>
+              <span style="color:#6d28d9;">z = ${item.z.toFixed(3)}</span>
+              ${Math.abs(item.dv) > 1e-4 ? `<span class="dv-tag"> (${item.dv >= 0 ? "+" : ""}${item.dv.toFixed(3)})</span>` : ""}
+            </span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${(item.z / maxZ) * 100}%"></div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderInspector() {
+      const ruleText = traceMode === "acc"
+        ? "Accumulating: z_t(s) = γλ z_{t-1}(s) + 1(s = S_t)   [Can exceed 1.0 on state revisits]"
+        : traceMode === "rep"
+        ? "Replacing:    z_t(s) = 1 if s = S_t else γλ z_{t-1}(s)   [Capped at 1.0 on revisits]"
+        : "Dutch:        z_t(s) = γλ z_{t-1}(s) + (1 − αγλ z_{t-1}(s)) if s = S_t   [True Online TD(λ)]";
+
+      document.getElementById("inspector").innerHTML =
+        `<span class="purp">${ruleText}</span><br>` +
+        `<span class="hl">Backward-View TD(λ) Update:</span> ∀s, V(s) ← V(s) + α · δ_t · z_t(s) &nbsp;|&nbsp; ` +
+        `Current δ_t = <span class="${Math.abs(lastTDError) > 1e-4 ? "pos" : "warn"}">${lastTDError.toFixed(3)}</span>` +
+        (episodeDone ? `<br><span class="pos">★ Goal Reached!</span> Notice how a single +1 reward updated all eligible states simultaneously. Click <strong>Step Demo Path</strong> to start Episode 2 with learned V(s).` : "");
+    }
+
+    function render() {
+      document.getElementById("statStep").textContent = stepCount;
+      document.getElementById("statDecay").textContent = (gammaVal * lambdaVal).toFixed(3);
+      document.getElementById("statDelta").textContent = (lastTDError >= 0 ? "+" : "") + lastTDError.toFixed(3);
+      renderGrid();
+      renderTraceList();
+      renderInspector();
+    }
+
+    function setTraceMode(mode) {
+      traceMode = mode;
+      ["acc", "rep", "dutch"].forEach(m => {
+        document.getElementById(`mode-${m}`).classList.toggle("active", m === mode);
+      });
+      resetLab();
+    }
+
+    function onSliderChange() {
+      lambdaVal = Number(document.getElementById("lambdaSlider").value);
+      gammaVal = Number(document.getElementById("gammaSlider").value);
+      alphaVal = Number(document.getElementById("alphaSlider").value);
+      document.getElementById("lambdaVal").textContent = lambdaVal.toFixed(2);
+      document.getElementById("gammaVal").textContent = gammaVal.toFixed(2);
+      document.getElementById("alphaVal").textContent = alphaVal.toFixed(2);
+      render();
+    }
+
+    function resetLab() {
+      V = createGrid(0);
+      Z = createGrid(0);
+      lastDeltaV = createGrid(0);
+      agent = { ...START };
+      stepCount = 0;
+      demoIdx = 0;
+      lastTDError = 0;
+      episodeDone = false;
+      render();
+    }
+
+    // Keyboard Arrow-Key Navigation
+    window.addEventListener("keydown", (e) => {
+      if (episodeDone) return;
+      const map = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+      if (!map[e.key]) return;
+      e.preventDefault();
+      const [dr, dc] = map[e.key];
+      const nr = agent.r + dr, nc = agent.c + dc;
+      if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) moveTo(nr, nc);
+    });
+
+    resetLab();
+  </script>
+</body>
+</html>

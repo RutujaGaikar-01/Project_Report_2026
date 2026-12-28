@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RL Example 5: Autonomous Delivery Drone</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --purple: #7c3aed;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 920px;
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+    }
+
+    h1 { margin: 0 0 6px; font-size: 1.4rem; }
+    .subtitle { margin: 0 0 20px; color: var(--muted); font-size: 0.92rem; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 780px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    /* 7x7 Airspace Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+      background: #cbd5e1;
+      padding: 8px;
+      border-radius: 10px;
+      aspect-ratio: 1 / 1;
+    }
+
+    .cell {
+      background: #ffffff;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.35rem;
+      position: relative;
+      transition: background 0.2s, transform 0.15s;
+      user-select: none;
+    }
+
+    .cell.depot { background: #dcfce7; border: 2px solid #86efac; }
+    .cell.obstacle { background: #334155; color: #f8fafc; }
+    .cell.wind { background: #e0f2fe; border: 1px dashed #38bdf8; }
+    .cell.delivery { background: #fef3c7; border: 2px solid #fbbf24; }
+    .cell.drone { background: #dbeafe; border: 2px solid var(--primary); font-size: 1.45rem; }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 10px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      justify-content: center;
+    }
+
+    /* Stats */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 560px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+    .stat-value { font-size: 1.15rem; font-weight: 700; margin-top: 2px; }
+
+    .battery-wrap { margin-bottom: 14px; }
+    .battery-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .battery-bar {
+      height: 14px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .battery-fill {
+      height: 100%;
+      width: 100%;
+      background: var(--success);
+      transition: width 0.25s, background 0.25s;
+    }
+
+    /* Controls */
+    .control-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .dpad {
+      display: inline-grid;
+      grid-template-columns: repeat(3, 36px);
+      gap: 4px;
+      margin-right: 8px;
+    }
+    .dpad button {
+      padding: 6px 0;
+      font-size: 0.9rem;
+      background: #e2e8f0;
+      color: var(--text);
+    }
+
+    button {
+      padding: 8px 13px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.84rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    .btn-purple { background: var(--purple); color: #fff; }
+    .btn-green { background: var(--success); color: #fff; }
+    .btn-blue { background: var(--primary); color: #fff; }
+    .btn-reset { background: #e2e8f0; color: var(--text); }
+
+    .policy-box {
+      background: #f1f5f9;
+      padding: 12px 14px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-size: 0.85rem;
+    }
+    .policy-box label {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .policy-box input { width: 100%; cursor: pointer; }
+
+    .log {
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.78rem;
+      padding: 10px 12px;
+      border-radius: 8px;
+      height: 130px;
+      overflow-y: auto;
+      line-height: 1.5;
+    }
+    .log .pos { color: #4ade80; }
+    .log .neg { color: #f87171; }
+    .log .warn { color: #facc15; }
+    .log .info { color: #93c5fd; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🚁 Autonomous Delivery Drone</h1>
+    <p class="subtitle">
+      Maximize completed deliveries (+25) while avoiding no-fly buildings, routing around high-drain wind gusts, and returning to the depot to recharge and reload.
+    </p>
+
+    <div class="layout">
+      <!-- City Airspace Grid -->
+      <div>
+        <div class="grid" id="grid"></div>
+        <div class="legend">
+          <span>🚁 Drone</span>
+          <span>⚡ Depot</span>
+          <span>📦 Delivery (+25)</span>
+          <span>🏢 Obstacle</span>
+          <span>💨 Wind (−12% bat)</span>
+        </div>
+      </div>
+
+      <!-- Telemetry & Controls -->
+      <div>
+        <div class="stats">
+          <div class="stat-box">
+            <div class="stat-label">Total Reward</div>
+            <div class="stat-value" id="rewardStat">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Delivered</div>
+            <div class="stat-value" id="delivStat">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Payload</div>
+            <div class="stat-value" id="payloadStat">2 / 2</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Steps</div>
+            <div class="stat-value" id="stepStat">0</div>
+          </div>
+        </div>
+
+        <div class="battery-wrap">
+          <div class="battery-header">
+            <span>Battery Level (Normal move: −5% | Wind: −12%)</span>
+            <span id="batteryText">100%</span>
+          </div>
+          <div class="battery-bar">
+            <div class="battery-fill" id="batteryFill"></div>
+          </div>
+        </div>
+
+        <div class="control-row">
+          <div class="dpad" aria-label="Manual Flight Controls">
+            <div></div>
+            <button onclick="moveDrone(0, -1)" title="Up (↑)">↑</button>
+            <div></div>
+            <button onclick="moveDrone(-1, 0)" title="Left (←)">←</button>
+            <button onclick="moveDrone(0, 1)" title="Down (↓)">↓</button>
+            <button onclick="moveDrone(1, 0)" title="Right (→)">→</button>
+          </div>
+
+          <button class="btn-purple" id="autoBtn" onclick="toggleAuto()">▶ Auto-Pilot</button>
+          <button class="btn-blue" onclick="shiftWind()">Shift Wind 💨</button>
+          <button class="btn-reset" onclick="resetSim()">Reset</button>
+        </div>
+
+        <div class="policy-box">
+          <label for="marginSlider">
+            <span>🧠 Auto-Pilot Battery Safety Reserve</span>
+            <span>+<span id="marginVal">15</span>% buffer</span>
+          </label>
+          <input type="range" id="marginSlider" min="0" max="40" step="5" value="15"
+                 oninput="document.getElementById('marginVal').textContent = this.value" />
+          <div style="font-size:0.78rem; color:#64748b; margin-top:4px;">
+            Drone routes around wind using energy-weighted search and returns to depot before battery drops below return cost + buffer.
+          </div>
+        </div>
+
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SIZE = 7;
+    const DEPOT = { x: 0, y: 0 };
+    const MAX_PAYLOAD = 2;
+
+    // Fixed urban no-fly buildings (ensuring full map connectivity)
+    const OBSTACLES = [
+      { x: 2, y: 1 }, { x: 2, y: 2 },
+      { x: 4, y: 2 }, { x: 4, y: 3 },
+      { x: 1, y: 4 }, { x: 2, y: 4 },
+      { x: 5, y: 5 }
+    ];
+
+    let drone = { x: 0, y: 0 };
+    let battery = 100;
+    let payload = MAX_PAYLOAD;
+    let totalReward = 0;
+    let deliveriesDone = 0;
+    let steps = 0;
+    let deliveries = [];
+    let windCells = [];
+    let autoTimer = null;
+
+    const samePos = (a, b) => a.x === b.x && a.y === b.y;
+    const isObstacle = (x, y) => OBSTACLES.some(o => o.x === x && o.y === y);
+    const isWind = (x, y) => windCells.some(w => w.x === x && w.y === y);
+
+    function shiftWind(silent = false) {
+      windCells = [];
+      // Generate 2 wind gusts of 3-4 cells each
+      for (let g = 0; g < 2; g++) {
+        const cx = 1 + Math.floor(Math.random() * (SIZE - 2));
+        const cy = 1 + Math.floor(Math.random() * (SIZE - 2));
+        const offsets = [[0, 0], [1, 0], [0, 1], [-1, 0]];
+        for (const [dx, dy] of offsets) {
+          const nx = cx + dx, ny = cy + dy;
+          if (nx >= 0 && nx < SIZE && ny >= 0 && ny < SIZE &&
+              !(nx === DEPOT.x && ny === DEPOT.y) && !isObstacle(nx, ny) &&
+              !isWind(nx, ny)) {
+            windCells.push({ x: nx, y: ny });
+          }
+        }
+      }
+      if (!silent) {
+        addLog("Wind pattern shifted across airspace.", "warn");
+        render();
+      }
+    }
+
+    function spawnDeliveries(targetCount = 3) {
+      while (deliveries.length < targetCount) {
+        const x = Math.floor(Math.random() * SIZE);
+        const y = Math.floor(Math.random() * SIZE);
+        if (samePos({ x, y }, DEPOT) || samePos({ x, y }, drone) ||
+            isObstacle(x, y) || deliveries.some(d => d.x === x && d.y === y)) {
+          continue;
+        }
+        deliveries.push({ x, y });
+      }
+    }
+
+    // Dijkstra shortest energy-cost path (avoids obstacles, penalizes wind)
+    function findEnergyPath(start, goal) {
+      const key = (x, y) => `${x},${y}`;
+      const dist = {};
+      const prev = {};
+      const pq = [{ x: start.x, y: start.y, cost: 0 }];
+      dist[key(start.x, start.y)] = 0;
+
+      const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+
+      while (pq.length > 0) {
+        pq.sort((a, b) => a.cost - b.cost);
+        const cur = pq.shift();
+
+        if (cur.x === goal.x && cur.y === goal.y) break;
+        if (cur.cost > dist[key(cur.x, cur.y)]) continue;
+
+        for (const [dx, dy] of dirs) {
+          const nx = cur.x + dx, ny = cur.y + dy;
+          if (nx < 0 || nx >= SIZE || ny < 0 || ny >= SIZE) continue;
+          if (isObstacle(nx, ny)) continue;
+
+          const stepCost = isWind(nx, ny) ? 12 : 5;
+          const nextCost = cur.cost + stepCost;
+          const k = key(nx, ny);
+
+          if (dist[k] === undefined || nextCost < dist[k]) {
+            dist[k] = nextCost;
+            prev[k] = { x: cur.x, y: cur.y };
+            pq.push({ x: nx, y: ny, cost: nextCost });
+          }
+        }
+      }
+
+      const goalKey = key(goal.x, goal.y);
+      if (dist[goalKey] === undefined) return { path: [], cost: Infinity };
+
+      const path = [];
+      let curr = goal;
+      while (!samePos(curr, start)) {
+        path.unshift(curr);
+        curr = prev[key(curr.x, curr.y)];
+      }
+      return { path, cost: dist[goalKey] };
+    }
+
+    function moveDrone(dx, dy) {
+      steps++;
+      const nx = drone.x + dx;
+      const ny = drone.y + dy;
+
+      // Boundary or obstacle collision
+      if (nx < 0 || nx >= SIZE || ny < 0 || ny >= SIZE || isObstacle(nx, ny)) {
+        totalReward -= 5;
+        battery = Math.max(0, battery - 4);
+        addLog("Collision with building / boundary! (−5 reward)", "neg");
+        checkBattery();
+        render();
+        return;
+      }
+
+      drone.x = nx;
+      drone.y = ny;
+
+      const inWind = isWind(nx, ny);
+      const drain = inWind ? 12 : 5;
+      battery = Math.max(0, battery - drain);
+      let r = inWind ? -2 : -1;
+
+      if (inWind) {
+        addLog(`Flew through wind gust at (${nx},${ny}) → −12% battery, −2 reward`, "warn");
+      }
+
+      // Check delivery drop-off
+      const dIdx = deliveries.findIndex(d => samePos(d, drone));
+      if (dIdx !== -1 && payload > 0) {
+        deliveries.splice(dIdx, 1);
+        payload--;
+        deliveriesDone++;
+        r += 25;
+        spawnDeliveries(3);
+        addLog(`Package delivered at (${nx},${ny})! +25 reward (Payload left: ${payload})`, "pos");
+      } else if (dIdx !== -1 && payload === 0) {
+        addLog(`Reached (${nx},${ny}) with empty bay — return to Depot to reload!`, "warn");
+      }
+
+      // Check Depot recharge & reload
+      if (samePos(drone, DEPOT)) {
+        battery = 100;
+        payload = MAX_PAYLOAD;
+        addLog("Docked at Depot → Battery 100%, Payload reloaded (2/2).", "pos");
+      }
+
+      totalReward += r;
+
+      // Periodically shift wind every 12 steps
+      if (steps % 12 === 0) shiftWind();
+
+      checkBattery();
+      render();
+    }
+
+    function checkBattery() {
+      if (battery <= 0 && !samePos(drone, DEPOT)) {
+        totalReward -= 40;
+        addLog("BATTERY DEPLETED MID-FLIGHT! Emergency recovery (−40 reward). Reset to Depot.", "neg");
+        drone = { x: DEPOT.x, y: DEPOT.y };
+        battery = 100;
+        payload = MAX_PAYLOAD;
+      }
+    }
+
+    function autoPilotStep() {
+      const margin = Number(document.getElementById("marginSlider").value);
+      const toDepot = findEnergyPath(drone, DEPOT);
+
+      // Must return to depot if out of packages or battery near safety reserve
+      if (payload === 0 || battery <= toDepot.cost + margin) {
+        if (toDepot.path.length > 0) {
+          const next = toDepot.path[0];
+          moveDrone(next.x - drone.x, next.y - drone.y);
+          return;
+        }
+      }
+
+      // Evaluate nearest feasible delivery (can reach delivery AND return to depot safely)
+      let bestChoice = null;
+      let bestScore = Infinity;
+
+      for (const d of deliveries) {
+        const toDeliv = findEnergyPath(drone, d);
+        const delivToDepot = findEnergyPath(d, DEPOT);
+        const totalNeeded = toDeliv.cost + delivToDepot.cost + margin;
+
+        if (battery >= totalNeeded && toDeliv.cost < bestScore) {
+          bestScore = toDeliv.cost;
+          bestChoice = toDeliv.path[0];
+        }
+      }
+
+      if (bestChoice) {
+        moveDrone(bestChoice.x - drone.x, bestChoice.y - drone.y);
+      } else if (toDepot.path.length > 0) {
+        const next = toDepot.path[0];
+        moveDrone(next.x - drone.x, next.y - drone.y);
+      }
+    }
+
+    function toggleAuto() {
+      const btn = document.getElementById("autoBtn");
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        btn.textContent = "▶ Auto-Pilot";
+      } else {
+        btn.textContent = "⏸ Pause";
+        autoTimer = setInterval(autoPilotStep, 380);
+      }
+    }
+
+    function addLog(msg, cls = "info") {
+      const log = document.getElementById("log");
+      log.innerHTML = `<div class="${cls}">[Step ${steps}] ${msg}</div>` + log.innerHTML;
+    }
+
+    function render() {
+      const grid = document.getElementById("grid");
+      grid.innerHTML = "";
+
+      for (let y = 0; y < SIZE; y++) {
+        for (let x = 0; x < SIZE; x++) {
+          const cell = document.createElement("div");
+          cell.className = "cell";
+
+          const hasDrone = drone.x === x && drone.y === y;
+          const isDep = x === DEPOT.x && y === DEPOT.y;
+          const isObs = isObstacle(x, y);
+          const hasWind = isWind(x, y);
+          const hasDeliv = deliveries.some(d => d.x === x && d.y === y);
+
+          if (isObs) {
+            cell.classList.add("obstacle");
+            cell.textContent = "🏢";
+          } else {
+            if (isDep) cell.classList.add("depot");
+            if (hasWind) cell.classList.add("wind");
+            if (hasDeliv) cell.classList.add("delivery");
+            if (hasDrone) cell.classList.add("drone");
+
+            if (hasDrone) cell.textContent = "🚁";
+            else if (isDep) cell.textContent = "⚡";
+            else if (hasDeliv) cell.textContent = "📦";
+            else if (hasWind) cell.textContent = "💨";
+          }
+
+          grid.appendChild(cell);
+        }
+      }
+
+      document.getElementById("rewardStat").textContent = totalReward;
+      document.getElementById("delivStat").textContent = deliveriesDone;
+      document.getElementById("payloadStat").textContent = `${payload} / ${MAX_PAYLOAD}`;
+      document.getElementById("stepStat").textContent = steps;
+      document.getElementById("batteryText").textContent = `${battery}%`;
+
+      const fill = document.getElementById("batteryFill");
+      fill.style.width = `${battery}%`;
+      fill.style.background = battery > 50 ? "#16a34a" : battery > 25 ? "#d97706" : "#dc2626";
+    }
+
+    function resetSim() {
+      if (autoTimer) toggleAuto();
+      drone = { x: DEPOT.x, y: DEPOT.y };
+      battery = 100;
+      payload = MAX_PAYLOAD;
+      totalReward = 0;
+      deliveriesDone = 0;
+      steps = 0;
+      deliveries = [];
+      shiftWind(true);
+      spawnDeliveries(3);
+      document.getElementById("log").innerHTML = "";
+      addLog("Drone ready at Depot. Use arrow keys or start Auto-Pilot.", "info");
+      render();
+    }
+
+    // Keyboard support for manual flight
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowUp" || e.key === "w") { e.preventDefault(); moveDrone(0, -1); }
+      else if (e.key === "ArrowDown" || e.key === "s") { e.preventDefault(); moveDrone(0, 1); }
+      else if (e.key === "ArrowLeft" || e.key === "a") { e.preventDefault(); moveDrone(-1, 0); }
+      else if (e.key === "ArrowRight" || e.key === "d") { e.preventDefault(); moveDrone(1, 0); }
+    });
+
+    resetSim();
+  </script>
+</body>
+</html>

@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 16: Applications and Case Studies</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <style>
+    :root { --p3: #5b21b6; --p3-light: #f5f3ff; --p3-border: #c4b5fd; }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.91rem; }
+    th, td { border: 1px solid var(--border); padding: 0.6rem 0.8rem; text-align: left; vertical-align: top; }
+    th { background: var(--p3-light); color: var(--p3); }
+    .case-badge {
+      display: inline-block; background: var(--p3-light); color: var(--p3);
+      border: 1px solid var(--p3-border); font-size: 0.76rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.04em;
+      padding: 0.2rem 0.6rem; border-radius: 999px; margin-bottom: 0.5rem;
+    }
+    .real-world {
+      background: linear-gradient(135deg, #f5f3ff, #eff6ff);
+      border: 1px solid var(--p3-border); border-left: 5px solid var(--p3);
+      padding: 0.95rem 1.15rem; margin: 1rem 0; border-radius: 8px; font-size: 0.93rem;
+    }
+    .real-world strong.rw-title {
+      display: block; color: var(--p3); font-size: 0.95rem; margin-bottom: 0.3rem;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 0.75rem; }
+    .mini-card {
+      background: var(--bg); border: 1px solid var(--border);
+      border-top: 3px solid var(--p3); border-radius: 8px; padding: 1rem;
+    }
+    .mini-card h3 { font-size: 1.02rem; color: var(--p3); margin-bottom: 0.35rem; }
+    .svg-box {
+      background: #ffffff; border: 1px solid var(--border); border-radius: 10px;
+      padding: 1.1rem; margin: 1.1rem 0; text-align: center; overflow-x: auto;
+    }
+    .svg-caption { font-size: 0.85rem; color: var(--muted); margin-top: 0.45rem; }
+    ul, ol { margin-left: 1.25rem; margin-top: 0.4rem; }
+    li { margin-bottom: 0.35rem; }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <a href="../index.html">RL Project Report 2026</a>
+    <nav>
+      <a href="../index.html">All Chapters</a>
+      <a href="#tdgammon">TD-Gammon</a>
+      <a href="#samuel">Checkers</a>
+      <a href="#watson">Watson</a>
+      <a href="#memory">Memory</a>
+      <a href="#dqn">Atari DQN</a>
+      <a href="#alphago">AlphaGo</a>
+      <a href="#web">Web &amp; Soaring</a>
+      <a href="#summary">Matrix</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <h1>Chapter 16: Applications and Case Studies</h1>
+    <p style="color: var(--muted); margin-bottom: 1.5rem;">
+      Part III: Looking Deeper &bull; Based on Sutton &amp; Barto (2nd Ed.) &bull; Author: Rutuja Gaikar &bull; Guide: Dr. Ajit Kumar
+    </p>
+
+    <!-- 16.1 TD-GAMMON -->
+    <section id="tdgammon" class="section-box">
+      <span class="case-badge">Section 16.1 &bull; Board Games &amp; Self-Play</span>
+      <h2>1. TD-Gammon (Gerald Tesauro, 1992–1995)</h2>
+      <p>
+        <strong>TD-Gammon</strong> was the landmark proof that model-free RL combined with a neural network could reach world-champion strength in a complex game ($\approx 10^{20}$ states) purely through <strong>self-play</strong>—without any human expert games.
+      </p>
+      <ul>
+        <li><strong>Algorithm &amp; Architecture:</strong> Used nonlinear <strong>TD($\lambda$)</strong> with a multilayer perceptron (MLP) taking 198 raw board features (plus hand-crafted features in later versions) to estimate the probability of winning from an <strong>afterstate</strong> (board position immediately after a move).</li>
+        <li><strong>Why Self-Play Worked Without Explicit Exploration:</strong> Backgammon's dice rolls inject natural stochasticity, forcing the agent to visit diverse board configurations even under a greedy policy.</li>
+        <li><strong>Impact:</strong> Trained over 1.5 million self-play games with 2-ply/3-ply lookahead search, TD-Gammon played at grandmaster level and actually <em>changed human backgammon opening theory</em> (e.g., showing that splitting the back checkers on an opening 4–1 roll was superior to traditional wisdom).</li>
+      </ul>
+    </section>
+
+    <!-- 16.2 SAMUEL'S CHECKERS PLAYER -->
+    <section id="samuel" class="section-box">
+      <span class="case-badge">Section 16.2 &bull; Historical Milestone</span>
+      <h2>2. Samuel's Checkers Player (Arthur Samuel, 1959)</h2>
+      <p>
+        Arthur Samuel built one of the earliest self-learning programs in AI history—anticipating both <strong>Temporal-Difference learning</strong> and <strong>linear function approximation</strong> decades before they were formally named.
+      </p>
+      <ul>
+        <li><strong>Rote Learning + Generalization:</strong> Combined a lookup table of past search results with a linear scoring polynomial $\sum_i w_i x_i(s)$ over 16 board features (piece advantage, mobility, center control) evaluated at the leaves of an alpha–beta minimax search tree.</li>
+        <li><strong>TD-Like Backup:</strong> Updated weights to reduce the difference (<em>delta</em>) between the current board's score and the backed-up minimax score from a lookahead search a few moves later.</li>
+        <li><strong>Key Limitation:</strong> Samuel did <em>not</em> include the true win/loss terminal reward in the backup—meaning the scoring function could drift to a trivial constant ($w = 0$). To prevent collapse, he had to artificially lock the weight of the "piece advantage" feature.</li>
+      </ul>
+    </section>
+
+    <!-- 16.3 WATSON'S DAILY-DOUBLE WAGERING -->
+    <section id="watson" class="section-box">
+      <span class="case-badge">Section 16.3 &bull; Strategic Decision Making</span>
+      <h2>3. IBM Watson's Daily-Double Wagering (Tesauro et al., 2012)</h2>
+      <p>
+        When IBM's <strong>Watson</strong> defeated human champions Ken Jennings and Brad Rutter on <em>Jeopardy!</em> in 2011, its question-answering engine was only half the story. Winning required optimal sequential decisions on <strong>Daily Double wagering</strong>, <strong>Final Jeopardy wagering</strong>, and <strong>buzzing in</strong>.
+      </p>
+      <ul>
+        <li><strong>Formulation:</strong> Framed the game as an MDP where the true objective is <em>maximizing end-of-game win probability</em> (not just expected dollar score).</li>
+        <li><strong>Method:</strong> Learned an <strong>in-game value function</strong> $V(\text{scores}, \text{clues left})$ via TD self-play simulations using a neural network. When hitting a Daily Double, Watson combined its calibrated confidence $p(\text{correct} \mid \text{category})$ with $V$ to pick the exact wager maximizing win probability.</li>
+      </ul>
+      <div class="real-world">
+        <strong class="rw-title">Real-World Connection: Portfolio Risk &amp; Asymmetric Payoffs</strong>
+        Just like Watson bets conservatively when ahead and aggressively when behind, financial trading and sports analytics optimize <em>win/survival probability</em> rather than raw expected value.
+      </div>
+    </section>
+
+    <!-- 16.4 OPTIMIZING MEMORY CONTROL -->
+    <section id="memory" class="section-box">
+      <span class="case-badge">Section 16.4 &bull; Computer Architecture</span>
+      <h2>4. Optimizing DRAM Memory Control (Ipek et al., 2008)</h2>
+      <p>
+        Modern multi-core processors are bottlenecked by how a <strong>memory controller</strong> schedules DRAM commands (<em>read, write, precharge, activate</em>) under strict timing constraints. Fixed human heuristics cannot adapt to changing workloads.
+      </p>
+      <ul>
+        <li><strong>RL Design:</strong> Used on-policy <strong>Sarsa</strong> with <strong>Tile Coding (CMAC)</strong> implemented directly in silicon hardware. State features included transaction queue lengths, row-buffer hits, and pending read/write counts; reward was $+1$ for every useful data transfer and $0$ otherwise.</li>
+        <li><strong>Result:</strong> Improved system throughput by <strong>19%–33%</strong> over state-of-the-art human-designed controllers while requiring less than 0.2% additional chip area.</li>
+      </ul>
+    </section>
+
+    <!-- 16.5 HUMAN-LEVEL VIDEO GAME PLAY (DQN) -->
+    <section id="dqn" class="section-box">
+      <span class="case-badge">Section 16.5 &bull; Deep Reinforcement Learning</span>
+      <h2>5. Human-Level Video Game Play — DQN (Mnih et al., DeepMind, 2015)</h2>
+      <p>
+        <strong>Deep Q-Network (DQN)</strong> combined Q-learning with a deep Convolutional Neural Network (CNN) to master 49 Atari 2600 games directly from <strong>raw pixel inputs</strong> (four stacked $84 \times 84$ grayscale frames) and game scores—with zero game-specific feature engineering.
+      </p>
+
+      <div class="svg-box" aria-label="DQN Architecture and Stabilization Pipeline">
+        <svg viewBox="0 0 680 180" width="100%" style="max-width: 660px; height: auto;">
+          <defs>
+            <marker id="arr16" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#5b21b6" />
+            </marker>
+          </defs>
+          <!-- Pixels -->
+          <rect x="14" y="56" width="122" height="62" rx="8" fill="#f1f5f9" stroke="#334155" stroke-width="1.6" />
+          <text x="75" y="82" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">Raw Pixels</text>
+          <text x="75" y="100" text-anchor="middle" font-size="10.5" fill="#475569">4 &times; 84 &times; 84 frames</text>
+
+          <!-- CNN -->
+          <rect x="172" y="56" width="136" height="62" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8" />
+          <text x="240" y="82" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">Online CNN</text>
+          <text x="240" y="100" text-anchor="middle" font-size="10.5" fill="#1d4ed8">Outputs Q(s, a; w)</text>
+
+          <!-- Experience Replay -->
+          <rect x="352" y="14" width="148" height="58" rx="8" fill="#f5f3ff" stroke="#5b21b6" stroke-width="1.7" />
+          <text x="426" y="38" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b21b6">Experience Replay</text>
+          <text x="426" y="55" text-anchor="middle" font-size="10" fill="#475569">Breaks correlation (i.i.d.)</text>
+
+          <!-- Target Network -->
+          <rect x="352" y="104" width="148" height="58" rx="8" fill="#ecfdf5" stroke="#047857" stroke-width="1.7" />
+          <text x="426" y="128" text-anchor="middle" font-size="11.5" font-weight="700" fill="#065f46">Target Network w&minus;</text>
+          <text x="426" y="145" text-anchor="middle" font-size="10" fill="#047857">Frozen every C steps</text>
+
+          <!-- TD Loss -->
+          <rect x="536" y="56" width="130" height="62" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.7" />
+          <text x="601" y="82" text-anchor="middle" font-size="12" font-weight="700" fill="#991b1b">SGD Update</text>
+          <text x="601" y="100" text-anchor="middle" font-size="10.5" fill="#7f1d1d">Minimizes TD Error</text>
+
+          <line x1="136" y1="87" x2="170" y2="87" stroke="#5b21b6" stroke-width="1.8" marker-end="url(#arr16)" />
+          <line x1="308" y1="74" x2="350" y2="48" stroke="#5b21b6" stroke-width="1.8" marker-end="url(#arr16)" />
+          <line x1="308" y1="100" x2="350" y2="128" stroke="#5b21b6" stroke-width="1.8" marker-end="url(#arr16)" />
+          <line x1="500" y1="48" x2="534" y2="74" stroke="#5b21b6" stroke-width="1.8" marker-end="url(#arr16)" />
+          <line x1="500" y1="128" x2="534" y2="100" stroke="#5b21b6" stroke-width="1.8" marker-end="url(#arr16)" />
+        </svg>
+        <div class="svg-caption">
+          <strong>Taming the Deadly Triad in Practice:</strong> DQN stabilized off-policy nonlinear Q-learning using <em>Experience Replay</em> (random mini-batches break temporal correlations) and a periodically frozen <em>Target Network</em> $\mathbf{w}^-$ (stops the TD target from moving every step).
+        </div>
+      </div>
+    </section>
+
+    <!-- 16.6 MASTERING THE GAME OF GO: ALPHAGO & ALPHAGO ZERO -->
+    <section id="alphago" class="section-box">
+      <span class="case-badge">Section 16.6 &bull; Deep RL + MCTS</span>
+      <h2>6. Mastering the Game of Go — AlphaGo &amp; AlphaGo Zero (Silver et al., 2016–2017)</h2>
+      <p>
+        Go ($19 \times 19$ board, $\approx 10^{170}$ legal states, branching factor $\approx 250$) resisted brute-force search for decades because no hand-crafted heuristic could accurately evaluate board positions.
+      </p>
+
+      <div class="grid-2">
+        <div class="mini-card">
+          <h3>AlphaGo (Defeated Lee Sedol 4–1, 2016)</h3>
+          <p>Combined <strong>Asynchronous Policy &amp; Value MCTS (APV-MCTS)</strong> with four neural components: (1) a <em>Supervised Policy Network</em> trained on 30M human moves, (2) an <em>RL Policy Network</em> improved via self-play, (3) a <em>Value Network</em> predicting win probability, and (4) a fast <em>Rollout Policy</em>.</p>
+        </div>
+        <div class="mini-card">
+          <h3>AlphaGo Zero (Tabula Rasa, 2017)</h3>
+          <p>Eliminated <strong>all human data</strong> and fast rollouts. Used a single dual-headed ResNet $(p, v) = f_{\boldsymbol{\theta}}(s)$ where MCTS acts as a <em>policy improvement operator</em>—training the network to match MCTS search probabilities and game outcomes. Defeated AlphaGo Lee <strong>100–0</strong>.</p>
+        </div>
+      </div>
+
+      <div class="svg-box" aria-label="AlphaGo Zero Self-Play MCTS Loop">
+        <svg viewBox="0 0 680 155" width="100%" style="max-width: 660px; height: auto;">
+          <defs>
+            <marker id="arr16b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#1e3a8a" />
+            </marker>
+          </defs>
+          <rect x="20" y="42" width="165" height="68" rx="10" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8" />
+          <text x="102" y="68" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">Dual ResNet f_&theta;(s)</text>
+          <text x="102" y="86" text-anchor="middle" font-size="10.5" fill="#334155">Outputs prior p &amp; value v</text>
+
+          <rect x="255" y="42" width="175" height="68" rx="10" fill="#f5f3ff" stroke="#5b21b6" stroke-width="1.8" />
+          <text x="342" y="68" text-anchor="middle" font-size="12" font-weight="700" fill="#5b21b6">MCTS Search (PUCT)</text>
+          <text x="342" y="86" text-anchor="middle" font-size="10.5" fill="#475569">Produces stronger policy &pi;</text>
+
+          <rect x="498" y="42" width="162" height="68" rx="10" fill="#ecfdf5" stroke="#047857" stroke-width="1.8" />
+          <text x="579" y="68" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">Self-Play Game</text>
+          <text x="579" y="86" text-anchor="middle" font-size="10.5" fill="#047857">Stores (s, &pi;, winner z)</text>
+
+          <line x1="185" y1="76" x2="253" y2="76" stroke="#1e3a8a" stroke-width="1.8" marker-end="url(#arr16b)" />
+          <line x1="430" y1="76" x2="496" y2="76" stroke="#1e3a8a" stroke-width="1.8" marker-end="url(#arr16b)" />
+          <path d="M 579 110 C 579 144, 102 144, 102 112" fill="none" stroke="#5b21b6" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#arr16b)" />
+          <text x="342" y="136" text-anchor="middle" font-size="11" font-weight="700" fill="#5b21b6">Train f_&theta; to predict (&pi;, z) &rarr; Generalized Policy Iteration (GPI)</text>
+        </svg>
+      </div>
+    </section>
+
+    <!-- 16.7 & 16.8 PERSONALIZED WEB SERVICES & THERMAL SOARING -->
+    <section id="web" class="section-box">
+      <span class="case-badge">Sections 16.7 &amp; 16.8 &bull; Web Systems &amp; Robotics</span>
+      <h2>7. Personalized Web Services &amp; Thermal Soaring</h2>
+
+      <div class="grid-2">
+        <div class="mini-card">
+          <h3>Personalized Web Services (Li et al., Yahoo!, 2010)</h3>
+          <p>Framed Yahoo! Front Page news recommendation as a <strong>Contextual Bandit</strong> (Chapter 2 with state features): user profile + article features form the context, actions are candidate articles, and reward is a click ($+1$). Using <strong>LinUCB</strong> boosted click-through rates by <strong>12.5%</strong> over context-free bandits—and introduced unbiased <em>offline replay evaluation</em> using logged random traffic.</p>
+        </div>
+        <div class="mini-card">
+          <h3>Thermal Soaring (Reddy et al., 2016–2018)</h3>
+          <p>Trained autonomous gliders to stay aloft by riding invisible rising warm air columns (<em>thermals</em>), just like birds. Using model-free <strong>Sarsa / Q-learning</strong> on simple onboard cues (vertical wind acceleration and wing roll torque—no complex CFD model), real-world gliders learned to bank into thermals and climb reliably in turbulent skies.</p>
+        </div>
+      </div>
+
+      <div class="real-world">
+        <strong class="rw-title">Real-World Connection: Everyday Contextual Bandits</strong>
+        Every time Netflix chooses which thumbnail to show you, Spotify picks a "Discover Weekly" track, or an e-commerce site ranks products, a contextual bandit is balancing <em>exploitation</em> (showing what you already like) with <em>exploration</em> (testing new options to learn your preferences).
+      </div>
+    </section>
+
+    <!-- MASTER COMPARISON MATRIX -->
+    <section id="summary" class="section-box">
+      <h2>8. Master Case-Study Comparison Matrix</h2>
+      <table>
+        <thead>
+          <tr><th>Case Study</th><th>Domain</th><th>Core RL Algorithm</th><th>Key Breakthrough</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>TD-Gammon</strong></td><td>Backgammon</td><td>TD($\lambda$) + MLP + Afterstates</td><td>Grandmaster play purely from self-play; reshaped human theory.</td></tr>
+          <tr><td><strong>Samuel's Checkers</strong></td><td>Checkers</td><td>Linear evaluation + Minimax TD backup</td><td>First self-learning game program; early TD &amp; generalization.</td></tr>
+          <tr><td><strong>IBM Watson</strong></td><td><em>Jeopardy!</em></td><td>TD value net + Bayesian confidence</td><td>Optimal Daily-Double &amp; Final Jeopardy win-probability wagering.</td></tr>
+          <tr><td><strong>Memory Control</strong></td><td>DRAM Hardware</td><td>Sarsa + Tile Coding (CMAC)</td><td>Real-time on-chip scheduling (+19–33% throughput).</td></tr>
+          <tr><td><strong>Atari DQN</strong></td><td>Video Games</td><td>Deep Q-Learning + Replay + Target Net</td><td>End-to-end control directly from raw pixels across 49 games.</td></tr>
+          <tr><td><strong>AlphaGo / Zero</strong></td><td>Go</td><td>Dual ResNet + MCTS (Self-Play GPI)</td><td>Superhuman Go from scratch with zero human data.</td></tr>
+          <tr><td><strong>Yahoo! News</strong></td><td>Web Recs</td><td>Contextual Bandits (LinUCB)</td><td>Real-time personalization (+12.5% CTR) &amp; offline evaluation.</td></tr>
+          <tr><td><strong>Thermal Soaring</strong></td><td>Robotics / Flight</td><td>Model-free Sarsa / Q-Learning</td><td>Autonomous gliders riding turbulent atmospheric thermals.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <div class="chapter-nav">
+      <a class="btn" href="ch15.html">&larr; Previous: Chapter 15</a>
+      <a class="btn" href="ch17.html">Next: Chapter 17 (Frontiers) &rarr;</a>
+    </div>
+  </main>
+
+  <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
+</body>
+</html>

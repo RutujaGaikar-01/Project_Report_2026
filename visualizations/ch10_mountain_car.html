@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 10: Mountain Car — Tile-Coded n-Step Sarsa (Example 10.1)</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --purple: #7c3aed;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 1060px;
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+    }
+
+    h1 { margin: 0 0 6px; font-size: 1.44rem; }
+    .subtitle { margin: 0 0 18px; color: var(--muted); font-size: 0.92rem; }
+
+    /* Controls Bar */
+    .controls-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.55fr;
+      gap: 14px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      align-items: center;
+    }
+    @media (max-width: 860px) {
+      .controls-bar { grid-template-columns: 1fr; }
+    }
+
+    .ctrl-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 6px;
+    }
+    input[type="range"] { width: 100%; cursor: pointer; }
+
+    .chip-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn-chip {
+      padding: 6px 11px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      border-radius: 6px;
+      background: #ffffff;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      cursor: pointer;
+    }
+    .btn-chip.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+    @media (max-width: 860px) {
+      .btn-group { justify-content: flex-start; }
+    }
+
+    button.act {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button.act:hover { opacity: 0.9; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-green { background: var(--success); color: #fff; }
+    .btn-purple { background: var(--purple); color: #fff; }
+    .btn-reset { background: #e2e8f0; color: var(--text); }
+
+    /* KPI Strip */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 640px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+    .stat-value { font-size: 1.15rem; font-weight: 800; margin-top: 2px; }
+
+    /* Top Visuals: Car Valley + Cost-to-Go Heatmap */
+    .visuals-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 18px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 840px) {
+      .visuals-grid { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .panel h3 {
+      margin: 0 0 10px;
+      font-size: 0.92rem;
+      color: #1e293b;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    canvas.viz {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+    }
+
+    .cbar-legend {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 8px;
+      gap: 8px;
+    }
+    .cbar-grad {
+      flex: 1;
+      height: 10px;
+      border-radius: 5px;
+      background: linear-gradient(90deg, #1e3a8a, #2563eb, #10b981, #f59e0b, #ef4444);
+    }
+
+    /* Bottom Chart */
+    .chart-wrap {
+      position: relative;
+      height: 220px;
+      width: 100%;
+    }
+
+    .insight-box {
+      background: #eff6ff;
+      border-left: 4px solid var(--primary);
+      border-radius: 6px;
+      padding: 12px 14px;
+      font-size: 0.85rem;
+      color: #1e293b;
+      line-height: 1.5;
+      margin-top: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🚗 Mountain Car: Tile-Coded n-Step Sarsa (Example 10.1)</h1>
+    <p class="subtitle">
+      An underpowered car cannot drive straight up the right hill—it must rock backward to build momentum. Train <strong>Semi-Gradient n-Step Sarsa</strong> (8 tilings of 8×8, γ = 1, R = −1/step) and inspect the 2D Cost-to-Go surface.
+    </p>
+
+    <div class="controls-bar">
+      <div>
+        <div class="ctrl-label">
+          <span>n-Step Horizon (n)</span>
+          <strong id="nVal" style="color:#2563eb;">n = 4</strong>
+        </div>
+        <div class="chip-row">
+          <button class="btn-chip" id="n-1" onclick="setN(1)">n = 1</button>
+          <button class="btn-chip" id="n-2" onclick="setN(2)">n = 2</button>
+          <button class="btn-chip active" id="n-4" onclick="setN(4)">n = 4</button>
+          <button class="btn-chip" id="n-8" onclick="setN(8)">n = 8</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="ctrl-label">
+          <span>Step Size α (per tiling: α/8)</span>
+          <strong id="alphaVal" style="color:#7c3aed;">0.50</strong>
+        </div>
+        <input type="range" id="alphaSlider" min="0.10" max="1.00" step="0.10" value="0.50" oninput="onAlphaChange()" />
+      </div>
+
+      <div class="btn-group">
+        <button class="act btn-primary" onclick="trainEpisodes(1)">+1 Ep</button>
+        <button class="act btn-primary" onclick="trainEpisodes(20)">+20 Eps</button>
+        <button class="act btn-purple" id="autoBtn" onclick="toggleAuto()">▶ Auto-Train</button>
+        <button class="act btn-green" id="watchBtn" onclick="toggleWatch()">🚗 Watch Greedy Car</button>
+        <button class="act btn-reset" onclick="resetAll()">Reset</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-label">Episodes Trained</div>
+        <div class="stat-value" id="statEp">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Last Episode Steps</div>
+        <div class="stat-value" id="statLast" style="color:#2563eb;">—</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Best Episode Steps</div>
+        <div class="stat-value" id="statBest" style="color:#16a34a;">—</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Live Car State</div>
+        <div class="stat-value" id="statCar" style="font-size:0.9rem;">x = −0.50, v = 0.00</div>
+      </div>
+    </div>
+
+    <div class="visuals-grid">
+      <!-- Left: Valley Physics Animation -->
+      <div class="panel">
+        <h3>
+          <span>Mountain Car Valley (y = sin 3x)</span>
+          <span id="thrustLbl" style="font-size:0.78rem; color:#64748b;">Action: Neutral (0)</span>
+        </h3>
+        <canvas class="viz" id="carCanvas" width="480" height="290"></canvas>
+      </div>
+
+      <!-- Right: 2D Cost-to-Go Heatmap -->
+      <div class="panel">
+        <h3>
+          <span>Cost-to-Go Heatmap: −max<sub>a</sub> q̂(s, a, w)</span>
+          <span style="font-size:0.75rem; color:#64748b;">X: Pos | Y: Vel</span>
+        </h3>
+        <canvas class="viz" id="heatCanvas" width="380" height="290"></canvas>
+        <div class="cbar-legend">
+          <span>Low Cost (Fast)</span>
+          <div class="cbar-grad"></div>
+          <span>High Cost (Slow)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Learning Curve -->
+    <div class="panel">
+      <h3>
+        <span>Learning Curve: Steps per Episode (Lower is Better)</span>
+        <span style="font-size:0.76rem; color:#64748b;">Max 1,000 steps/ep • Optimistic init w = 0</span>
+      </h3>
+      <div class="chart-wrap">
+        <canvas id="curveChart"></canvas>
+      </div>
+    </div>
+
+    <div class="insight-box">
+      <strong>Why Optimistic Initialization Works Here:</strong> Because every step gives reward <code>−1</code> and all tile weights start at <code>w = 0</code>, unvisited regions look better than visited ones—driving systematic exploration even with <code>ε = 0</code>. Intermediate horizons (<code>n = 4</code> or <code>n = 8</code>) propagate the goal signal much faster than 1-step Sarsa.
+    </div>
+  </div>
+
+  <script>
+    // Mountain Car Physics Constants (Sutton & Barto Example 10.1)
+    const POS_MIN = -1.2, POS_MAX = 0.5;
+    const VEL_MIN = -0.07, VEL_MAX = 0.07;
+    const ACTIONS = [-1, 0, 1]; // Reverse, Neutral, Forward
+    const MAX_STEPS = 1000;
+
+    // Tile Coding Constants: 8 tilings of 8x8 (9x9 with offset coverage) per action
+    const N_TILINGS = 8;
+    const GRID_K = 8;
+    const CELLS_AXIS = GRID_K + 1; // 9
+    const TILES_PER_TILING = CELLS_AXIS * CELLS_AXIS; // 81
+    const TOTAL_TILES_PER_ACTION = N_TILINGS * TILES_PER_TILING; // 648
+    const TOTAL_WEIGHTS = 3 * TOTAL_TILES_PER_ACTION;
+
+    const POS_TILE_W = (POS_MAX - POS_MIN) / GRID_K;
+    const VEL_TILE_W = (VEL_MAX - VEL_MIN) / GRID_K;
+
+    // Asymmetric offsets (1, 3) for 8 tilings
+    const OFFSETS = Array.from({ length: N_TILINGS }, (_, t) => ({
+      ox: -((t * 1) % N_TILINGS) * (POS_TILE_W / N_TILINGS),
+      oy: -((t * 3) % N_TILINGS) * (VEL_TILE_W / N_TILINGS)
+    }));
+
+    let nStep = 4;
+    let alpha = 0.5;
+    let W = new Float64Array(TOTAL_WEIGHTS);
+    let episodes = 0;
+    let bestSteps = Infinity;
+    let epHistory = [];
+
+    // Live Car Display State
+    let carX = -0.5, carV = 0.0, carAct = 0;
+    let watchTimer = null;
+    let watchSteps = 0;
+    let autoTimer = null;
+    let chart = null;
+
+    function getActiveTiles(x, v, aIdx) {
+      const baseAction = aIdx * TOTAL_TILES_PER_ACTION;
+      const out = new Int32Array(N_TILINGS);
+      for (let t = 0; t < N_TILINGS; t++) {
+        const col = Math.max(0, Math.min(CELLS_AXIS - 1, Math.floor((x - POS_MIN - OFFSETS[t].ox) / POS_TILE_W)));
+        const row = Math.max(0, Math.min(CELLS_AXIS - 1, Math.floor((v - VEL_MIN - OFFSETS[t].oy) / VEL_TILE_W)));
+        out[t] = baseAction + t * TILES_PER_TILING + row * CELLS_AXIS + col;
+      }
+      return out;
+    }
+
+    function qValue(x, v, aIdx) {
+      const tiles = getActiveTiles(x, v, aIdx);
+      let sum = 0;
+      for (let i = 0; i < N_TILINGS; i++) sum += W[tiles[i]];
+      return sum;
+    }
+
+    function bestAction(x, v) {
+      let maxQ = -Infinity;
+      let best = [];
+      for (let a = 0; a < 3; a++) {
+        const q = qValue(x, v, a);
+        if (q > maxQ + 1e-9) {
+          maxQ = q;
+          best = [a];
+        } else if (Math.abs(q - maxQ) <= 1e-9) {
+          best.push(a);
+        }
+      }
+      return best[(Math.random() * best.length) | 0];
+    }
+
+    function stepPhysics(x, v, aIdx) {
+      const force = ACTIONS[aIdx];
+      let nv = v + 0.001 * force - 0.0025 * Math.cos(3 * x);
+      nv = Math.max(VEL_MIN, Math.min(VEL_MAX, nv));
+      let nx = x + nv;
+      if (nx <= POS_MIN) {
+        nx = POS_MIN;
+        nv = 0.0;
+      }
+      const done = nx >= POS_MAX;
+      return { nx, nv, reward: -1.0, done };
+    }
+
+    function runOneEpisode() {
+      let x = -0.6 + Math.random() * 0.2; // Uniform in [-0.6, -0.4]
+      let v = 0.0;
+      let a = bestAction(x, v);
+
+      const sX = [x], sV = [v], acts = [a], rews = [0];
+      let T = Infinity;
+      let t = 0;
+      const stepAlpha = alpha / N_TILINGS;
+
+      while (true) {
+        if (t < T) {
+          const { nx, nv, reward, done } = stepPhysics(x, v, a);
+          sX.push(nx);
+          sV.push(nv);
+          rews.push(reward);
+
+          if (done || t + 1 >= MAX_STEPS) {
+            T = t + 1;
+            acts.push(0);
+          } else {
+            const na = bestAction(nx, nv);
+            acts.push(na);
+            x = nx; v = nv; a = na;
+          }
+        }
+
+        const tau = t - nStep + 1;
+        if (tau >= 0) {
+          const upper = Math.min(tau + nStep, T);
+          let G = 0;
+          for (let i = tau + 1; i <= upper; i++) G += rews[i];
+          if (tau + nStep < T) {
+            G += qValue(sX[tau + nStep], sV[tau + nStep], acts[tau + nStep]);
+          }
+          const tiles = getActiveTiles(sX[tau], sV[tau], acts[tau]);
+          let qTau = 0;
+          for (let i = 0; i < N_TILINGS; i++) qTau += W[tiles[i]];
+          const delta = stepAlpha * (G - qTau);
+          for (let i = 0; i < N_TILINGS; i++) W[tiles[i]] += delta;
+        }
+
+        if (tau === T - 1) break;
+        t++;
+      }
+
+      episodes++;
+      if (T < bestSteps) bestSteps = T;
+      epHistory.push({ x: episodes, y: T });
+      return T;
+    }
+
+    function trainEpisodes(count) {
+      stopWatch();
+      let lastT = 0;
+      for (let i = 0; i < count; i++) lastT = runOneEpisode();
+      document.getElementById("statLast").textContent = `${lastT} steps`;
+      renderAll();
+    }
+
+    function toggleAuto() {
+      const btn = document.getElementById("autoBtn");
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        btn.textContent = "▶ Auto-Train";
+      } else {
+        stopWatch();
+        btn.textContent = "⏸ Pause";
+        autoTimer = setInterval(() => {
+          trainEpisodes(5);
+          if (episodes >= 300) toggleAuto();
+        }, 45);
+      }
+    }
+
+    function stopWatch() {
+      if (watchTimer) {
+        clearInterval(watchTimer);
+        watchTimer = null;
+        document.getElementById("watchBtn").textContent = "🚗 Watch Greedy Car";
+      }
+    }
+
+    function toggleWatch() {
+      if (watchTimer) {
+        stopWatch();
+        return;
+      }
+      if (autoTimer) toggleAuto();
+
+      carX = -0.5;
+      carV = 0.0;
+      watchSteps = 0;
+      document.getElementById("watchBtn").textContent = "⏹ Stop Car";
+
+      watchTimer = setInterval(() => {
+        const aIdx = bestAction(carX, carV);
+        carAct = ACTIONS[aIdx];
+        const { nx, nv, done } = stepPhysics(carX, carV, aIdx);
+        carX = nx;
+        carV = nv;
+        watchSteps++;
+        drawCarScene();
+        drawHeatmap(); // Shows live car dot on phase space
+
+        if (done || watchSteps >= 400) {
+          stopWatch();
+        }
+      }, 28);
+    }
+
+    // --- CANVAS 1: MOUNTAIN CAR VALLEY ---
+    function drawCarScene() {
+      const canvas = document.getElementById("carCanvas");
+      const ctx = canvas.getContext("2d");
+      const Wpx = canvas.width, Hpx = canvas.height;
+      ctx.clearRect(0, 0, Wpx, Hpx);
+
+      const mapX = (x) => 28 + ((x - POS_MIN) / (POS_MAX - POS_MIN)) * (Wpx - 56);
+      const mapY = (x) => Hpx - 42 - ((Math.sin(3 * x) + 1) / 2) * (Hpx - 100);
+
+      // Sky gradient
+      const sky = ctx.createLinearGradient(0, 0, 0, Hpx);
+      sky.addColorStop(0, "#eff6ff");
+      sky.addColorStop(1, "#ffffff");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, Wpx, Hpx);
+
+      // Terrain fill
+      ctx.beginPath();
+      ctx.moveTo(mapX(POS_MIN), Hpx);
+      for (let i = 0; i <= 120; i++) {
+        const x = POS_MIN + (i / 120) * (POS_MAX - POS_MIN);
+        ctx.lineTo(mapX(x), mapY(x));
+      }
+      ctx.lineTo(mapX(POS_MAX), Hpx);
+      ctx.closePath();
+      ctx.fillStyle = "#dcfce7";
+      ctx.fill();
+
+      // Hill curve
+      ctx.beginPath();
+      for (let i = 0; i <= 120; i++) {
+        const x = POS_MIN + (i / 120) * (POS_MAX - POS_MIN);
+        if (i === 0) ctx.moveTo(mapX(x), mapY(x));
+        else ctx.lineTo(mapX(x), mapY(x));
+      }
+      ctx.strokeStyle = "#15803d";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Goal Flag at x = 0.5
+      const gx = mapX(POS_MAX), gy = mapY(POS_MAX);
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx, gy - 36); ctx.stroke();
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath(); ctx.moveTo(gx, gy - 36); ctx.lineTo(gx - 22, gy - 28); ctx.lineTo(gx, gy - 20); ctx.closePath(); ctx.fill();
+
+      // Car positioned & rotated along slope
+      const cx = mapX(carX), cy = mapY(carX);
+      const slope = 3 * Math.cos(3 * carX);
+      const angle = -Math.atan(slope * 0.48);
+
+      ctx.save();
+      ctx.translate(cx, cy - 8);
+      ctx.rotate(angle);
+
+      // Thrust flame
+      if (carAct !== 0) {
+        ctx.fillStyle = "#f59e0b";
+        ctx.beginPath();
+        if (carAct === 1) {
+          ctx.moveTo(-16, 0); ctx.lineTo(-27, -4); ctx.lineTo(-27, 4);
+        } else {
+          ctx.moveTo(16, 0); ctx.lineTo(27, -4); ctx.lineTo(27, 4);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Car body
+      ctx.fillStyle = "#2563eb";
+      ctx.beginPath();
+      ctx.roundRect(-16, -9, 32, 14, 4);
+      ctx.fill();
+
+      // Wheels
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath(); ctx.arc(-9, 6, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(9, 6, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+
+      const actTxt = carAct === -1 ? "Reverse (−1)" : (carAct === 1 ? "Forward (+1)" : "Neutral (0)");
+      document.getElementById("thrustLbl").textContent = `Action: ${actTxt}${watchTimer ? ` • Step ${watchSteps}` : ""}`;
+      document.getElementById("statCar").textContent = `x = ${carX.toFixed(2)}, v = ${carV.toFixed(3)}`;
+    }
+
+    // --- CANVAS 2: 2D COST-TO-GO HEATMAP ---
+    function costColor(norm) {
+      // Smooth Blue -> Emerald -> Amber -> Red
+      const t = Math.max(0, Math.min(1, norm));
+      const hue = 225 - t * 225;
+      return `hsl(${hue}, 82%, 48%)`;
+    }
+
+    function drawHeatmap() {
+      const canvas = document.getElementById("heatCanvas");
+      const ctx = canvas.getContext("2d");
+      const Wpx = canvas.width, Hpx = canvas.height;
+      const res = 32;
+      const cellW = Wpx / res;
+      const cellH = Hpx / res;
+
+      let maxCost = 1;
+      const grid = new Float64Array(res * res);
+
+      for (let r = 0; r < res; r++) {
+        // Top = +VEL_MAX, Bottom = VEL_MIN
+        const v = VEL_MAX - (r + 0.5) / res * (VEL_MAX - VEL_MIN);
+        for (let c = 0; c < res; c++) {
+          const x = POS_MIN + (c + 0.5) / res * (POS_MAX - POS_MIN);
+          const maxQ = Math.max(qValue(x, v, 0), qValue(x, v, 1), qValue(x, v, 2));
+          const cost = Math.max(0, -maxQ);
+          grid[r * res + c] = cost;
+          if (cost > maxCost) maxCost = cost;
+        }
+      }
+
+      for (let r = 0; r < res; r++) {
+        for (let c = 0; c < res; c++) {
+          ctx.fillStyle = episodes === 0 ? "#e2e8f0" : costColor(grid[r * res + c] / maxCost);
+          ctx.fillRect(c * cellW, r * cellH, Math.ceil(cellW), Math.ceil(cellH));
+        }
+      }
+
+      // Draw live car marker in phase space (x, v)
+      const px = ((carX - POS_MIN) / (POS_MAX - POS_MIN)) * Wpx;
+      const py = ((VEL_MAX - carV) / (VEL_MAX - VEL_MIN)) * Hpx;
+      ctx.beginPath();
+      ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#0f172a";
+      ctx.stroke();
+    }
+
+    function renderAll() {
+      document.getElementById("statEp").textContent = episodes;
+      document.getElementById("statBest").textContent = bestSteps < Infinity ? `${bestSteps} steps` : "—";
+      drawCarScene();
+      drawHeatmap();
+      chart.data.datasets[0].data = epHistory;
+      chart.update();
+    }
+
+    function initChart() {
+      chart = new Chart(document.getElementById("curveChart"), {
+        type: "line",
+        data: {
+          datasets: [{
+            label: "Steps per Episode",
+            data: [],
+            borderColor: "#2563eb",
+            borderWidth: 2,
+            pointRadius: 0,
+            tension: 0.15
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          scales: {
+            x: { type: "linear", min: 0, title: { display: true, text: "Episodes" } },
+            y: { min: 0, suggestedMax: 600, title: { display: true, text: "Steps to Goal" } }
+          },
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+
+    function setN(n) {
+      nStep = n;
+      document.getElementById("nVal").textContent = `n = ${n}`;
+      [1, 2, 4, 8].forEach(v => document.getElementById(`n-${v}`).classList.toggle("active", v === n));
+      resetAll();
+    }
+
+    function onAlphaChange() {
+      alpha = Number(document.getElementById("alphaSlider").value);
+      document.getElementById("alphaVal").textContent = alpha.toFixed(2);
+      resetAll();
+    }
+
+    function resetAll() {
+      if (autoTimer) toggleAuto();
+      stopWatch();
+      W.fill(0);
+      episodes = 0;
+      bestSteps = Infinity;
+      epHistory = [];
+      carX = -0.5;
+      carV = 0.0;
+      carAct = 0;
+      document.getElementById("statLast").textContent = "—";
+      renderAll();
+    }
+
+    initChart();
+    resetAll();
+    trainEpisodes(20); // Pre-train 20 episodes so the spiral cost-to-go surface is immediately visible
+  </script>
+</body>
+</html>

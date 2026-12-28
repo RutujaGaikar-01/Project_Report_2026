@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 6: 10×7 Windy Gridworld — SARSA (Example 6.5 &amp; Exercise 6.9)</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --purple: #7c3aed;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 1020px;
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+    }
+
+    h1 { margin: 0 0 6px; font-size: 1.44rem; }
+    .subtitle { margin: 0 0 18px; color: var(--muted); font-size: 0.92rem; }
+
+    /* Controls Bar */
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+    }
+    .ctrl-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    button {
+      padding: 8px 13px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.84rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-green { background: var(--success); color: #fff; }
+    .btn-purple { background: var(--purple); color: #fff; }
+    .btn-reset { background: #e2e8f0; color: var(--text); }
+
+    .toggle-label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      padding: 6px 12px;
+      border-radius: 6px;
+    }
+    .toggle-label input { transform: scale(1.15); cursor: pointer; }
+
+    /* KPI Strip */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 640px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+    .stat-value { font-size: 1.15rem; font-weight: 800; margin-top: 2px; }
+
+    /* Main Grid + Chart Layout */
+    .grid-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .grid-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 0.85rem;
+    }
+
+    .grid-10x7 {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 4px;
+      background: #cbd5e1;
+      padding: 6px;
+      border-radius: 8px;
+      user-select: none;
+    }
+
+    .cell {
+      aspect-ratio: 1 / 1;
+      background: #ffffff;
+      border-radius: 5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: #334155;
+    }
+    .cell.wind-1 { background: #eff6ff; }
+    .cell.wind-2 { background: #dbeafe; }
+    .cell.path { background: #fef08a !important; border: 2px solid #eab308; }
+    .cell.start { background: #2563eb !important; color: #ffffff !important; }
+    .cell.goal { background: #16a34a !important; color: #ffffff !important; }
+    .cell.agent {
+      box-shadow: inset 0 0 0 3px #dc2626;
+      z-index: 2;
+    }
+
+    .cell-tag {
+      position: absolute;
+      top: 2px;
+      left: 4px;
+      font-size: 0.62rem;
+      font-weight: 800;
+      opacity: 0.9;
+    }
+
+    .wind-row {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 4px;
+      padding: 6px 6px 0;
+      text-align: center;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #1d4ed8;
+    }
+
+    /* Chart */
+    .chart-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .chart-card h3 {
+      margin: 0 0 8px;
+      font-size: 0.92rem;
+      color: #1e293b;
+    }
+    .chart-wrap {
+      position: relative;
+      height: 230px;
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🌬️ 10×7 Windy Gridworld: SARSA (Example 6.5 &amp; Exercise 6.9)</h1>
+    <p class="subtitle">
+      On-policy TD control (α = 0.5, ε = 0.1, γ = 1). Watch SARSA learn to ride the upward crosswind columns to reach the goal in <strong>15 steps</strong> (4-action) or <strong>7 steps</strong> (King's Moves).
+    </p>
+
+    <div class="controls-bar">
+      <div class="ctrl-group">
+        <button class="btn-primary" onclick="trainEpisodes(1)">+1 Episode</button>
+        <button class="btn-primary" onclick="trainEpisodes(25)">+25 Episodes</button>
+        <button class="btn-purple" id="autoBtn" onclick="toggleAuto()">▶ Auto-Train</button>
+        <button class="btn-green" onclick="animateGreedyPath()">🏃 Animate Greedy Path</button>
+      </div>
+
+      <div class="ctrl-group">
+        <label class="toggle-label">
+          <input type="checkbox" id="kingsCheck" onchange="resetAgent()" />
+          King's Moves (8 Actions, Ex. 6.9)
+        </label>
+        <button class="btn-reset" onclick="resetAgent()">Reset</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-label">Episodes Trained</div>
+        <div class="stat-value" id="statEp">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Total Time Steps</div>
+        <div class="stat-value" id="statSteps">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Last Episode Length</div>
+        <div class="stat-value" id="statLast">—</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Greedy Path Length</div>
+        <div class="stat-value" id="statGreedy" style="color:#16a34a;">—</div>
+      </div>
+    </div>
+
+    <!-- 10x7 Grid -->
+    <div class="grid-card">
+      <div class="grid-header">
+        <span><strong>Grid &amp; Learned Greedy Policy</strong> (Yellow = current greedy trajectory)</span>
+        <span style="color:#64748b;">Start: (3, 0) &nbsp;|&nbsp; Goal: (3, 7) &nbsp;|&nbsp; Reward: −1 / step</span>
+      </div>
+      <div class="grid-10x7" id="gridEl"></div>
+      <div class="wind-row" id="windRow"></div>
+    </div>
+
+    <!-- Episodes vs Time Steps Chart (Example 6.5) -->
+    <div class="chart-card">
+      <h3>Learning Curve: Episodes Completed vs. Cumulative Time Steps (Example 6.5)</h3>
+      <div class="chart-wrap">
+        <canvas id="curveChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ROWS = 7;
+    const COLS = 10;
+    const WIND = [0, 0, 0, 1, 1, 1, 2, 2, 1, 0];
+    const START = { r: 3, c: 0 };
+    const GOAL = { r: 3, c: 7 };
+
+    const ALPHA = 0.5;
+    const EPSILON = 0.1;
+
+    const ACTIONS_4 = [
+      { dr: -1, dc: 0, arrow: "↑" },
+      { dr: 1,  dc: 0, arrow: "↓" },
+      { dr: 0,  dc: 1, arrow: "→" },
+      { dr: 0,  dc: -1, arrow: "←" }
+    ];
+
+    const ACTIONS_8 = [
+      ...ACTIONS_4,
+      { dr: -1, dc: 1,  arrow: "↗" },
+      { dr: -1, dc: -1, arrow: "↖" },
+      { dr: 1,  dc: 1,  arrow: "↘" },
+      { dr: 1,  dc: -1, arrow: "↙" }
+    ];
+
+    let actions = ACTIONS_4;
+    let Q = []; // [r][c][a]
+    let episodes = 0;
+    let totalSteps = 0;
+    let lastEpLen = 0;
+    let curveData = [{ x: 0, y: 0 }];
+
+    let autoTimer = null;
+    let animTimer = null;
+    let animPos = null;
+    let chart = null;
+
+    function stepEnv(r, c, aIdx) {
+      const a = actions[aIdx];
+      const w = WIND[c];
+      const nr = Math.max(0, Math.min(ROWS - 1, r + a.dr - w));
+      const nc = Math.max(0, Math.min(COLS - 1, c + a.dc));
+      const done = nr === GOAL.r && nc === GOAL.c;
+      return { nr, nc, reward: -1, done };
+    }
+
+    function bestAction(r, c) {
+      const qRow = Q[r][c];
+      let maxQ = -Infinity;
+      let best = [];
+      for (let i = 0; i < actions.length; i++) {
+        if (qRow[i] > maxQ + 1e-9) {
+          maxQ = qRow[i];
+          best = [i];
+        } else if (Math.abs(qRow[i] - maxQ) <= 1e-9) {
+          best.push(i);
+        }
+      }
+      return best[(Math.random() * best.length) | 0];
+    }
+
+    function chooseEpsilonGreedy(r, c) {
+      if (Math.random() < EPSILON) {
+        return (Math.random() * actions.length) | 0;
+      }
+      return bestAction(r, c);
+    }
+
+    function runOneSarsaEpisode() {
+      let r = START.r, c = START.c;
+      let a = chooseEpsilonGreedy(r, c);
+      let steps = 0;
+
+      while (steps < 2000) {
+        const { nr, nc, reward, done } = stepEnv(r, c, a);
+        steps++;
+        totalSteps++;
+
+        if (done) {
+          Q[r][c][a] += ALPHA * (reward - Q[r][c][a]);
+          break;
+        }
+
+        const na = chooseEpsilonGreedy(nr, nc);
+        Q[r][c][a] += ALPHA * (reward + Q[nr][nc][na] - Q[r][c][a]);
+        r = nr;
+        c = nc;
+        a = na;
+      }
+
+      episodes++;
+      lastEpLen = steps;
+      curveData.push({ x: totalSteps, y: episodes });
+    }
+
+    function computeGreedyPath() {
+      const path = [{ r: START.r, c: START.c }];
+      const seen = new Set([`${START.r},${START.c}`]);
+      let r = START.r, c = START.c;
+
+      for (let i = 0; i < 40; i++) {
+        if (r === GOAL.r && c === GOAL.c) return { path, reached: true };
+        const a = bestAction(r, c);
+        const { nr, nc } = stepEnv(r, c, a);
+        r = nr; c = nc;
+        path.push({ r, c });
+        if (r === GOAL.r && c === GOAL.c) return { path, reached: true };
+        const key = `${r},${c}`;
+        if (seen.has(key)) break;
+        seen.add(key);
+      }
+      return { path, reached: false };
+    }
+
+    function trainEpisodes(count) {
+      stopAnim();
+      for (let i = 0; i < count; i++) runOneSarsaEpisode();
+      render();
+    }
+
+    function toggleAuto() {
+      const btn = document.getElementById("autoBtn");
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        btn.textContent = "▶ Auto-Train";
+      } else {
+        stopAnim();
+        btn.textContent = "⏸ Pause";
+        autoTimer = setInterval(() => {
+          trainEpisodes(5);
+          if (episodes >= 250) toggleAuto();
+        }, 60);
+      }
+    }
+
+    function stopAnim() {
+      if (animTimer) {
+        clearInterval(animTimer);
+        animTimer = null;
+      }
+      animPos = null;
+    }
+
+    function animateGreedyPath() {
+      if (autoTimer) toggleAuto();
+      stopAnim();
+      const { path } = computeGreedyPath();
+      let idx = 0;
+      animPos = path[0];
+      render();
+
+      animTimer = setInterval(() => {
+        idx++;
+        if (idx >= path.length) {
+          stopAnim();
+          render();
+          return;
+        }
+        animPos = path[idx];
+        render();
+      }, 170);
+    }
+
+    function render() {
+      const gridEl = document.getElementById("gridEl");
+      gridEl.innerHTML = "";
+
+      const { path, reached } = computeGreedyPath();
+      const pathSet = new Set(path.map(p => `${p.r},${p.c}`));
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = document.createElement("div");
+          cell.className = "cell";
+          if (WIND[c] === 1) cell.classList.add("wind-1");
+          if (WIND[c] === 2) cell.classList.add("wind-2");
+          if (pathSet.has(`${r},${c}`)) cell.classList.add("path");
+
+          const isStart = r === START.r && c === START.c;
+          const isGoal = r === GOAL.r && c === GOAL.c;
+          if (isStart) cell.classList.add("start");
+          if (isGoal) cell.classList.add("goal");
+          if (animPos && animPos.r === r && animPos.c === c) cell.classList.add("agent");
+
+          const qMax = Math.max(...Q[r][c]);
+          const hasLearned = Math.abs(qMax) > 1e-6 || Q[r][c].some(v => Math.abs(v) > 1e-6);
+          const arrow = isGoal ? "G" : (hasLearned ? actions[bestAction(r, c)].arrow : "·");
+
+          cell.innerHTML = `
+            ${isStart ? `<span class="cell-tag">S</span>` : ""}
+            <span>${arrow}</span>
+          `;
+          gridEl.appendChild(cell);
+        }
+      }
+
+      document.getElementById("statEp").textContent = episodes;
+      document.getElementById("statSteps").textContent = totalSteps.toLocaleString();
+      document.getElementById("statLast").textContent = lastEpLen > 0 ? `${lastEpLen} steps` : "—";
+      const greedyEl = document.getElementById("statGreedy");
+      if (episodes === 0) {
+        greedyEl.textContent = "—";
+        greedyEl.style.color = "#64748b";
+      } else if (reached) {
+        greedyEl.textContent = `${path.length - 1} steps ✓`;
+        greedyEl.style.color = "#16a34a";
+      } else {
+        greedyEl.textContent = "Not converged";
+        greedyEl.style.color = "#d97706";
+      }
+
+      chart.data.datasets[0].data = curveData;
+      chart.update();
+    }
+
+    function initWindRow() {
+      const row = document.getElementById("windRow");
+      row.innerHTML = WIND.map(w => `<div>${w > 0 ? "↑".repeat(w) + " " + w : "0"}</div>`).join("");
+    }
+
+    function initChart() {
+      chart = new Chart(document.getElementById("curveChart"), {
+        type: "line",
+        data: {
+          datasets: [{
+            label: "SARSA Episodes Completed",
+            data: curveData,
+            borderColor: "#dc2626",
+            borderWidth: 2.3,
+            pointRadius: 0,
+            tension: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          scales: {
+            x: { type: "linear", min: 0, title: { display: true, text: "Time Steps" } },
+            y: { min: 0, title: { display: true, text: "Episodes" } }
+          },
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+
+    function resetAgent() {
+      if (autoTimer) toggleAuto();
+      stopAnim();
+      actions = document.getElementById("kingsCheck").checked ? ACTIONS_8 : ACTIONS_4;
+      Q = Array.from({ length: ROWS }, () =>
+        Array.from({ length: COLS }, () => new Array(actions.length).fill(0))
+      );
+      episodes = 0;
+      totalSteps = 0;
+      lastEpLen = 0;
+      curveData = [{ x: 0, y: 0 }];
+      render();
+    }
+
+    initWindRow();
+    initChart();
+    resetAgent();
+  </script>
+</body>
+</html>

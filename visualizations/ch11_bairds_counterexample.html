@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 11: Baird's Counterexample Lab (The Deadly Triad)</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --purple: #7c3aed;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 1060px;
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+    }
+
+    h1 { margin: 0 0 6px; font-size: 1.44rem; }
+    .subtitle { margin: 0 0 18px; color: var(--muted); font-size: 0.92rem; }
+
+    /* Algorithm Tabs */
+    .algo-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+
+    button {
+      padding: 8px 13px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.83rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+
+    .tab-btn {
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+    }
+    .tab-btn.active-div { background: var(--danger); color: #fff; border-color: var(--danger); }
+    .tab-btn.active-conv { background: var(--success); color: #fff; border-color: var(--success); }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-purple { background: var(--purple); color: #fff; }
+    .btn-reset { background: #e2e8f0; color: var(--text); }
+
+    /* Controls Bar */
+    .controls-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.4fr;
+      gap: 14px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      align-items: center;
+    }
+    @media (max-width: 840px) {
+      .controls-bar { grid-template-columns: 1fr; }
+    }
+
+    .slider-group label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.83rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .slider-group input[type="range"] { width: 100%; cursor: pointer; }
+    .slider-group.disabled { opacity: 0.42; pointer-events: none; }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+    @media (max-width: 840px) {
+      .btn-group { justify-content: flex-start; }
+    }
+
+    /* KPI Strip */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 640px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+    .stat-value { font-size: 1.12rem; font-weight: 800; margin-top: 2px; }
+
+    /* Main Split: Star MDP SVG + Weights Chart */
+    .main-split {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      gap: 18px;
+      margin-bottom: 14px;
+      align-items: start;
+    }
+    @media (max-width: 880px) {
+      .main-split { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .panel h3 {
+      margin: 0 0 10px;
+      font-size: 0.92rem;
+      color: #1e293b;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: #0f172a;
+      border-radius: 8px;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 335px;
+      width: 100%;
+    }
+
+    .insight-box {
+      background: #eff6ff;
+      border-left: 4px solid var(--primary);
+      border-radius: 6px;
+      padding: 12px 14px;
+      font-size: 0.85rem;
+      color: #1e293b;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>💥 Baird's Counterexample Lab (The Deadly Triad — Section 11.2)</h1>
+    <p class="subtitle">
+      7-state Star MDP with γ = 0.99, R = 0 everywhere, and true value v<sub>π</sub>(s) = 0. Compare diverging <strong>Semi-Gradient</strong> methods against provably convergent <strong>TDC</strong> and <strong>Emphatic-TD</strong>.
+    </p>
+
+    <!-- Algorithm Selector -->
+    <div class="algo-bar">
+      <button class="tab-btn active-div" id="tab-td" onclick="setAlgo('td')">Semi-Gradient TD(0) (Diverges)</button>
+      <button class="tab-btn" id="tab-dp" onclick="setAlgo('dp')">Semi-Gradient DP (Diverges)</button>
+      <button class="tab-btn" id="tab-tdc" onclick="setAlgo('tdc')">TDC / Gradient-TD (Converges)</button>
+      <button class="tab-btn" id="tab-etd" onclick="setAlgo('etd')">Emphatic-TD (Converges)</button>
+    </div>
+
+    <!-- Controls Bar -->
+    <div class="controls-bar">
+      <div class="slider-group">
+        <label for="alphaSlider">
+          <span>Primary Step Size (α)</span>
+          <strong id="alphaVal" style="color:#2563eb;">0.010</strong>
+        </label>
+        <input type="range" id="alphaSlider" min="0.002" max="0.040" step="0.002" value="0.010" oninput="onParamChange()" />
+      </div>
+
+      <div class="slider-group disabled" id="betaGroup">
+        <label for="betaSlider">
+          <span>TDC Secondary Step Size (β)</span>
+          <strong id="betaVal" style="color:#7c3aed;">0.050</strong>
+        </label>
+        <input type="range" id="betaSlider" min="0.005" max="0.150" step="0.005" value="0.050" oninput="onParamChange()" />
+      </div>
+
+      <div class="btn-group">
+        <button class="btn-primary" onclick="stepUpdates(10)">+10 Steps</button>
+        <button class="btn-primary" onclick="stepUpdates(100)">+100 Steps</button>
+        <button class="btn-purple" id="autoBtn" onclick="toggleAuto()">▶ Auto-Run</button>
+        <button class="btn-reset" onclick="resetSim()">Reset</button>
+      </div>
+    </div>
+
+    <!-- KPI Strip -->
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-label">Steps / Sweeps</div>
+        <div class="stat-value" id="statSteps">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">RMS Value Error (√VE)</div>
+        <div class="stat-value" id="statVE">3.54</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Hub Weight w₇ / w₈</div>
+        <div class="stat-value" id="statW78" style="font-size:1.0rem;">10.0 / 1.0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Stability Status</div>
+        <div class="stat-value" id="statStatus" style="font-size:0.95rem; color:#2563eb;">Initialized</div>
+      </div>
+    </div>
+
+    <!-- Main Split -->
+    <div class="main-split">
+      <!-- Left: 7-State Star MDP -->
+      <div class="panel">
+        <h3>
+          <span>7-State Star MDP (b: 6/7 dashed, 1/7 solid)</span>
+          <span style="font-size:0.74rem; color:#64748b;">π: 100% solid → s₇</span>
+        </h3>
+        <svg id="starSvg" viewBox="0 0 420 335" aria-label="Baird's 7-State Star MDP"></svg>
+      </div>
+
+      <!-- Right: Weight Trajectories -->
+      <div class="panel">
+        <h3>
+          <span>Weight Trajectories w₁ … w₈ &amp; √VE</span>
+          <span style="font-size:0.74rem; color:#64748b;">Initial: w = [1,1,1,1,1,1,10,1]</span>
+        </h3>
+        <div class="chart-wrap">
+          <canvas id="weightChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Takeaway Box -->
+    <div class="insight-box" id="insightBox"></div>
+  </div>
+
+  <script>
+    const GAMMA = 0.99;
+    const INIT_W = [1, 1, 1, 1, 1, 1, 10, 1];
+
+    // Feature vectors x(s) in R^8 for states 0..6 (states 1..7 in 1-based notation)
+    const X = Array.from({ length: 7 }, (_, s) => {
+      const vec = new Float64Array(8);
+      if (s < 6) {
+        vec[s] = 2.0;
+        vec[7] = 1.0; // w_8
+      } else {
+        vec[6] = 1.0; // w_7
+        vec[7] = 2.0; // w_8
+      }
+      return vec;
+    });
+
+    // Exact steady-state emphasis weights for Expected Emphatic-TD on Baird's MDP
+    // Scaled by 1/100 so the shared alpha slider [0.002, 0.04] produces smooth Fig. 11.6 convergence
+    const EMPHASIS_FIXED = [1, 1, 1, 1, 1, 1, (1 + 6 * GAMMA) / (1 - GAMMA)];
+
+    let algo = "td"; // "td" | "dp" | "tdc" | "etd"
+    let alpha = 0.01;
+    let beta = 0.05;
+
+    let w = new Float64Array(INIT_W);
+    let v = new Float64Array(8); // Secondary weight vector for TDC
+    let currState = 0;
+    let lastEdge = null; // { from, to, solid }
+    let steps = 0;
+    let history = [];    // { step, w: [...], ve }
+    let autoTimer = null;
+    let chart = null;
+
+    function dot(a, b) {
+      let s = 0;
+      for (let i = 0; i < 8; i++) s += a[i] * b[i];
+      return s;
+    }
+
+    function computeVE() {
+      let sq = 0;
+      for (let s = 0; s < 7; s++) {
+        const val = dot(w, X[s]);
+        sq += val * val; // True value is 0 for all states
+      }
+      return Math.sqrt(sq / 7);
+    }
+
+    function oneUpdate() {
+      if (algo === "td") {
+        // Off-policy Semi-Gradient TD(0)
+        const solid = Math.random() < (1 / 7);
+        const nextS = solid ? 6 : ((Math.random() * 6) | 0);
+        const rho = solid ? 7.0 : 0.0;
+        lastEdge = { from: currState, to: nextS, solid };
+
+        if (rho > 0) {
+          const delta = GAMMA * dot(w, X[nextS]) - dot(w, X[currState]);
+          const x = X[currState];
+          for (let i = 0; i < 8; i++) {
+            w[i] += alpha * rho * delta * x[i];
+          }
+        }
+        currState = nextS;
+      } else if (algo === "dp") {
+        // Synchronous Semi-Gradient DP sweep over all 7 states
+        const v7 = dot(w, X[6]);
+        const dw = new Float64Array(8);
+        for (let s = 0; s < 7; s++) {
+          const delta = GAMMA * v7 - dot(w, X[s]);
+          for (let i = 0; i < 8; i++) dw[i] += (delta * X[s][i]) / 7;
+        }
+        for (let i = 0; i < 8; i++) w[i] += alpha * dw[i];
+        lastEdge = { from: -1, to: 6, solid: true };
+      } else if (algo === "tdc") {
+        // Off-policy TDC (Gradient-TD)
+        const solid = Math.random() < (1 / 7);
+        const nextS = solid ? 6 : ((Math.random() * 6) | 0);
+        const rho = solid ? 7.0 : 0.0;
+        lastEdge = { from: currState, to: nextS, solid };
+
+        if (rho > 0) {
+          const x = X[currState];
+          const xNext = X[nextS];
+          const delta = GAMMA * dot(w, xNext) - dot(w, x);
+          const vx = dot(v, x);
+          for (let i = 0; i < 8; i++) {
+            w[i] += alpha * rho * (delta * x[i] - GAMMA * xNext[i] * vx);
+            v[i] += beta * rho * (delta - vx) * x[i];
+          }
+        }
+        currState = nextS;
+      } else {
+        // Expected Emphatic-TD sweep (Figure 11.6)
+        const v7 = dot(w, X[6]);
+        const dw = new Float64Array(8);
+        for (let s = 0; s < 7; s++) {
+          const delta = GAMMA * v7 - dot(w, X[s]);
+          const m = EMPHASIS_FIXED[s] / 700; // Normalized emphasis weight
+          for (let i = 0; i < 8; i++) dw[i] += m * delta * X[s][i];
+        }
+        for (let i = 0; i < 8; i++) w[i] += alpha * dw[i];
+        lastEdge = { from: -1, to: 6, solid: true };
+      }
+
+      steps++;
+    }
+
+    function stepUpdates(count) {
+      const logEvery = Math.max(1, Math.floor(count / 20));
+      for (let i = 1; i <= count; i++) {
+        // Cap extreme overflow so Chart.js stays responsive
+        if (Math.abs(w[7]) > 1e6 || !Number.isFinite(w[7])) break;
+        oneUpdate();
+        if (i % logEvery === 0 || i === count) {
+          history.push({ step: steps, w: Array.from(w), ve: computeVE() });
+        }
+      }
+      render();
+    }
+
+    function toggleAuto() {
+      const btn = document.getElementById("autoBtn");
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        btn.textContent = "▶ Auto-Run";
+      } else {
+        btn.textContent = "⏸ Pause";
+        autoTimer = setInterval(() => {
+          stepUpdates(20);
+          if (steps >= 1000 || Math.abs(w[7]) > 500) toggleAuto();
+        }, 45);
+      }
+    }
+
+    function renderStarSVG() {
+      const svg = document.getElementById("starSvg");
+      const topCoords = [
+        { x: 45, y: 62 }, { x: 111, y: 62 }, { x: 177, y: 62 },
+        { x: 243, y: 62 }, { x: 309, y: 62 }, { x: 375, y: 62 }
+      ];
+      const hub = { x: 210, y: 245 };
+
+      let html = "";
+
+      // Dashed arrows indicator (behavior policy -> upper states)
+      html += `<text x="210" y="20" text-anchor="middle" fill="#94a3b8" font-size="10.5">Upper States s₁…s₆ : v̂(sᵢ) = 2wᵢ + w₈</text>`;
+
+      // Solid arrows from all upper states to s7
+      for (let s = 0; s < 6; s++) {
+        const p = topCoords[s];
+        const isActive = lastEdge && lastEdge.solid && (lastEdge.from === s || lastEdge.from === -1);
+        html += `<line x1="${p.x}" y1="${p.y + 24}" x2="${hub.x}" y2="${hub.y - 30}" ` +
+                `stroke="${isActive ? "#4ade80" : "#475569"}" stroke-width="${isActive ? 2.6 : 1.5}" />`;
+      }
+
+      // Self-loop on s7 (solid action)
+      const loopActive = lastEdge && lastEdge.solid && (lastEdge.from === 6 || lastEdge.from === -1);
+      html += `<path d="M 238 245 C 292 220, 292 275, 238 256" fill="none" ` +
+              `stroke="${loopActive ? "#4ade80" : "#64748b"}" stroke-width="${loopActive ? 2.6 : 1.6}" />`;
+      html += `<text x="296" y="250" fill="#cbd5e1" font-size="10">solid (π=1, b=1/7)</text>`;
+
+      // Dashed action label
+      html += `<text x="210" y="318" text-anchor="middle" fill="#94a3b8" font-size="10.5">Lower Hub s₇ : v̂(s₇) = w₇ + 2w₈ &nbsp;|&nbsp; R = 0 everywhere</text>`;
+
+      // Draw upper nodes s1..s6
+      for (let s = 0; s < 6; s++) {
+        const { x, y } = topCoords[s];
+        const val = dot(w, X[s]);
+        const isCurr = (algo === "td" || algo === "tdc") && currState === s;
+        html += `<circle cx="${x}" cy="${y}" r="24" fill="${isCurr ? "#1e3a8a" : "#1e293b"}" ` +
+                `stroke="${isCurr ? "#38bdf8" : "#64748b"}" stroke-width="${isCurr ? 3 : 1.8}" />`;
+        html += `<text x="${x}" y="${y - 4}" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="800">s${s + 1}</text>`;
+        html += `<text x="${x}" y="${y + 11}" text-anchor="middle" fill="#93c5fd" font-size="9.5" font-family="monospace">${Math.abs(val) > 999 ? "∞" : val.toFixed(1)}</text>`;
+      }
+
+      // Draw hub node s7
+      const val7 = dot(w, X[6]);
+      const isHubCurr = (algo === "td" || algo === "tdc") && currState === 6;
+      html += `<circle cx="${hub.x}" cy="${hub.y}" r="30" fill="${isHubCurr ? "#1e3a8a" : "#1e293b"}" ` +
+              `stroke="${isHubCurr ? "#38bdf8" : "#f59e0b"}" stroke-width="${isHubCurr ? 3.2 : 2.2}" />`;
+      html += `<text x="${hub.x}" y="${hub.y - 5}" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="800">s₇</text>`;
+      html += `<text x="${hub.x}" y="${hub.y + 12}" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-family="monospace">${Math.abs(val7) > 999 ? "∞" : val7.toFixed(1)}</text>`;
+
+      svg.innerHTML = html;
+    }
+
+    function render() {
+      const ve = computeVE();
+      document.getElementById("statSteps").textContent = steps;
+      document.getElementById("statVE").textContent = ve > 1e4 ? ve.toExponential(1) : ve.toFixed(3);
+      document.getElementById("statW78").textContent =
+        `${Math.abs(w[6]) > 999 ? w[6].toExponential(1) : w[6].toFixed(2)} / ${Math.abs(w[7]) > 999 ? w[7].toExponential(1) : w[7].toFixed(2)}`;
+
+      const statusEl = document.getElementById("statStatus");
+      if (steps === 0) {
+        statusEl.textContent = "Initialized";
+        statusEl.style.color = "#2563eb";
+      } else if (ve > 20 || !Number.isFinite(ve)) {
+        statusEl.textContent = "💥 Diverging to ∞";
+        statusEl.style.color = "#dc2626";
+      } else if (ve < 0.25) {
+        statusEl.textContent = "✓ Converged (v̂ ≈ 0)";
+        statusEl.style.color = "#16a34a";
+      } else {
+        statusEl.textContent = (algo === "td" || algo === "dp") ? "↗ Growing..." : "↘ Converging...";
+        statusEl.style.color = (algo === "td" || algo === "dp") ? "#d97706" : "#16a34a";
+      }
+
+      // Update Chart datasets
+      const labels = history.map(h => h.step);
+      chart.data.labels = labels;
+      for (let i = 0; i < 8; i++) {
+        chart.data.datasets[i].data = history.map(h => h.w[i]);
+      }
+      chart.data.datasets[8].data = history.map(h => h.ve);
+      chart.update();
+
+      renderStarSVG();
+    }
+
+    function initChart() {
+      const colors = [
+        "#94a3b8", "#94a3b8", "#94a3b8", "#94a3b8", "#94a3b8", "#94a3b8", // w1..w6
+        "#f59e0b", // w7
+        "#dc2626"  // w8
+      ];
+
+      const datasets = [];
+      for (let i = 0; i < 8; i++) {
+        datasets.push({
+          label: i < 6 ? (i === 0 ? "w₁…w₆ (upper)" : `w${i + 1}`) : `w${i + 1}`,
+          data: [],
+          borderColor: colors[i],
+          borderWidth: i >= 6 ? 2.4 : 1.2,
+          pointRadius: 0,
+          tension: 0.1
+        });
+      }
+      datasets.push({
+        label: "RMS Value Error (√VE)",
+        data: [],
+        borderColor: "#2563eb",
+        borderWidth: 2.4,
+        borderDash: [5, 4],
+        pointRadius: 0,
+        tension: 0.1
+      });
+
+      chart = new Chart(document.getElementById("weightChart"), {
+        type: "line",
+        data: { labels: [], datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          scales: {
+            x: { title: { display: true, text: "Steps / Sweeps" }, ticks: { maxTicksLimit: 8 } },
+            y: { title: { display: true, text: "Weight Value / √VE" } }
+          },
+          plugins: {
+            legend: {
+              position: "bottom",
+              labels: {
+                filter: (item) => !["w2", "w3", "w4", "w5", "w6"].includes(item.text),
+                boxWidth: 12,
+                font: { size: 11 }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function updateInsight() {
+      const box = document.getElementById("insightBox");
+      if (algo === "td") {
+        box.innerHTML =
+          `<strong>Semi-Gradient TD(0) (Figure 11.2 Left):</strong> Combines all three elements of the <em>Deadly Triad</em> (linear function approximation + bootstrapping + off-policy sampling). Even with tiny α, the weights oscillate and diverge to ∞.`;
+      } else if (algo === "dp") {
+        box.innerHTML =
+          `<strong>Semi-Gradient DP (Figure 11.2 Right):</strong> Removes sampling noise completely by sweeping all 7 states synchronously—yet <em>still</em> diverges! This proves instability is caused by off-policy bootstrapping with function approximation, not variance.`;
+      } else if (algo === "tdc") {
+        box.innerHTML =
+          `<strong>TDC / Gradient-TD (Figure 11.5):</strong> Performs true stochastic gradient descent on the Projected Bellman Error (PBE) using a secondary weight vector <code>v</code> (step size β). Provably converges to √VE = 0.`;
+      } else {
+        box.innerHTML =
+          `<strong>Emphatic-TD (Figure 11.6):</strong> Re-weights each state's semi-gradient update by its follow-on emphasis <code>M(s)</code>, restoring a positive-definite key matrix so off-policy TD converges cleanly to √VE = 0.`;
+      }
+    }
+
+    function setAlgo(a) {
+      algo = a;
+      document.getElementById("tab-td").className = `tab-btn ${a === "td" ? "active-div" : ""}`;
+      document.getElementById("tab-dp").className = `tab-btn ${a === "dp" ? "active-div" : ""}`;
+      document.getElementById("tab-tdc").className = `tab-btn ${a === "tdc" ? "active-conv" : ""}`;
+      document.getElementById("tab-etd").className = `tab-btn ${a === "etd" ? "active-conv" : ""}`;
+      document.getElementById("betaGroup").classList.toggle("disabled", a !== "tdc");
+
+      // Sensible default alpha per algorithm
+      if (a === "td" || a === "dp") alpha = 0.01;
+      else if (a === "tdc") alpha = 0.006;
+      else alpha = 0.03;
+
+      document.getElementById("alphaSlider").value = alpha.toFixed(3);
+      document.getElementById("alphaVal").textContent = alpha.toFixed(3);
+      updateInsight();
+      resetSim();
+    }
+
+    function onParamChange() {
+      alpha = Number(document.getElementById("alphaSlider").value);
+      beta = Number(document.getElementById("betaSlider").value);
+      document.getElementById("alphaVal").textContent = alpha.toFixed(3);
+      document.getElementById("betaVal").textContent = beta.toFixed(3);
+      resetSim();
+    }
+
+    function resetSim() {
+      if (autoTimer) toggleAuto();
+      w = new Float64Array(INIT_W);
+      v = new Float64Array(8);
+      currState = 0;
+      lastEdge = null;
+      steps = 0;
+      history = [{ step: 0, w: Array.from(w), ve: computeVE() }];
+      render();
+    }
+
+    initChart();
+    updateInsight();
+    resetSim();
+  </script>
+</body>
+</html>

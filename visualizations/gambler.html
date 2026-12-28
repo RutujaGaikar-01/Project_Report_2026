@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 4: Gambler's Problem Value Iteration (Figure 4.3)</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --purple: #7c3aed;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 980px;
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+    }
+
+    h1 { margin: 0 0 6px; font-size: 1.44rem; }
+    .subtitle { margin: 0 0 18px; color: var(--muted); font-size: 0.92rem; }
+
+    /* Controls Bar */
+    .controls-bar {
+      display: grid;
+      grid-template-columns: 1.3fr 1.2fr;
+      gap: 16px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      align-items: center;
+    }
+    @media (max-width: 760px) {
+      .controls-bar { grid-template-columns: 1fr; }
+    }
+
+    .slider-group label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 5px;
+    }
+    .slider-group input[type="range"] { width: 100%; cursor: pointer; }
+
+    .preset-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+    @media (max-width: 760px) {
+      .btn-group { justify-content: flex-start; }
+    }
+
+    button {
+      padding: 8px 13px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.84rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-green { background: var(--success); color: #fff; }
+    .btn-reset { background: #e2e8f0; color: var(--text); }
+    .btn-chip {
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      background: #ffffff;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+    }
+    .btn-chip.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    /* Telemetry Strip */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 600px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+    .stat-value { font-size: 1.15rem; font-weight: 800; margin-top: 2px; }
+
+    /* Charts */
+    .chart-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+    }
+    .chart-card h3 {
+      margin: 0 0 8px;
+      font-size: 0.92rem;
+      color: #1e293b;
+      display: flex;
+      justify-content: space-between;
+    }
+    .chart-wrap {
+      position: relative;
+      height: 250px;
+      width: 100%;
+    }
+
+    /* State Inspector */
+    .inspector {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.82rem;
+      line-height: 1.6;
+    }
+    .insp-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 8px;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .insp-top input[type="range"] { width: 220px; cursor: pointer; }
+    .hl { color: #38bdf8; font-weight: 700; }
+    .pos { color: #4ade80; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎲 Gambler's Problem: Value Iteration (Figure 4.3)</h1>
+    <p class="subtitle">
+      Goal: reach $100 (reward +1) before going broke ($0). With an unfair coin (p<sub>h</sub> = 0.40), Value Iteration discovers a striking fractal optimal stake policy.
+    </p>
+
+    <div class="controls-bar">
+      <div class="slider-group">
+        <label for="phSlider">
+          <span>Coin Heads Probability (p<sub>h</sub>)</span>
+          <strong id="phVal" style="color:#2563eb;">0.40</strong>
+        </label>
+        <input type="range" id="phSlider" min="0.05" max="0.95" step="0.05" value="0.40" oninput="onPhChange()" />
+        <div class="preset-row">
+          <button class="btn-chip" onclick="setPh(0.25)">p_h = 0.25 (Ex. 4.9)</button>
+          <button class="btn-chip active" onclick="setPh(0.40)">p_h = 0.40 (Fig. 4.3)</button>
+          <button class="btn-chip" onclick="setPh(0.55)">p_h = 0.55 (Ex. 4.9)</button>
+        </div>
+      </div>
+
+      <div class="btn-group">
+        <button class="btn-primary" onclick="stepSweep(1)">Step Sweep (+1)</button>
+        <button class="btn-green" onclick="converge()">Converge (θ = 10⁻⁹)</button>
+        <button class="btn-reset" onclick="resetSim()">Reset (k = 0)</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-label">Value Iteration Sweep</div>
+        <div class="stat-value" id="statSweep">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Max Bellman Δ</div>
+        <div class="stat-value" id="statDelta">0.0000</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Win Prob V($50)</div>
+        <div class="stat-value" id="statV50" style="color:#2563eb;">0.000</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Optimal Stake π*($50)</div>
+        <div class="stat-value" id="statPi50" style="color:#16a34a;">$0</div>
+      </div>
+    </div>
+
+    <!-- Top Chart: Value Function -->
+    <div class="chart-card">
+      <h3>
+        <span>Value Estimates V(s) — Win Probability vs. Capital</span>
+        <span style="font-size:0.76rem; color:#64748b;">Sweeps 1, 2, 3 &amp; Current/Final</span>
+      </h3>
+      <div class="chart-wrap">
+        <canvas id="valChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Bottom Chart: Optimal Stake Policy -->
+    <div class="chart-card">
+      <h3>
+        <span>Optimal Policy π*(s) — Optimal Stake vs. Capital</span>
+        <span style="font-size:0.76rem; color:#64748b;">Smallest Optimal Stake (10⁻⁹ tie tolerance)</span>
+      </h3>
+      <div class="chart-wrap">
+        <canvas id="polChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Capital State Bellman Inspector -->
+    <div class="inspector">
+      <div class="insp-top">
+        <span><strong>Inspect Capital State:</strong> $<strong id="inspCap">50</strong></span>
+        <input type="range" id="inspSlider" min="1" max="99" step="1" value="50" oninput="updateInspector()" />
+      </div>
+      <div id="inspBody"></div>
+    </div>
+  </div>
+
+  <script>
+    const GOAL = 100;
+    const CAPITAL_LABELS = Array.from({ length: 99 }, (_, i) => i + 1);
+
+    let ph = 0.40;
+    let V = new Float64Array(GOAL + 1);
+    let pi = new Int32Array(GOAL + 1);
+    let sweep = 0;
+    let lastDelta = 0;
+
+    // Saved sweep snapshots for Figure 4.3 overlay
+    let snap1 = null, snap2 = null, snap3 = null;
+
+    let valChart = null;
+    let polChart = null;
+
+    function computePolicy() {
+      for (let s = 1; s < GOAL; s++) {
+        const maxStake = Math.min(s, GOAL - s);
+        let bestVal = -1;
+        let bestAction = 1;
+
+        for (let a = 1; a <= maxStake; a++) {
+          const q = ph * V[s + a] + (1 - ph) * V[s - a];
+          // Epsilon-safe tie-breaking selects the smallest optimal stake cleanly
+          if (q > bestVal + 1e-9) {
+            bestVal = q;
+            bestAction = a;
+          }
+        }
+        pi[s] = bestAction;
+      }
+    }
+
+    function runOneSweep() {
+      let delta = 0;
+      for (let s = 1; s < GOAL; s++) {
+        const oldV = V[s];
+        const maxStake = Math.min(s, GOAL - s);
+        let bestVal = 0;
+        for (let a = 1; a <= maxStake; a++) {
+          const q = ph * V[s + a] + (1 - ph) * V[s - a];
+          if (q > bestVal) bestVal = q;
+        }
+        V[s] = bestVal;
+        delta = Math.max(delta, Math.abs(oldV - bestVal));
+      }
+      sweep++;
+      lastDelta = delta;
+
+      if (sweep === 1) snap1 = Array.from(V.slice(1, GOAL));
+      if (sweep === 2) snap2 = Array.from(V.slice(1, GOAL));
+      if (sweep === 3) snap3 = Array.from(V.slice(1, GOAL));
+    }
+
+    function stepSweep(times = 1) {
+      for (let i = 0; i < times; i++) runOneSweep();
+      computePolicy();
+      updateUI();
+    }
+
+    function converge() {
+      let guard = 0;
+      while (guard < 500) {
+        runOneSweep();
+        guard++;
+        if (lastDelta < 1e-9) break;
+      }
+      computePolicy();
+      updateUI();
+    }
+
+    function initCharts() {
+      if (valChart) valChart.destroy();
+      if (polChart) polChart.destroy();
+
+      valChart = new Chart(document.getElementById("valChart"), {
+        type: "line",
+        data: {
+          labels: CAPITAL_LABELS,
+          datasets: [
+            { label: "Sweep 1", data: [], borderColor: "#94a3b8", borderWidth: 1.5, borderDash: [4, 4], pointRadius: 0 },
+            { label: "Sweep 2", data: [], borderColor: "#f59e0b", borderWidth: 1.5, borderDash: [4, 4], pointRadius: 0 },
+            { label: "Sweep 3", data: [], borderColor: "#16a34a", borderWidth: 1.8, pointRadius: 0 },
+            { label: "Current / Final V(s)", data: [], borderColor: "#2563eb", borderWidth: 2.5, pointRadius: 0 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          scales: {
+            x: { title: { display: true, text: "Capital (s)", font: { size: 11 } }, ticks: { maxTicksLimit: 10 } },
+            y: { min: 0, max: 1, title: { display: true, text: "Value Estimate V(s)", font: { size: 11 } } }
+          },
+          plugins: { legend: { position: "bottom", labels: { boxWidth: 12, font: { size: 11 } } } }
+        }
+      });
+
+      polChart = new Chart(document.getElementById("polChart"), {
+        type: "bar",
+        data: {
+          labels: CAPITAL_LABELS,
+          datasets: [
+            {
+              label: "Optimal Stake π*(s)",
+              data: [],
+              backgroundColor: "#2563eb",
+              barPercentage: 1.0,
+              categoryPercentage: 0.92
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          scales: {
+            x: { title: { display: true, text: "Capital (s)", font: { size: 11 } }, ticks: { maxTicksLimit: 10 } },
+            y: { min: 0, max: 55, title: { display: true, text: "Final Policy (Stake)", font: { size: 11 } } }
+          },
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+
+    function updateInspector() {
+      const s = Number(document.getElementById("inspSlider").value);
+      document.getElementById("inspCap").textContent = s;
+
+      const a = pi[s] || 1;
+      const winState = s + a;
+      const loseState = s - a;
+      const qOpt = ph * V[winState] + (1 - ph) * V[loseState];
+
+      document.getElementById("inspBody").innerHTML =
+        `<span class="hl">Bellman Optimality Backup at s = $${s}:</span><br>` +
+        `Optimal Stake a* = <span class="pos">$${a}</span> &nbsp;(Allowed range: $1 to $${Math.min(s, GOAL - s)})<br>` +
+        `V($${s}) = p_h·V($${winState}) + (1−p_h)·V($${loseState}) = ` +
+        `${ph.toFixed(2)}×${V[winState].toFixed(4)} + ${(1 - ph).toFixed(2)}×${V[loseState].toFixed(4)} = ` +
+        `<span class="pos">${qOpt.toFixed(4)}</span>`;
+    }
+
+    function updateUI() {
+      document.getElementById("statSweep").textContent = sweep;
+      document.getElementById("statDelta").textContent = lastDelta.toExponential(2);
+      document.getElementById("statV50").textContent = V[50].toFixed(4);
+      document.getElementById("statPi50").textContent = `$${pi[50]}`;
+
+      valChart.data.datasets[0].data = snap1 || [];
+      valChart.data.datasets[1].data = snap2 || [];
+      valChart.data.datasets[2].data = snap3 || [];
+      valChart.data.datasets[3].data = Array.from(V.slice(1, GOAL));
+      valChart.update();
+
+      polChart.data.datasets[0].data = Array.from(pi.slice(1, GOAL));
+      polChart.update();
+
+      updateInspector();
+    }
+
+    function setPh(val) {
+      ph = val;
+      document.getElementById("phSlider").value = val.toFixed(2);
+      document.getElementById("phVal").textContent = val.toFixed(2);
+      document.querySelectorAll(".btn-chip").forEach(btn => {
+        btn.classList.toggle("active", btn.textContent.includes(val.toFixed(2)));
+      });
+      resetSim();
+      converge();
+    }
+
+    function onPhChange() {
+      ph = Number(document.getElementById("phSlider").value);
+      document.getElementById("phVal").textContent = ph.toFixed(2);
+      document.querySelectorAll(".btn-chip").forEach(btn => {
+        btn.classList.toggle("active", btn.textContent.includes(ph.toFixed(2)));
+      });
+      resetSim();
+      converge();
+    }
+
+    function resetSim() {
+      V = new Float64Array(GOAL + 1);
+      V[GOAL] = 1.0; // Terminal goal state value = 1.0
+      pi = new Int32Array(GOAL + 1);
+      sweep = 0;
+      lastDelta = 0;
+      snap1 = snap2 = snap3 = null;
+      updateUI();
+    }
+
+    initCharts();
+    resetSim();
+    converge(); // Show Figure 4.3 converged on initial load
+  </script>
+</body>
+</html>

@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 4: 4×4 Gridworld Iterative Policy Evaluation (Figure 4.1)</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --purple: #7c3aed;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 960px;
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+    }
+
+    h1 { margin: 0 0 6px; font-size: 1.42rem; }
+    .subtitle { margin: 0 0 18px; color: var(--muted); font-size: 0.92rem; }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+    }
+
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    button {
+      padding: 8px 13px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.84rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-purple { background: var(--purple); color: #fff; }
+    .btn-green { background: var(--success); color: #fff; }
+    .btn-reset { background: #e2e8f0; color: var(--text); }
+
+    .toggle-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .toggle-wrap input { transform: scale(1.15); cursor: pointer; }
+
+    /* Telemetry Strip */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 560px) {
+      .stats { grid-template-columns: 1fr; }
+    }
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+    .stat-label { font-size: 0.73rem; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+    .stat-value { font-size: 1.15rem; font-weight: 800; margin-top: 2px; }
+
+    /* Dual Grids (Figure 4.1 Layout) */
+    .grids-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 720px) {
+      .grids-layout { grid-template-columns: 1fr; }
+    }
+
+    .grid-panel h3 {
+      margin: 0 0 10px;
+      font-size: 0.95rem;
+      text-align: center;
+      color: #1e293b;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      background: #cbd5e1;
+      padding: 8px;
+      border-radius: 10px;
+      aspect-ratio: 1 / 1;
+      max-width: 360px;
+      margin: 0 auto;
+      user-select: none;
+    }
+
+    .cell {
+      background: #ffffff;
+      border-radius: 7px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: transform 0.12s, border-color 0.15s;
+    }
+    .cell:hover { transform: scale(1.03); }
+    .cell.selected { border-color: #0f172a; box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.2); }
+    .cell.terminal {
+      background: #334155 !important;
+      color: #f8fafc !important;
+      cursor: default;
+    }
+
+    .val-text { font-size: 1.15rem; font-weight: 800; }
+    .arrow-text { font-size: 1.1rem; font-weight: 800; letter-spacing: 1px; color: #0f172a; }
+
+    /* Inspector */
+    .inspector {
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.82rem;
+      padding: 14px 16px;
+      border-radius: 8px;
+      line-height: 1.6;
+    }
+    .inspector .hl { color: #38bdf8; font-weight: 700; }
+    .inspector .pos { color: #4ade80; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📐 4×4 Gridworld: Iterative Policy Evaluation (Figure 4.1)</h1>
+    <p class="subtitle">
+      Evaluate the equiprobable random policy (γ = 1, R = −1 per step). Watch the greedy policy become optimal at <strong>k = 3</strong>, even while v<sub>k</sub> is still far from v<sub>π</sub>.
+    </p>
+
+    <div class="toolbar">
+      <div class="btn-group">
+        <button class="btn-primary" onclick="stepSweep(1)">Step Sweep (+1)</button>
+        <button class="btn-purple" onclick="jumpToK(3)">Jump to k = 3</button>
+        <button class="btn-green" onclick="converge()">Converge (k → ∞)</button>
+        <button class="btn-reset" onclick="resetGrid()">Reset (k = 0)</button>
+      </div>
+
+      <label class="toggle-wrap" title="Update V(s) in-place instead of using a second array">
+        <input type="checkbox" id="inPlaceCheck" onchange="resetGrid()" />
+        In-Place (Asynchronous) Update
+      </label>
+    </div>
+
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-label">Sweep Iteration (k)</div>
+        <div class="stat-value" id="statK">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Max Bellman Change (Δ)</div>
+        <div class="stat-value" id="statDelta">0.0000</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Greedy Policy Status</div>
+        <div class="stat-value" id="statOpt" style="color:#d97706;">Not Yet Optimal</div>
+      </div>
+    </div>
+
+    <div class="grids-layout">
+      <div class="grid-panel">
+        <h3>State-Value Function v<sub>k</sub>(s)</h3>
+        <div class="grid" id="valGrid"></div>
+      </div>
+
+      <div class="grid-panel">
+        <h3>Greedy Policy w.r.t. v<sub>k</sub></h3>
+        <div class="grid" id="polGrid"></div>
+      </div>
+    </div>
+
+    <div class="inspector" id="inspector"></div>
+  </div>
+
+  <script>
+    const N = 4;
+    const ACTIONS = [
+      { name: "N", arrow: "↑", dr: -1, dc: 0 },
+      { name: "S", arrow: "↓", dr: 1,  dc: 0 },
+      { name: "E", arrow: "→", dr: 0,  dc: 1 },
+      { name: "W", arrow: "←", dr: 0,  dc: -1 }
+    ];
+
+    let V = [];
+    let k = 0;
+    let lastDelta = 0;
+    let selected = { r: 0, c: 1 };
+
+    const isTerminal = (r, c) => (r === 0 && c === 0) || (r === N - 1 && c === N - 1);
+
+    function stepEnv(r, c, a) {
+      const nr = r + a.dr;
+      const nc = c + a.dc;
+      if (nr < 0 || nr >= N || nc < 0 || nc >= N) {
+        return { nr: r, nc: c, reward: -1 };
+      }
+      return { nr, nc, reward: -1 };
+    }
+
+    // Optimal shortest-path arrows to either terminal state
+    function getTrueOptimalArrows(r, c) {
+      if (isTerminal(r, c)) return "";
+      const dist = (x, y) => Math.min(x + y, (N - 1 - x) + (N - 1 - y));
+      const dVals = ACTIONS.map(a => {
+        const { nr, nc } = stepEnv(r, c, a);
+        return { arrow: a.arrow, d: dist(nr, nc) };
+      });
+      const minD = Math.min(...dVals.map(x => x.d));
+      return dVals.filter(x => x.d === minD).map(x => x.arrow).join("");
+    }
+
+    function getGreedyArrows(r, c) {
+      if (isTerminal(r, c)) return "";
+      const qVals = ACTIONS.map(a => {
+        const { nr, nc, reward } = stepEnv(r, c, a);
+        return { arrow: a.arrow, q: reward + V[nr][nc] };
+      });
+      const maxQ = Math.max(...qVals.map(x => x.q));
+      return qVals.filter(x => Math.abs(x.q - maxQ) < 1e-6).map(x => x.arrow).join("");
+    }
+
+    function isGreedyOptimal() {
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          if (isTerminal(r, c)) continue;
+          if (getGreedyArrows(r, c) !== getTrueOptimalArrows(r, c)) return false;
+        }
+      }
+      return true;
+    }
+
+    function stepSweep(times = 1) {
+      const inPlace = document.getElementById("inPlaceCheck").checked;
+
+      for (let t = 0; t < times; t++) {
+        let delta = 0;
+        const nextV = inPlace ? V : V.map(row => row.slice());
+
+        for (let r = 0; r < N; r++) {
+          for (let c = 0; c < N; c++) {
+            if (isTerminal(r, c)) continue;
+            let sum = 0;
+            for (const a of ACTIONS) {
+              const { nr, nc, reward } = stepEnv(r, c, a);
+              sum += 0.25 * (reward + (inPlace ? nextV[nr][nc] : V[nr][nc]));
+            }
+            delta = Math.max(delta, Math.abs(sum - V[r][c]));
+            nextV[r][c] = sum;
+          }
+        }
+        V = nextV;
+        k++;
+        lastDelta = delta;
+      }
+      render();
+    }
+
+    function jumpToK(targetK) {
+      if (k > targetK) resetGrid();
+      if (k < targetK) stepSweep(targetK - k);
+    }
+
+    function converge() {
+      const inPlace = document.getElementById("inPlaceCheck").checked;
+      let guard = 0;
+      while (guard < 1000) {
+        let delta = 0;
+        const nextV = inPlace ? V : V.map(row => row.slice());
+        for (let r = 0; r < N; r++) {
+          for (let c = 0; c < N; c++) {
+            if (isTerminal(r, c)) continue;
+            let sum = 0;
+            for (const a of ACTIONS) {
+              const { nr, nc, reward } = stepEnv(r, c, a);
+              sum += 0.25 * (reward + (inPlace ? nextV[nr][nc] : V[nr][nc]));
+            }
+            delta = Math.max(delta, Math.abs(sum - V[r][c]));
+            nextV[r][c] = sum;
+          }
+        }
+        V = nextV;
+        k++;
+        lastDelta = delta;
+        guard++;
+        if (delta < 1e-6) break;
+      }
+      render();
+    }
+
+    function heatColor(val) {
+      const t = Math.min(1, Math.abs(val) / 22);
+      const l = 97 - t * 24;
+      return `hsl(214, 88%, ${l}%)`;
+    }
+
+    function renderInspector() {
+      const { r, c } = selected;
+      const el = document.getElementById("inspector");
+      if (isTerminal(r, c)) {
+        el.innerHTML = `<span class="hl">State (${r}, ${c}) is a Terminal State:</span> v(s) = 0.0 (episode ends here).`;
+        return;
+      }
+
+      const terms = ACTIONS.map(a => {
+        const { nr, nc, reward } = stepEnv(r, c, a);
+        return `${a.arrow}:(${reward} + ${V[nr][nc].toFixed(2)})`;
+      });
+      const nextBackup = ACTIONS.reduce((acc, a) => {
+        const { nr, nc, reward } = stepEnv(r, c, a);
+        return acc + 0.25 * (reward + V[nr][nc]);
+      }, 0);
+
+      el.innerHTML =
+        `<div class="hl">Bellman Expectation Backup for State (${r}, ${c}) at Sweep k = ${k}:</div>` +
+        `v<sub>${k + 1}</sub>(${r},${c}) = 0.25 × [ ${terms.join(" + ")} ] = <span class="pos">${nextBackup.toFixed(2)}</span><br>` +
+        `Current Value: <strong>${V[r][c].toFixed(2)}</strong> &nbsp;|&nbsp; Greedy Action(s): <span class="pos">${getGreedyArrows(r, c)}</span>`;
+    }
+
+    function render() {
+      const valGrid = document.getElementById("valGrid");
+      const polGrid = document.getElementById("polGrid");
+      valGrid.innerHTML = "";
+      polGrid.innerHTML = "";
+
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          const term = isTerminal(r, c);
+          const isSel = selected.r === r && selected.c === c;
+
+          // Value cell
+          const vCell = document.createElement("div");
+          vCell.className = `cell ${term ? "terminal" : ""} ${isSel ? "selected" : ""}`;
+          if (!term) vCell.style.background = heatColor(V[r][c]);
+          vCell.innerHTML = `<span class="val-text">${term ? "T (0)" : V[r][c].toFixed(1)}</span>`;
+          vCell.onclick = () => { selected = { r, c }; render(); };
+          valGrid.appendChild(vCell);
+
+          // Policy cell
+          const pCell = document.createElement("div");
+          pCell.className = `cell ${term ? "terminal" : ""} ${isSel ? "selected" : ""}`;
+          pCell.innerHTML = `<span class="arrow-text">${term ? "■" : getGreedyArrows(r, c)}</span>`;
+          pCell.onclick = () => { selected = { r, c }; render(); };
+          polGrid.appendChild(pCell);
+        }
+      }
+
+      document.getElementById("statK").textContent = k;
+      document.getElementById("statDelta").textContent = lastDelta.toFixed(4);
+
+      const opt = isGreedyOptimal();
+      const optEl = document.getElementById("statOpt");
+      optEl.textContent = opt ? "★ Optimal Policy Reached!" : "Not Yet Optimal";
+      optEl.style.color = opt ? "#16a34a" : "#d97706";
+
+      renderInspector();
+    }
+
+    function resetGrid() {
+      V = Array.from({ length: N }, () => new Array(N).fill(0));
+      k = 0;
+      lastDelta = 0;
+      render();
+    }
+
+    resetGrid();
+  </script>
+</body>
+</html>

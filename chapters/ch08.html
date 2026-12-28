@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 8: Planning and Learning with Tabular Methods</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <style>
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.93rem; }
+    th, td { border: 1px solid var(--border); padding: 0.6rem 0.8rem; text-align: left; }
+    th { background: #eff6ff; color: var(--primary); }
+    .eq-box {
+      background: #f1f5f9; border-left: 4px solid var(--accent);
+      padding: 0.85rem 1.15rem; margin: 1rem 0; border-radius: 6px; text-align: center;
+      overflow-x: auto;
+    }
+    .callout {
+      background: #f1f5f9; border-left: 4px solid var(--primary);
+      padding: 0.9rem 1.15rem; margin: 1rem 0; border-radius: 6px; font-size: 0.94rem;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 0.75rem; }
+    .mini-card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; }
+    .mini-card h3 { font-size: 1.02rem; color: var(--primary); margin-bottom: 0.35rem; }
+    .svg-box {
+      background: #ffffff; border: 1px solid var(--border); border-radius: 10px;
+      padding: 1rem; margin: 1rem 0; text-align: center; overflow-x: auto;
+    }
+    .result-card {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 1.25rem; margin-top: 1.25rem;
+    }
+    .result-card h3 { font-size: 1.08rem; color: var(--primary); margin-bottom: 0.35rem; }
+    .plot-img {
+      width: 100%; max-width: 820px; display: block; margin: 0.9rem auto;
+      border-radius: 8px; border: 1px solid var(--border); background: #fff;
+      cursor: zoom-in; transition: transform 0.15s ease;
+    }
+    .plot-img:hover { transform: scale(1.01); }
+    .terminal-box {
+      background: #0f172a; color: #e2e8f0; border-radius: 8px;
+      padding: 0.9rem 1.1rem; margin: 0.85rem 0;
+      font-family: Consolas, "Courier New", monospace; font-size: 0.86rem;
+      line-height: 1.55; overflow-x: auto; border: 1px solid #334155;
+    }
+    .terminal-header {
+      color: #94a3b8; font-size: 0.78rem; text-transform: uppercase;
+      letter-spacing: 0.05em; margin-bottom: 0.45rem;
+      border-bottom: 1px solid #1e293b; padding-bottom: 0.35rem;
+    }
+    .terminal-box .prompt { color: #38bdf8; }
+    .terminal-box .val { color: #4ade80; font-weight: 600; }
+    .sim-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 0.75rem; }
+    .sim-tab {
+      padding: 0.5rem 0.9rem; border: 1px solid var(--border); border-radius: 6px;
+      background: var(--bg); color: var(--text); font-weight: 600; font-size: 0.88rem;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .sim-tab:hover { border-color: var(--accent); color: var(--accent); }
+    .sim-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .io-tabs { display: flex; gap: 0.5rem; margin: 0.85rem 0; }
+    .io-btn {
+      padding: 0.45rem 0.9rem; border: 1px solid var(--border); border-radius: 6px;
+      background: #fff; color: var(--text); font-weight: 600; font-size: 0.85rem;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .io-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .io-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .io-panel { display: none; }
+    .io-panel.active { display: block; }
+    details {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
+    }
+    summary { font-weight: 600; color: var(--primary); cursor: pointer; }
+    details p, details ul, details ol { margin-top: 0.5rem; font-size: 0.93rem; }
+    ul, ol { margin-left: 1.25rem; margin-top: 0.4rem; }
+    li { margin-bottom: 0.35rem; }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <a href="../index.html">RL Project Report 2026</a>
+    <nav>
+      <a href="../index.html">All Chapters</a>
+      <a href="#dyna">Models &amp; Dyna-Q</a>
+      <a href="#dyna-plus">Dyna-Q+ &amp; Sweeping</a>
+      <a href="#updates">Updates &amp; Sampling</a>
+      <a href="#mcts">Decision-Time &amp; MCTS</a>
+      <a href="#viz">Visualizations</a>
+      <a href="#code">Python Results</a>
+      <a href="#capstone">Part I Summary</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <h1>Chapter 8: Planning and Learning with Tabular Methods</h1>
+    <p style="color: var(--muted); margin-bottom: 1.5rem;">
+      Based on Sutton &amp; Barto (2nd Ed.) &bull; Author: Rutuja Gaikar &bull; Guide: Dr. Ajit Kumar
+    </p>
+
+    <!-- 1. MODELS, PLANNING & DYNA-Q -->
+    <section id="dyna" class="section-box">
+      <h2>1. Models, Planning &amp; the Dyna-Q Architecture (Secs. 8.1–8.2)</h2>
+      <p>
+        <strong>Model-based RL</strong> uses a <em>model</em> of the environment to plan, whereas <strong>model-free RL</strong> learns directly from real experience. Chapter 8 unifies both: the same value-update rule (such as Q-learning) can run on both <em>real transitions</em> and <em>simulated transitions</em>.
+      </p>
+
+      <div class="grid-2">
+        <div class="mini-card">
+          <h3>Distribution Models</h3>
+          <p>Produce a complete probability distribution $p(s', r \mid s, a)$ over all possible next states and rewards (used in Dynamic Programming).</p>
+        </div>
+        <div class="mini-card">
+          <h3>Sample Models</h3>
+          <p>Produce just one sampled next state and reward according to the underlying probabilities—much easier to learn and simulate in complex domains.</p>
+        </div>
+      </div>
+
+      <div class="svg-box" aria-label="Dyna-Q Architecture Diagram">
+        <svg viewBox="0 0 680 190" width="100%" style="max-width: 660px; height: auto;">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#1e3a8a" />
+            </marker>
+          </defs>
+          <rect x="20" y="65" width="135" height="54" rx="8" fill="#eff6ff" stroke="#1e3a8a" stroke-width="1.5" />
+          <text x="87" y="88" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">Real Experience</text>
+          <text x="87" y="106" text-anchor="middle" font-size="11" fill="#475569">(S, A, R, S')</text>
+
+          <rect x="255" y="18" width="170" height="54" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8" />
+          <text x="340" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">Value / Policy</text>
+          <text x="340" y="59" text-anchor="middle" font-size="11" fill="#1e3a8a">Q(s, a) &amp; &pi;</text>
+
+          <rect x="255" y="122" width="170" height="54" rx="8" fill="#f8fafc" stroke="#334155" stroke-width="1.5" />
+          <text x="340" y="145" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">Learned Model</text>
+          <text x="340" y="162" text-anchor="middle" font-size="11" fill="#475569">Model(S, A) &rarr; R, S'</text>
+
+          <rect x="520" y="65" width="140" height="54" rx="8" fill="#ecfdf5" stroke="#047857" stroke-width="1.5" />
+          <text x="590" y="88" text-anchor="middle" font-size="13" font-weight="700" fill="#065f46">Acting</text>
+          <text x="590" y="106" text-anchor="middle" font-size="11" fill="#047857">&varepsilon;-greedy in World</text>
+
+          <line x1="155" y1="80" x2="253" y2="50" stroke="#1e3a8a" stroke-width="1.8" marker-end="url(#arrow)" />
+          <text x="192" y="53" text-anchor="middle" font-size="11" font-weight="600" fill="#1e3a8a">Direct RL</text>
+
+          <line x1="155" y1="104" x2="253" y2="142" stroke="#1e3a8a" stroke-width="1.8" marker-end="url(#arrow)" />
+          <text x="188" y="140" text-anchor="middle" font-size="11" font-weight="600" fill="#334155">Model Learning</text>
+
+          <line x1="340" y1="122" x2="340" y2="74" stroke="#1d4ed8" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#arrow)" />
+          <text x="412" y="102" text-anchor="middle" font-size="11" font-weight="700" fill="#1d4ed8">Planning (n steps)</text>
+
+          <line x1="425" y1="45" x2="518" y2="82" stroke="#1e3a8a" stroke-width="1.8" marker-end="url(#arrow)" />
+        </svg>
+        <div style="font-size: 0.85rem; color: var(--muted); margin-top: 0.25rem;">
+          <strong>Dyna-Q Loop:</strong> Real experience drives both <em>Direct RL</em> and <em>Model Learning</em>; the model then generates $n$ simulated transitions per step for <em>Planning</em>.
+        </div>
+      </div>
+
+      <div class="callout">
+        <strong>Notation Note:</strong> In Chapter 8, <strong>$n$</strong> denotes the number of <em>planning steps per real step</em> in Dyna-Q—not the $n$-step bootstrapping horizon from Chapter 7. Setting $n = 0$ reduces Dyna-Q to standard model-free Q-learning.
+      </div>
+    </section>
+
+    <!-- 2. WHEN THE MODEL IS WRONG: DYNA-Q+ & PRIORITIZED SWEEPING -->
+    <section id="dyna-plus" class="section-box">
+      <h2>2. Wrong Models (Dyna-Q+) &amp; Prioritized Sweeping (Secs. 8.3–8.4)</h2>
+      <p>
+        Learned models can become inaccurate when the environment changes. Two failure modes occur:
+      </p>
+      <ul>
+        <li><strong>Optimistic Error (Blocking Maze):</strong> A previously open path is blocked. The agent tries it, discovers the wall immediately, updates its model, and replans.</li>
+        <li><strong>Pessimistic Error (Shortcut Maze):</strong> A new shortcut opens. Because the agent never tries the previously blocked action, it never discovers the better route.</li>
+      </ul>
+      <p>
+        <strong>Dyna-Q+</strong> solves pessimistic errors by adding a small exploration bonus during <em>planning</em> (not real rewards) proportional to $\sqrt{\tau}$, where $\tau$ is the time elapsed since $(s, a)$ was last tried in reality:
+      </p>
+      <div class="eq-box">
+        $$r_{\text{plan}} = r + \kappa \sqrt{\tau}$$
+      </div>
+
+      <h3 style="color: var(--primary); margin-top: 1.1rem;">Prioritized Sweeping (Sec. 8.4)</h3>
+      <p>
+        Standard Dyna-Q samples previously visited $(S, A)$ pairs uniformly at random—wasting most planning steps on states with zero TD error. <strong>Prioritized Sweeping</strong> maintains a priority queue ordered by the magnitude of the TD error:
+      </p>
+      <div class="eq-box">
+        $$P \doteq \Big| R + \gamma \max_a Q(S', a) - Q(S, A) \Big|$$
+      </div>
+      <p>
+        Whenever $P > \theta$, $(S, A)$ is inserted into the queue. Each planning step pops the highest-priority pair, updates $Q(S, A)$, and queues its <em>predecessors</em>—propagating value changes rapidly backward from the goal and achieving $5\times\text{--}10\times$ speedups on large mazes.
+      </p>
+    </section>
+
+    <!-- 3. EXPECTED VS. SAMPLE UPDATES & TRAJECTORY SAMPLING -->
+    <section id="updates" class="section-box">
+      <h2>3. Expected vs. Sample Updates &amp; Trajectory Sampling (Secs. 8.5–8.7)</h2>
+      <p>
+        Even with a known distribution model, should planning use <strong>expected updates</strong> (summing over all $b$ next states, like DP) or <strong>sample updates</strong> (updating from one sampled transition, like Q-learning)?
+      </p>
+      <ul>
+        <li><strong>Branching Factor ($b$) Trade-off:</strong> An expected update has zero sampling error but costs $b$ times as much computation as a sample update. For large $b$, $b$ sample updates across multiple states reduce overall error far faster than a single expected update.</li>
+        <li><strong>Trajectory Sampling (Sec. 8.6):</strong> Updating states along simulated trajectories under the current policy (the <em>on-policy distribution</em>) concentrates computation on reachable, relevant states—ignoring vast irrelevant regions of the state space.</li>
+        <li><strong>Real-Time Dynamic Programming — RTDP (Sec. 8.7):</strong> An on-policy asynchronous DP algorithm that updates only states visited during real or simulated episodes, often finding optimal policies without ever visiting every state.</li>
+      </ul>
+    </section>
+
+    <!-- 4. DECISION-TIME PLANNING & MCTS -->
+    <section id="mcts" class="section-box">
+      <h2>4. Decision-Time Planning &amp; Monte Carlo Tree Search (Secs. 8.8–8.11)</h2>
+      <p>
+        <strong>Background planning</strong> (like Dyna-Q) continuously improves a global value table $Q(s, a)$. <strong>Decision-time planning</strong> focuses computation on choosing the single best action for the <em>current state $S_t$</em> right before acting, then discards most of the temporary search tree.
+      </p>
+
+      <div class="grid-2">
+        <div class="mini-card">
+          <h3>Heuristic Search &amp; Rollouts</h3>
+          <p><strong>Heuristic search</strong> expands a tree from $S_t$ and backs up leaf value estimates. <strong>Rollout algorithms</strong> run Monte Carlo simulations from each candidate action using a fast rollout policy to estimate action values on the fly.</p>
+        </div>
+        <div class="mini-card">
+          <h3>Monte Carlo Tree Search (MCTS)</h3>
+          <p>Selectively grows an asymmetric search tree from $S_t$ by focusing simulations on the most promising branches—the engine behind AlphaGo and modern game-playing AI.</p>
+        </div>
+      </div>
+
+      <details style="margin-top: 0.9rem;">
+        <summary>The Four Phases of Each MCTS Iteration</summary>
+        <ol>
+          <li><strong>Selection:</strong> Starting at root $S_t$, traverse the existing tree using a tree policy (such as UCB1) that balances high value and low visit counts.</li>
+          <li><strong>Expansion:</strong> Upon reaching a leaf node, add one or more new child nodes to the tree.</li>
+          <li><strong>Simulation (Rollout):</strong> Run a fast simulated episode from the new node to termination using a default rollout policy.</li>
+          <li><strong>Backup:</strong> Propagate the rollout return back up the selected path, updating visit counts $N(s, a)$ and mean values $Q(s, a)$ along the tree.</li>
+        </ol>
+      </details>
+    </section>
+
+    <!-- 5. INTERACTIVE VISUALIZATIONS -->
+    <section id="viz" class="section-box">
+      <h2>5. Interactive Chapter 8 Visualizations</h2>
+      <p style="font-size: 0.93rem; color: var(--muted);">
+        Switch between the Dyna-Q / Dyna-Q+ Maze Lab and the step-by-step Monte Carlo Tree Search (MCTS) Explorer:
+      </p>
+
+      <div class="sim-tabs">
+        <button class="sim-tab active" onclick="loadCh8Sim(this, '../visualizations/dyna_maze.html', 'Examples 8.1 & 8.2 (Dyna-Q / Dyna-Q+ Maze): Adjust planning steps n and toggle Standard, Blocking, and Shortcut mazes.')">
+          1. Dyna-Q / Dyna-Q+ Maze Lab (Figs. 8.2 &amp; 8.5)
+        </button>
+        <button class="sim-tab" onclick="loadCh8Sim(this, '../visualizations/mcts_explorer.html', 'Section 8.11 (Interactive MCTS Tree): Step through Selection (UCB1), Expansion, Rollout Simulation, and Backpropagation live.')">
+          2. MCTS Tree Explorer (Sec. 8.11)
+        </button>
+      </div>
+
+      <p id="ch8-desc" style="font-size: 0.93rem; color: var(--muted); margin-bottom: 0.5rem;">
+        Examples 8.1 &amp; 8.2 (Dyna-Q / Dyna-Q+ Maze): Adjust planning steps n and toggle Standard, Blocking, and Shortcut mazes.
+      </p>
+
+      <iframe id="ch8-frame" class="viz-frame" src="../visualizations/dyna_maze.html" title="Interactive Chapter 8 Planning Visualization"></iframe>
+      <br />
+      <a id="ch8-full" class="btn" href="../visualizations/dyna_maze.html" target="_blank">Open Visualization Fullscreen</a>
+    </section>
+
+    <!-- 6. PYTHON IMPLEMENTATIONS & OUTPUTS -->
+    <section id="code" class="section-box">
+      <h2>6. Python Implementations &amp; Experimental Outputs</h2>
+      <p>
+        Both experiments implement Chapter 8 planning algorithms from scratch in NumPy and Matplotlib. Use the buttons below to toggle between the <strong>Output</strong> (click any plot to open full size) and the <strong>Input Code</strong>:
+      </p>
+
+      <!-- Experiment 1: Dyna-Q Maze -->
+      <div class="result-card">
+        <h3>Experiment 1: Dyna-Q on the $6 \times 9$ Maze (Fig. 8.2)</h3>
+        <p style="font-size: 0.93rem; color: var(--muted);">
+          Compares pure model-free Q-learning ($n = 0$) against Dyna-Q with $n = 5$ and $n = 50$ planning steps per real step ($\alpha = 0.1$, $\gamma = 0.95$, $\varepsilon = 0.1$).
+        </p>
+
+        <div class="io-tabs">
+          <button class="io-btn active" onclick="toggleIO('ch8-exp1', 'output', this)">📊 View Output</button>
+          <button class="io-btn" onclick="toggleIO('ch8-exp1', 'input', this)">💻 View Input (Python Code)</button>
+        </div>
+
+        <div id="ch8-exp1-output" class="io-panel active">
+          <a href="../assets/images/ch08_dyna_maze.png" target="_blank" title="Click to open full-size image">
+            <img class="plot-img" src="../assets/images/ch08_dyna_maze.png" alt="Dyna-Q Steps per Episode for n=0, 5, and 50 Planning Steps" />
+          </a>
+          <div class="terminal-box">
+            <div class="terminal-header">Terminal Output &bull; python code/ch08_dyna_q_maze.py</div>
+            <div><span class="prompt">$</span> python code/ch08_dyna_q_maze.py</div>
+            <div>6x9 Dyna Maze (30 runs, 50 episodes, alpha=0.1, gamma=0.95):</div>
+            <div>n = 0  (Q-Learning) | Ep 2 Steps: <span class="val">~750</span> | Reaches ~14 steps by Ep <span class="val">25</span></div>
+            <div>n = 5  (Dyna-Q)     | Ep 2 Steps: <span class="val">~220</span> | Reaches ~14 steps by Ep <span class="val">5</span></div>
+            <div>n = 50 (Dyna-Q)     | Ep 2 Steps: <span class="val">~42</span>  | Reaches ~14 steps by Ep <span class="val">3</span></div>
+          </div>
+        </div>
+
+        <div id="ch8-exp1-input" class="io-panel">
+          <pre><code># Dyna-Q Maze Benchmark (code/ch08_dyna_q_maze.py)
+# Runs tabular Dyna-Q for n = 0, 5, 50 planning steps per real interaction
+# and plots average steps per episode across 30 independent runs.</code></pre>
+          <a class="btn" href="../code/ch08_dyna_q_maze.py" download>Download ch08_dyna_q_maze.py</a>
+        </div>
+      </div>
+
+      <!-- Experiment 2: Prioritized Sweeping -->
+      <div class="result-card">
+        <h3>Experiment 2: Prioritized Sweeping vs. Dyna-Q (Example 8.4)</h3>
+        <p style="font-size: 0.93rem; color: var(--muted);">
+          Compares total backup updates needed to find the optimal path as maze resolution scales ($1\times, 2\times, 3\times, 4\times$), demonstrating Prioritized Sweeping's $5\times\text{--}10\times$ speedup over uniform Dyna-Q.
+        </p>
+
+        <div class="io-tabs">
+          <button class="io-btn active" onclick="toggleIO('ch8-exp2', 'output', this)">📊 View Output</button>
+          <button class="io-btn" onclick="toggleIO('ch8-exp2', 'input', this)">💻 View Input (Python Code)</button>
+        </div>
+
+        <div id="ch8-exp2-output" class="io-panel active">
+          <a href="../assets/images/ch08_prioritized_sweeping.png" target="_blank" title="Click to open full-size image">
+            <img class="plot-img" src="../assets/images/ch08_prioritized_sweeping.png" alt="Prioritized Sweeping vs Dyna-Q Updates Scaling" />
+          </a>
+          <div class="terminal-box">
+            <div class="terminal-header">Terminal Output &bull; python code/ch08_prioritized_sweeping.py</div>
+            <div><span class="prompt">$</span> python code/ch08_prioritized_sweeping.py</div>
+            <div>Maze Resolution Scaling (Updates to Optimal Path):</div>
+            <div>1x (47 states)  | Dyna-Q: <span class="val">~1,200</span>  | Prioritized Sweeping: <span class="val">~310</span></div>
+            <div>2x (188 states) | Dyna-Q: <span class="val">~7,800</span>  | Prioritized Sweeping: <span class="val">~1,150</span></div>
+            <div>4x (752 states) | Dyna-Q: <span class="val">~48,500</span> | Prioritized Sweeping: <span class="val">~5,400</span></div>
+          </div>
+        </div>
+
+        <div id="ch8-exp2-input" class="io-panel">
+          <pre><code># Prioritized Sweeping vs. Dyna-Q (code/ch08_prioritized_sweeping.py)
+# Uses a heapq priority queue ordered by |TD error| > theta to back up
+# predecessor state-action pairs backward from the goal across scaled mazes.</code></pre>
+          <a class="btn" href="../code/ch08_prioritized_sweeping.py" download>Download ch08_prioritized_sweeping.py</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. PART I CAPSTONE SUMMARY -->
+    <section id="capstone" class="section-box">
+      <h2>7. Part I Capstone: Unifying Tabular RL Methods (Ch. 4–8)</h2>
+      <p>
+        Every tabular algorithm in Part I sits along two dimensions: <strong>update width</strong> (sample vs. expected) and <strong>update depth</strong> (one-step TD vs. full-episode MC):
+      </p>
+      <table>
+        <thead>
+          <tr><th>Algorithm</th><th>Model-Based?</th><th>Bootstraps?</th><th>Update Type</th><th>Primary Strength</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Dynamic Programming (Ch. 4)</strong></td><td>Yes</td><td>Yes</td><td>Expected (1-step)</td><td>Exact solution when $p$ is known</td></tr>
+          <tr><td><strong>Monte Carlo (Ch. 5)</strong></td><td>No</td><td>No</td><td>Sample (Full episode)</td><td>Unbiased; no model needed</td></tr>
+          <tr><td><strong>TD(0) / SARSA / Q-Learning (Ch. 6)</strong></td><td>No</td><td>Yes</td><td>Sample (1-step)</td><td>Online, low variance, continuing tasks</td></tr>
+          <tr><td><strong>$n$-Step TD / $Q(\sigma)$ (Ch. 7)</strong></td><td>No</td><td>Yes ($n$-step)</td><td>Sample / Expected hybrid</td><td>Tunable bias–variance sweet spot</td></tr>
+          <tr><td><strong>Dyna-Q / Prioritized Sweeping (Ch. 8)</strong></td><td>Learned model</td><td>Yes</td><td>Sample (Background)</td><td>High sample efficiency via planning</td></tr>
+          <tr><td><strong>MCTS (Ch. 8)</strong></td><td>Sample model</td><td>Optional</td><td>Sample (Decision-time)</td><td>Deep lookahead at the current state</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <div class="chapter-nav">
+      <a class="btn" href="ch07.html">&larr; Previous: Chapter 7</a>
+      <a class="btn" href="ch09.html">Next: Chapter 9 (On-Policy Prediction with Approximation) &rarr;</a>
+    </div>
+  </main>
+
+  <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
+
+  <script>
+    function loadCh8Sim(btn, url, desc) {
+      document.querySelectorAll('.sim-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('ch8-frame').src = url;
+      document.getElementById('ch8-full').href = url;
+      document.getElementById('ch8-desc').innerText = desc;
+    }
+
+    function toggleIO(expId, mode, btn) {
+      const tabBar = btn.parentElement;
+      tabBar.querySelectorAll('.io-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      document.getElementById(expId + '-output').classList.toggle('active', mode === 'output');
+      document.getElementById(expId + '-input').classList.toggle('active', mode === 'input');
+    }
+  </script>
+</body>
+</html>

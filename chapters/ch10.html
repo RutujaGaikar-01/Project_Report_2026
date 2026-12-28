@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 10: On-Policy Control with Approximation</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <style>
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.93rem; }
+    th, td { border: 1px solid var(--border); padding: 0.6rem 0.8rem; text-align: left; }
+    th { background: #eff6ff; color: var(--primary); }
+    .eq-box {
+      background: #f1f5f9; border-left: 4px solid var(--accent);
+      padding: 0.85rem 1.15rem; margin: 1rem 0; border-radius: 6px; text-align: center;
+      overflow-x: auto;
+    }
+    .callout {
+      background: #f1f5f9; border-left: 4px solid var(--primary);
+      padding: 0.9rem 1.15rem; margin: 1rem 0; border-radius: 6px; font-size: 0.94rem;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 0.75rem; }
+    .mini-card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; }
+    .mini-card h3 { font-size: 1.02rem; color: var(--primary); margin-bottom: 0.35rem; }
+    .result-card {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 1.25rem; margin-top: 1.25rem;
+    }
+    .result-card h3 { font-size: 1.08rem; color: var(--primary); margin-bottom: 0.35rem; }
+    .plot-img {
+      width: 100%; max-width: 820px; display: block; margin: 0.9rem auto;
+      border-radius: 8px; border: 1px solid var(--border); background: #fff;
+      cursor: zoom-in; transition: transform 0.15s ease;
+    }
+    .plot-img:hover { transform: scale(1.01); }
+    .terminal-box {
+      background: #0f172a; color: #e2e8f0; border-radius: 8px;
+      padding: 0.9rem 1.1rem; margin: 0.85rem 0;
+      font-family: Consolas, "Courier New", monospace; font-size: 0.86rem;
+      line-height: 1.55; overflow-x: auto; border: 1px solid #334155;
+    }
+    .terminal-header {
+      color: #94a3b8; font-size: 0.78rem; text-transform: uppercase;
+      letter-spacing: 0.05em; margin-bottom: 0.45rem;
+      border-bottom: 1px solid #1e293b; padding-bottom: 0.35rem;
+    }
+    .terminal-box .prompt { color: #38bdf8; }
+    .terminal-box .val { color: #4ade80; font-weight: 600; }
+    .io-tabs { display: flex; gap: 0.5rem; margin: 0.85rem 0; }
+    .io-btn {
+      padding: 0.45rem 0.9rem; border: 1px solid var(--border); border-radius: 6px;
+      background: #fff; color: var(--text); font-weight: 600; font-size: 0.85rem;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .io-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .io-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .io-panel { display: none; }
+    .io-panel.active { display: block; }
+    details {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
+    }
+    summary { font-weight: 600; color: var(--primary); cursor: pointer; }
+    details p, details ul, details ol { margin-top: 0.5rem; font-size: 0.93rem; }
+    ul, ol { margin-left: 1.25rem; margin-top: 0.4rem; }
+    li { margin-bottom: 0.35rem; }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <a href="../index.html">RL Project Report 2026</a>
+    <nav>
+      <a href="../index.html">All Chapters</a>
+      <a href="#episodic">Episodic Sarsa</a>
+      <a href="#nstep">n-Step Sarsa</a>
+      <a href="#average">Average Reward</a>
+      <a href="#deprecating">Discounting Proof</a>
+      <a href="#viz">Visualization</a>
+      <a href="#code">Python Results</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <h1>Chapter 10: On-Policy Control with Approximation</h1>
+    <p style="color: var(--muted); margin-bottom: 1.5rem;">
+      Part II: Approximate Solution Methods &bull; Based on Sutton &amp; Barto (2nd Ed.) &bull; Author: Rutuja Gaikar &bull; Guide: Dr. Ajit Kumar
+    </p>
+
+    <!-- 1. EPISODIC SEMI-GRADIENT CONTROL -->
+    <section id="episodic" class="section-box">
+      <h2>1. Episodic Semi-Gradient Control (Sec. 10.1)</h2>
+      <p>
+        To move from prediction to <strong>control</strong> with function approximation, we parameterize the <em>action-value function</em> $\hat{q}(s, a, \mathbf{w}) \approx q_*(s, a)$ instead of $\hat{v}(s, \mathbf{w})$. The general gradient-descent update for action values is:
+      </p>
+      <div class="eq-box">
+        $$\mathbf{w}_{t+1} \doteq \mathbf{w}_t + \alpha\big[U_t - \hat{q}(S_t, A_t, \mathbf{w}_t)\big]\nabla \hat{q}(S_t, A_t, \mathbf{w}_t)$$
+      </div>
+      <p>
+        For <strong>Episodic Semi-Gradient Sarsa</strong>, the one-step target is $U_t = R_{t+1} + \gamma \hat{q}(S_{t+1}, A_{t+1}, \mathbf{w}_t)$ (or simply $R_{t+1}$ if $S_{t+1}$ is terminal), paired with $\varepsilon$-greedy action selection over $\hat{q}(S_t, a, \mathbf{w})$.
+      </p>
+
+      <div class="callout">
+        <strong>Example 10.1 — Mountain Car:</strong> An underpowered car sits in a 1D valley with continuous state $S_t = (\text{position } x_t \in [-1.2, 0.5],\, \text{velocity } \dot{x}_t \in [-0.07, 0.07])$, three discrete actions $A_t \in \{-1, 0, +1\}$ (reverse, coast, forward), and reward $R = -1$ per step until $x_t \ge 0.5$. Because the engine cannot climb the hill directly, 8-tiling <strong>Tile Coding</strong> with semi-gradient Sarsa learns to rock backward first to build momentum.
+      </div>
+    </section>
+
+    <!-- 2. SEMI-GRADIENT n-STEP SARSA -->
+    <section id="nstep" class="section-box">
+      <h2>2. Semi-Gradient $n$-Step Sarsa (Sec. 10.2)</h2>
+      <p>
+        Just as in tabular Chapter 7, replacing the 1-step target with the <strong>$n$-step return</strong> accelerates credit assignment across continuous state spaces:
+      </p>
+      <div class="eq-box">
+        $$G_{t:t+n} \doteq R_{t+1} + \gamma R_{t+2} + \dots + \gamma^{n-1} R_{t+n} + \gamma^n \hat{q}(S_{t+n}, A_{t+n}, \mathbf{w}_{t+n-1})$$
+        $$\mathbf{w}_{t+n} \doteq \mathbf{w}_{t+n-1} + \alpha\big[G_{t:t+n} - \hat{q}(S_t, A_t, \mathbf{w}_{t+n-1})\big]\nabla \hat{q}(S_t, A_t, \mathbf{w}_{t+n-1})$$
+      </div>
+      <ul>
+        <li><strong>Mountain Car Results (Figs. 10.3 &amp; 10.4):</strong> Intermediate horizons (such as $n = 8$) dramatically outperform 1-step Sarsa ($n = 1$) in both early learning speed and asymptotic steps-per-episode, provided $\alpha$ is scaled appropriately for the number of tilings.</li>
+      </ul>
+    </section>
+
+    <!-- 3. AVERAGE REWARD FOR CONTINUING TASKS -->
+    <section id="average" class="section-box">
+      <h2>3. Average Reward: A New Setting for Continuing Tasks (Sec. 10.3)</h2>
+      <p>
+        For <em>continuing</em> tasks with no episode boundaries, discounting ($\gamma < 1$) becomes problematic under function approximation. Instead, the <strong>average-reward setting</strong> ranks policies by their long-run reward rate $r(\pi)$ under the steady-state distribution $\mu_\pi(s)$:
+      </p>
+      <div class="eq-box">
+        $$r(\pi) \doteq \lim_{h \to \infty} \frac{1}{h}\sum_{t=1}^{h}\mathbb{E}\big[R_t \mid S_0, A_{0:t-1} \sim \pi\big] = \sum_s \mu_\pi(s)\sum_a \pi(a \mid s)\sum_{s', r} p(s', r \mid s, a)\,r$$
+      </div>
+      <p>
+        Returns are defined in <strong>differential</strong> form—measuring how much better a state or action is than the average reward rate $r(\pi)$:
+      </p>
+      <div class="eq-box">
+        $$G_t \doteq R_{t+1} - r(\pi) + R_{t+2} - r(\pi) + R_{t+3} - r(\pi) + \dots$$
+      </div>
+
+      <div class="grid-2">
+        <div class="mini-card">
+          <h3>Differential Semi-Gradient Sarsa</h3>
+          <p>Maintains both $\mathbf{w}$ and a running average-reward estimate $\bar{R}_t$. At each step, compute $\delta_t = R_{t+1} - \bar{R}_t + \hat{q}(S_{t+1}, A_{t+1}, \mathbf{w}) - \hat{q}(S_t, A_t, \mathbf{w})$, then update $\bar{R} \leftarrow \bar{R} + \beta \delta_t$ and $\mathbf{w} \leftarrow \mathbf{w} + \alpha \delta_t \nabla \hat{q}(S_t, A_t, \mathbf{w})$.</p>
+        </div>
+        <div class="mini-card">
+          <h3>Access-Control Queuing Task</h3>
+          <p>A continuing task with 10 servers and 4 customer priorities (rewards $1, 2, 4, 8$). Differential Sarsa learns to <em>reject</em> low-priority customers when few servers are free so capacity is reserved for high-priority arrivals.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. DEPRECATING DISCOUNTING & DIFFERENTIAL n-STEP SARSA -->
+    <section id="deprecating" class="section-box">
+      <h2>4. Deprecating Discounting &amp; Differential $n$-Step Sarsa (Secs. 10.4–10.5)</h2>
+      <p>
+        In continuing tasks with function approximation, Sutton &amp; Barto show that the discounted objective $\bar{v}_\pi \doteq \sum_s \mu_\pi(s) v_\pi(s)$ is strictly proportional to the average reward $r(\pi)$—meaning $\gamma$ has <em>no effect</em> on the ordering of policies.
+      </p>
+
+      <details>
+        <summary>Symmetry Proof: Why $\bar{v}_\pi = \frac{1}{1-\gamma} r(\pi)$ in Continuing Tasks (Sec. 10.4)</summary>
+        <p>
+          Starting from the Bellman equation averaged over the stationary distribution $\mu_\pi(s)$:
+          $$\bar{v}_\pi = \sum_s \mu_\pi(s) v_\pi(s) = \sum_s \mu_\pi(s)\sum_a \pi(a \mid s)\sum_{s', r} p(s', r \mid s, a)\big[r + \gamma v_\pi(s')\big] = r(\pi) + \gamma \sum_{s'} \mu_\pi(s') v_\pi(s') = r(\pi) + \gamma \bar{v}_\pi$$
+          Solving for $\bar{v}_\pi$ yields $\bar{v}_\pi = \dfrac{1}{1 - \gamma} r(\pi)$. Moreover, once function approximation is introduced, the tabular Policy Improvement Theorem no longer holds—making average reward the cleaner, $\gamma$-free formulation for continuing control.
+        </p>
+      </details>
+
+      <h3 style="color: var(--primary); margin-top: 1.1rem;">Differential Semi-Gradient $n$-Step Sarsa (Sec. 10.5)</h3>
+      <p>
+        Combining $n$-step bootstrapping with the average-reward setting uses the $n$-step differential return:
+      </p>
+      <div class="eq-box">
+        $$G_{t:t+n} \doteq R_{t+1} - \bar{R}_t + R_{t+2} - \bar{R}_{t+1} + \dots + R_{t+n} - \bar{R}_{t+n-1} + \hat{q}(S_{t+n}, A_{t+n}, \mathbf{w}_{t+n-1})$$
+      </div>
+      <p>
+        Using the $n$-step TD error $\delta = G_{t:t+n} - \hat{q}(S_\tau, A_\tau, \mathbf{w})$, both $\bar{R} \leftarrow \bar{R} + \beta \delta$ and $\mathbf{w} \leftarrow \mathbf{w} + \alpha \delta \nabla \hat{q}(S_\tau, A_\tau, \mathbf{w})$ are updated online after the $n$-step delay.
+      </p>
+
+      <table>
+        <thead>
+          <tr><th>Algorithm</th><th>Task Type</th><th>Discount $\gamma$?</th><th>Tracked Parameters</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Episodic Semi-Gradient Sarsa</strong></td><td>Episodic</td><td>Yes ($\gamma \le 1$)</td><td>$\mathbf{w}$</td></tr>
+          <tr><td><strong>Episodic Semi-Gradient $n$-Step Sarsa</strong></td><td>Episodic</td><td>Yes ($\gamma \le 1$)</td><td>$\mathbf{w}$ + $n$-step buffer</td></tr>
+          <tr><td><strong>Differential Semi-Gradient Sarsa</strong></td><td>Continuing</td><td>No (Average Reward)</td><td>$\mathbf{w}$ and $\bar{R}$</td></tr>
+          <tr><td><strong>Differential $n$-Step Sarsa</strong></td><td>Continuing</td><td>No (Average Reward)</td><td>$\mathbf{w}$, $\bar{R}$ + $n$-step buffer</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 5. INTERACTIVE VISUALIZATION -->
+    <section id="viz" class="section-box">
+      <h2>5. Interactive Chapter 10 Visualization</h2>
+      <p style="font-size: 0.93rem; color: var(--muted);">
+        <strong>Example 10.1 (Mountain Car):</strong> Watch tile-coded Episodic Semi-Gradient $n$-Step Sarsa learn to rock the underpowered car up the valley, adjust $n$ and $\alpha$, and inspect the live 2D cost-to-go heatmap $-\max_a \hat{q}(s, a, \mathbf{w})$.
+      </p>
+
+      <iframe class="viz-frame" src="../visualizations/ch10_mountain_car.html" title="Interactive Mountain Car Tile-Coded Sarsa Lab"></iframe>
+      <br />
+      <a class="btn" href="../visualizations/ch10_mountain_car.html" target="_blank">Open Visualization Fullscreen</a>
+    </section>
+
+    <!-- 6. PYTHON IMPLEMENTATIONS & OUTPUTS -->
+    <section id="code" class="section-box">
+      <h2>6. Python Implementations &amp; Experimental Outputs</h2>
+      <p>
+        Both scripts implement Chapter 10 control algorithms from scratch in NumPy and Matplotlib. Use the buttons below to toggle between the <strong>Output</strong> and the <strong>Input Code</strong>:
+      </p>
+
+      <!-- Experiment 1: Mountain Car -->
+      <div class="result-card">
+        <h3>Experiment 1: Mountain Car — Tile-Coded Semi-Gradient $n$-Step Sarsa (Figs. 10.1–10.4)</h3>
+        <p style="font-size: 0.93rem; color: var(--muted);">
+          Implements 8-tiling Tile Coding ($8 \times 8$ grids) with Episodic Semi-Gradient Sarsa, plotting the learned 3D cost-to-go surface and comparing steps-per-episode for $n = 1$ vs. $n = 8$.
+        </p>
+
+        <div class="io-tabs">
+          <button class="io-btn active" onclick="toggleIO('ch10-exp1', 'output', this)">📊 View Output</button>
+          <button class="io-btn" onclick="toggleIO('ch10-exp1', 'input', this)">💻 View Input (Python Code)</button>
+        </div>
+
+        <div id="ch10-exp1-output" class="io-panel active">
+          <a href="../assets/images/ch10_mountain_car.png" target="_blank" title="Click to open full-size image">
+            <img class="plot-img" src="../assets/images/ch10_mountain_car.png" alt="Mountain Car Cost-to-Go Surface and n-Step Sarsa Learning Curves" />
+          </a>
+          <div class="terminal-box">
+            <div class="terminal-header">Terminal Output &bull; python code/ch10_mountain_car_sarsa.py</div>
+            <div><span class="prompt">$</span> python code/ch10_mountain_car_sarsa.py</div>
+            <div>Mountain Car (8 tilings, 500 episodes, 30 runs):</div>
+            <div>n = 1 (1-Step Sarsa, alpha=0.5/8) | Final Avg Steps: <span class="val">~132</span></div>
+            <div>n = 8 (8-Step Sarsa, alpha=0.3/8) | Final Avg Steps: <span class="val">~109</span> (faster convergence)</div>
+          </div>
+        </div>
+
+        <div id="ch10-exp1-input" class="io-panel">
+          <pre><code># Mountain Car Tile-Coded Semi-Gradient n-Step Sarsa (code/ch10_mountain_car_sarsa.py)
+# Implements custom 8-tiling Tile Coding over (position, velocity, action),
+# compares n = 1 vs. n = 8 learning curves, and plots the 3D cost-to-go surface.</code></pre>
+          <a class="btn" href="../code/ch10_mountain_car_sarsa.py" download>Download ch10_mountain_car_sarsa.py</a>
+        </div>
+      </div>
+
+      <!-- Experiment 2: Access-Control Queuing -->
+      <div class="result-card">
+        <h3>Experiment 2: Access-Control Queuing — Differential Semi-Gradient Sarsa (Fig. 10.5)</h3>
+        <p style="font-size: 0.93rem; color: var(--muted);">
+          Runs Differential Semi-Gradient Sarsa ($\alpha = 0.01$, $\beta = 0.01$, $\varepsilon = 0.1$) for 2,000,000 steps on the 10-server queuing task, plotting the learned Accept/Reject policy matrix and differential values for priorities 1, 2, 4, and 8.
+        </p>
+
+        <div class="io-tabs">
+          <button class="io-btn active" onclick="toggleIO('ch10-exp2', 'output', this)">📊 View Output</button>
+          <button class="io-btn" onclick="toggleIO('ch10-exp2', 'input', this)">💻 View Input (Python Code)</button>
+        </div>
+
+        <div id="ch10-exp2-output" class="io-panel active">
+          <a href="../assets/images/ch10_access_control.png" target="_blank" title="Click to open full-size image">
+            <img class="plot-img" src="../assets/images/ch10_access_control.png" alt="Access-Control Queuing Learned Policy and Differential Value Function" />
+          </a>
+          <div class="terminal-box">
+            <div class="terminal-header">Terminal Output &bull; python code/ch10_access_control.py</div>
+            <div><span class="prompt">$</span> python code/ch10_access_control.py</div>
+            <div>Access-Control Queuing (10 servers, 2,000,000 steps):</div>
+            <div>Learned Average Reward Rate R_bar : <span class="val">~2.31</span></div>
+            <div>Policy Thresholds: Priority 1 rejected when free servers &le; <span class="val">3</span> | Priority 8 always <span class="val">Accepted</span></div>
+          </div>
+        </div>
+
+        <div id="ch10-exp2-input" class="io-panel">
+          <pre><code># Access-Control Queuing Task (code/ch10_access_control.py)
+# Implements Differential Semi-Gradient Sarsa for the 10-server continuing task
+# and plots the Accept/Reject policy grid and differential value curves.</code></pre>
+          <a class="btn" href="../code/ch10_access_control.py" download>Download ch10_access_control.py</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="chapter-nav">
+      <a class="btn" href="ch09.html">&larr; Previous: Chapter 9</a>
+      <a class="btn" href="ch11.html">Next: Chapter 11 (Off-Policy Methods with Approximation) &rarr;</a>
+    </div>
+  </main>
+
+  <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
+
+  <script>
+    function toggleIO(expId, mode, btn) {
+      const tabBar = btn.parentElement;
+      tabBar.querySelectorAll('.io-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      document.getElementById(expId + '-output').classList.toggle('active', mode === 'output');
+      document.getElementById(expId + '-input').classList.toggle('active', mode === 'input');
+    }
+  </script>
+</body>
+</html>

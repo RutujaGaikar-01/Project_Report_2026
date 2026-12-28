@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reinforcement Learning Project Report 2026</title>
+  <link rel="stylesheet" href="assets/style.css" />
+  <style>
+    .hero {
+      background: linear-gradient(135deg, #0f172a, #1e3a8a 60%, #4c1d95);
+      color: #ffffff;
+      border-radius: 12px;
+      padding: 2rem 1.75rem;
+      margin-bottom: 2rem;
+    }
+    .hero h1 {
+      color: #ffffff;
+      margin-bottom: 0.6rem;
+      font-size: 1.9rem;
+    }
+    .hero p {
+      color: #cbd5e1;
+      font-size: 0.98rem;
+      max-width: 780px;
+      margin-bottom: 0.75rem;
+    }
+    .hero-meta {
+      font-size: 0.88rem;
+      color: #c4b5fd;
+      margin-top: 0.75rem;
+    }
+    .part-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.4rem;
+    }
+    .part-badge {
+      display: inline-block;
+      background: #1e3a8a;
+      color: #ffffff;
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 0.25rem 0.7rem;
+      border-radius: 999px;
+    }
+    .part-badge.part2 { background: #047857; }
+    .part-badge.part3 { background: #5b21b6; }
+    .chapter-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.25rem;
+      margin-top: 1rem;
+    }
+    .chapter-card {
+      display: block;
+      text-decoration: none;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+      color: var(--text);
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .chapter-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--accent);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+    }
+    .chapter-card.part2-card:hover { border-color: #047857; }
+    .chapter-card.part3-card:hover { border-color: #5b21b6; }
+    .chapter-card .tag {
+      display: inline-block;
+      background: #eff6ff;
+      color: var(--accent);
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      margin-bottom: 0.65rem;
+    }
+    .chapter-card.part2-card .tag { background: #ecfdf5; color: #047857; }
+    .chapter-card.part3-card .tag { background: #f5f3ff; color: #5b21b6; }
+    .chapter-card h3 {
+      color: var(--primary);
+      font-size: 1.15rem;
+      margin-bottom: 0.45rem;
+    }
+    .chapter-card p {
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <a href="index.html">RL Project Report 2026</a>
+    <nav>
+      <a href="#part1">Part I: Tabular (Ch. 1–8)</a>
+      <a href="#part2">Part II: Approximation (Ch. 9–13)</a>
+      <a href="#part3">Part III: Looking Deeper (Ch. 14–17)</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <h1>Reinforcement Learning: Theory, Algorithms &amp; Interactive Labs</h1>
+      <p>
+        A complete 17-chapter project report following <em>Reinforcement Learning: An Introduction</em> (2nd Ed.) by Richard S. Sutton and Andrew G. Barto—combining rigorous mathematical theory, from-scratch NumPy implementations, interactive browser labs, and real-world scientific connections.
+      </p>
+      <div class="hero-meta">
+        Author: Rutuja Gaikar &bull; Guide: Dr. Ajit Kumar &bull; Department of Mathematics, ICT Mumbai
+      </div>
+    </section>
+
+    <!-- PART I: TABULAR SOLUTION METHODS -->
+    <section id="part1" class="section-box">
+      <div class="part-header">
+        <h2>Part I: Tabular Solution Methods</h2>
+        <span class="part-badge">Chapters 1 – 8</span>
+      </div>
+      <p style="color: var(--muted); font-size: 0.94rem;">
+        Exact value-function and policy methods for finite state and action spaces—covering Bandits, MDPs, Dynamic Programming, Monte Carlo, Temporal-Difference learning, <i>n</i>-step bootstrapping, and tabular planning.
+      </p>
+
+      <div class="chapter-grid">
+        <a class="chapter-card" href="chapters/ch01.html">
+          <span class="tag">Chapter 01</span>
+          <h3>Introduction to Reinforcement Learning</h3>
+          <p>Core RL paradigms, agent–environment boundary, four elements of RL, 5 real-world interactive simulations, and the Tic-Tac-Toe lab.</p>
+        </a>
+
+        <a class="chapter-card" href="chapters/ch02.html">
+          <span class="tag">Chapter 02</span>
+          <h3>Multi-Armed Bandits</h3>
+          <p>Evaluative feedback, &varepsilon;-greedy, incremental updates, nonstationarity, optimistic initial values, UCB, and Gradient Bandits.</p>
+        </a>
+
+        <a class="chapter-card" href="chapters/ch03.html">
+          <span class="tag">Chapter 03</span>
+          <h3>Finite Markov Decision Processes</h3>
+          <p>Agent–environment dynamics, discounted returns, Bellman expectation &amp; optimality equations, Gridworld, Recycling Robot, and CartPole.</p>
+        </a>
+
+        <a class="chapter-card" href="chapters/ch04.html">
+          <span class="tag">Chapter 04</span>
+          <h3>Dynamic Programming</h3>
+          <p>Iterative policy evaluation, policy &amp; value iteration, Jack's Car Rental, Gambler's Problem, Asynchronous DP, and GPI.</p>
+        </a>
+
+        <a class="chapter-card" href="chapters/ch05.html">
+          <span class="tag">Chapter 05</span>
+          <h3>Monte Carlo Methods</h3>
+          <p>Model-free prediction &amp; control, Blackjack, Exploring Starts, &varepsilon;-soft policies, and Off-Policy Importance Sampling.</p>
+        </a>
+
+        <a class="chapter-card" href="chapters/ch06.html">
+          <span class="tag">Chapter 06</span>
+          <h3>Temporal-Difference Learning</h3>
+          <p>TD(0) bootstrapping, Batch Certainty-Equivalence, SARSA, Q-Learning, Expected Sarsa, Double Q-Learning, and Afterstates.</p>
+        </a>
+
+        <a class="chapter-card" href="chapters/ch07.html">
+          <span class="tag">Chapter 07</span>
+          <h3><i>n</i>-Step Bootstrapping</h3>
+          <p><i>n</i>-step TD prediction, <i>n</i>-step Sarsa, off-policy importance sampling, Tree Backup, and the unifying <i>Q</i>(&sigma;) algorithm.</p>
+        </a>
+
+        <a class="chapter-card" href="chapters/ch08.html">
+          <span class="tag">Chapter 08</span>
+          <h3>Planning &amp; Learning with Tabular Methods</h3>
+          <p>Models, Dyna-Q, Dyna-Q+, Prioritized Sweeping, Expected vs. Sample updates, Trajectory Sampling, and MCTS.</p>
+        </a>
+      </div>
+    </section>
+
+    <!-- PART II: APPROXIMATE SOLUTION METHODS -->
+    <section id="part2" class="section-box">
+      <div class="part-header">
+        <h2>Part II: Approximate Solution Methods</h2>
+        <span class="part-badge part2">Chapters 9 – 13</span>
+      </div>
+      <p style="color: var(--muted); font-size: 0.94rem;">
+        Scalable RL for large and continuous state–action spaces—covering linear &amp; nonlinear function approximation, semi-gradient control, off-policy stability, eligibility traces, and policy gradient methods.
+      </p>
+
+      <div class="chapter-grid">
+        <a class="chapter-card part2-card" href="chapters/ch09.html">
+          <span class="tag">Chapter 09</span>
+          <h3>On-Policy Prediction with Approximation</h3>
+          <p>Mean squared value error, Gradient MC, Semi-gradient TD, linear features (Fourier &amp; Tile Coding), neural networks, and LSTD.</p>
+        </a>
+
+        <a class="chapter-card part2-card" href="chapters/ch10.html">
+          <span class="tag">Chapter 10</span>
+          <h3>On-Policy Control with Approximation</h3>
+          <p>Episodic Semi-Gradient Sarsa, Mountain Car tile coding, <i>n</i>-step control, Average Reward, and Access-Control Queuing.</p>
+        </a>
+
+        <a class="chapter-card part2-card" href="chapters/ch11.html">
+          <span class="tag">Chapter 11</span>
+          <h3>Off-Policy Methods with Approximation</h3>
+          <p>The Deadly Triad, Baird's Counterexample, value-function geometry, Projected Bellman Error, Gradient-TD, and Emphatic-TD.</p>
+        </a>
+
+        <a class="chapter-card part2-card" href="chapters/ch12.html">
+          <span class="tag">Chapter 12</span>
+          <h3>Eligibility Traces</h3>
+          <p>The &lambda;-return, TD(&lambda;) forward &amp; backward views, Dutch traces, True Online TD(&lambda;), Sarsa(&lambda;), and off-policy traces.</p>
+        </a>
+
+        <a class="chapter-card part2-card" href="chapters/ch13.html">
+          <span class="tag">Chapter 13</span>
+          <h3>Policy Gradient Methods</h3>
+          <p>Soft-max policy approximation, the Policy Gradient Theorem, REINFORCE, Baselines, Actor–Critic, and Gaussian continuous policies.</p>
+        </a>
+      </div>
+    </section>
+
+    <!-- PART III: LOOKING DEEPER -->
+    <section id="part3" class="section-box">
+      <div class="part-header">
+        <h2>Part III: Looking Deeper</h2>
+        <span class="part-badge part3">Chapters 14 – 17</span>
+      </div>
+      <p style="color: var(--muted); font-size: 0.94rem;">
+        Connections to animal psychology and brain neuroscience, landmark real-world breakthroughs, and open research frontiers in artificial intelligence.
+      </p>
+
+      <div class="chapter-grid">
+        <a class="chapter-card part3-card" href="chapters/ch14.html">
+          <span class="tag">Chapter 14</span>
+          <h3>Psychology &amp; Reinforcement Learning</h3>
+          <p>Classical &amp; instrumental conditioning, Blocking, Rescorla–Wagner vs. TD, delayed reinforcement, cognitive maps, and habits vs. goals.</p>
+        </a>
+
+        <a class="chapter-card part3-card" href="chapters/ch15.html">
+          <span class="tag">Chapter 15</span>
+          <h3>Neuroscience &amp; Reinforcement Learning</h3>
+          <p>Dopamine Reward Prediction Error (RPE), Schultz's experiments, Basal Ganglia Actor–Critic circuits, 3-factor plasticity, and hippocampal replay.</p>
+        </a>
+
+        <a class="chapter-card part3-card" href="chapters/ch16.html">
+          <span class="tag">Chapter 16</span>
+          <h3>Applications &amp; Case Studies</h3>
+          <p>TD-Gammon, Samuel's Checkers, IBM Watson, DRAM control, Atari DQN, AlphaGo &amp; AlphaGo Zero, Yahoo! LinUCB, and Thermal Soaring.</p>
+        </a>
+
+        <a class="chapter-card part3-card" href="chapters/ch17.html">
+          <span class="tag">Chapter 17</span>
+          <h3>Frontiers of Reinforcement Learning</h3>
+          <p>General Value Functions (GVFs), Temporal Abstraction via Options, POMDPs &amp; PSRs, reward shaping, open challenges, and the future of AI.</p>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
+</body>
+</html>

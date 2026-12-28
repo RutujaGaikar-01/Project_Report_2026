@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 15: Neuroscience &amp; Reinforcement Learning</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <style>
+    :root { --p3: #5b21b6; --p3-light: #f5f3ff; --p3-border: #c4b5fd; }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.93rem; }
+    th, td { border: 1px solid var(--border); padding: 0.65rem 0.85rem; text-align: left; }
+    th { background: var(--p3-light); color: var(--p3); }
+    .eq-box {
+      background: #f8fafc; border-left: 4px solid var(--p3);
+      padding: 0.85rem 1.15rem; margin: 1rem 0; border-radius: 6px; text-align: center;
+      overflow-x: auto;
+    }
+    .real-world {
+      background: linear-gradient(135deg, #f5f3ff, #eff6ff);
+      border: 1px solid var(--p3-border); border-left: 5px solid var(--p3);
+      padding: 1rem 1.2rem; margin: 1rem 0; border-radius: 8px; font-size: 0.94rem;
+    }
+    .real-world strong.rw-title {
+      display: block; color: var(--p3); font-size: 0.96rem; margin-bottom: 0.35rem;
+    }
+    .callout {
+      background: #f1f5f9; border-left: 4px solid var(--primary);
+      padding: 0.9rem 1.15rem; margin: 1rem 0; border-radius: 6px; font-size: 0.94rem;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 0.75rem; }
+    .mini-card {
+      background: var(--bg); border: 1px solid var(--border);
+      border-top: 3px solid var(--p3); border-radius: 8px; padding: 1rem;
+    }
+    .mini-card h3 { font-size: 1.03rem; color: var(--p3); margin-bottom: 0.35rem; }
+    .svg-box {
+      background: #ffffff; border: 1px solid var(--border); border-radius: 10px;
+      padding: 1.1rem; margin: 1.1rem 0; text-align: center; overflow-x: auto;
+    }
+    .svg-caption { font-size: 0.85rem; color: var(--muted); margin-top: 0.45rem; }
+    details {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
+    }
+    summary { font-weight: 600; color: var(--p3); cursor: pointer; }
+    details p, details ul { margin-top: 0.5rem; font-size: 0.93rem; }
+    ul, ol { margin-left: 1.25rem; margin-top: 0.4rem; }
+    li { margin-bottom: 0.35rem; }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <a href="../index.html">RL Project Report 2026</a>
+    <nav>
+      <a href="../index.html">All Chapters</a>
+      <a href="#basics">Basics &amp; Signals</a>
+      <a href="#rpe">Dopamine &amp; RPE</a>
+      <a href="#basal-ganglia">Neural Actor–Critic</a>
+      <a href="#plasticity">3-Factor Plasticity</a>
+      <a href="#model-based">Brain Replay &amp; Beyond</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <h1>Chapter 15: Neuroscience &amp; Reinforcement Learning</h1>
+    <p style="color: var(--muted); margin-bottom: 1.5rem;">
+      Part III: Looking Deeper &bull; Based on Sutton &amp; Barto (2nd Ed.) &bull; Author: Rutuja Gaikar &bull; Guide: Dr. Ajit Kumar
+    </p>
+
+    <!-- 1. NEUROSCIENCE BASICS & REWARD VS. REINFORCEMENT SIGNALS -->
+    <section id="basics" class="section-box">
+      <h2>1. Neuroscience Basics: Reward Signals vs. Reinforcement Signals (Secs. 15.1–15.2)</h2>
+      <p>
+        One of the most celebrated discoveries in modern neuroscience is the striking parallel between <strong>Temporal-Difference (TD) learning</strong> and the brain's <strong>dopamine system</strong>. Before mapping RL onto neural circuits, Chapter 15 draws a crucial distinction between two concepts that are often confused:
+      </p>
+
+      <div class="grid-2">
+        <div class="mini-card">
+          <h3>Primary Reward Signal ($R_t$)</h3>
+          <p>The immediate biological outcome (e.g., juice, food, pain relief) that signals <em>how good</em> an event is right now. It is the raw input to the learning system.</p>
+        </div>
+        <div class="mini-card">
+          <h3>Reinforcement Signal ($\delta_t$)</h3>
+          <p>The <strong>TD prediction error</strong> $\delta_t = R_{t+1} + \gamma V(S_{t+1}) - V(S_t)$ that actually drives synaptic weight updates—measuring whether things turned out <em>better or worse than expected</em>.</p>
+        </div>
+      </div>
+
+      <div class="callout">
+        <strong>Neurobiological Hardware (Sec. 15.1):</strong> Information flows through neurons via electrical spikes (<em>action potentials</em>) and across junctions called <em>synapses</em> via chemical <strong>neurotransmitters</strong>. Unlike fast point-to-point neurotransmitters (glutamate, GABA), <strong>neuromodulators</strong> like <strong>dopamine</strong> broadcast a global scalar signal across wide brain regions—gating synaptic plasticity much like $\delta_t$ multiplies every weight update in RL.
+      </div>
+    </section>
+
+    <!-- 2. THE REWARD PREDICTION ERROR HYPOTHESIS & DOPAMINE -->
+    <section id="rpe" class="section-box">
+      <h2>2. Dopamine &amp; the Reward Prediction Error (RPE) Hypothesis (Secs. 15.3–15.6)</h2>
+      <p>
+        In the 1990s, Wolfram Schultz, Peter Dayan, and Read Montague proposed the <strong>Reward Prediction Error (RPE) Hypothesis</strong>: the phasic (burst/dip) firing of midbrain dopamine neurons in the <strong>Substantia Nigra pars compacta (SNc)</strong> and <strong>Ventral Tegmental Area (VTA)</strong> does <em>not</em> signal pleasure or raw reward—it broadcasts the <strong>TD error $\delta_t$</strong>:
+      </p>
+      <div class="eq-box">
+        $$\text{Phasic Dopamine Activity} \;\approx\; \delta_t \;=\; R_{t+1} + \gamma \hat{v}(S_{t+1}, \mathbf{w}) - \hat{v}(S_t, \mathbf{w})$$
+      </div>
+
+      <div class="svg-box" aria-label="Schultz Dopamine Firing Trace vs TD Error">
+        <svg viewBox="0 0 680 265" width="100%" style="max-width: 660px; height: auto;">
+          <!-- Column guidelines -->
+          <line x1="285" y1="22" x2="285" y2="252" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4,3" />
+          <line x1="510" y1="22" x2="510" y2="252" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4,3" />
+          <text x="285" y="15" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e3a8a">Cue (CS)</text>
+          <text x="510" y="15" text-anchor="middle" font-size="11.5" font-weight="700" fill="#047857">Reward Time (US)</text>
+
+          <!-- Panel 1: Unexpected Reward -->
+          <rect x="12" y="28" width="656" height="66" rx="8" fill="#f8fafc" stroke="#e2e8f0" />
+          <text x="24" y="54" font-size="12" font-weight="700" fill="#0f172a">1. Unexpected Reward</text>
+          <text x="24" y="72" font-size="10.5" fill="#475569">Before learning (&delta; &gt; 0 at US)</text>
+          <polyline points="200,72 485,72 498,72 507,36 516,36 525,72 645,72" fill="none" stroke="#5b21b6" stroke-width="2.5" />
+          <text x="540" y="48" font-size="11" font-weight="700" fill="#047857">Burst (&delta; &gt; 0)</text>
+
+          <!-- Panel 2: Predicted Reward -->
+          <rect x="12" y="106" width="656" height="66" rx="8" fill="#f8fafc" stroke="#e2e8f0" />
+          <text x="24" y="132" font-size="12" font-weight="700" fill="#0f172a">2. Predicted Reward</text>
+          <text x="24" y="150" font-size="10.5" fill="#475569">After learning (shift to CS)</text>
+          <polyline points="200,150 268,150 278,114 290,114 300,150 645,150" fill="none" stroke="#1d4ed8" stroke-width="2.5" />
+          <text x="310" y="126" font-size="11" font-weight="700" fill="#1d4ed8">Burst at CS (&delta; &gt; 0)</text>
+          <text x="522" y="140" font-size="11" font-weight="600" fill="#64748b">No change (&delta; = 0)</text>
+
+          <!-- Panel 3: Omitted Reward -->
+          <rect x="12" y="184" width="656" height="66" rx="8" fill="#fef2f2" stroke="#fecaca" />
+          <text x="24" y="210" font-size="12" font-weight="700" fill="#991b1b">3. Reward Omitted</text>
+          <text x="24" y="228" font-size="10.5" fill="#7f1d1d">Expected US missing (&delta; &lt; 0)</text>
+          <polyline points="200,222 268,222 278,192 290,192 300,222 492,222 503,244 522,244 532,222 645,222" fill="none" stroke="#dc2626" stroke-width="2.5" />
+          <text x="538" y="242" font-size="11" font-weight="700" fill="#dc2626">Dip below baseline (&delta; &lt; 0)</text>
+        </svg>
+        <div class="svg-caption">
+          <strong>Schultz's Landmark Experiment (Figs. 15.1 &amp; 15.2):</strong> Phasic dopamine shifts backward from the primary reward (US) to the earliest predictive cue (CS), and dips below baseline if an expected reward fails to arrive—matching TD($\lambda$) step for step.
+        </div>
+      </div>
+
+      <ul>
+        <li><strong>Causal Proof via Optogenetics (Sec. 15.5):</strong> Steinberg et al. (2013) used light-sensitive channels to artificially trigger dopamine bursts during a <em>blocking</em> experiment (where $\delta_t$ would normally be $0$). Artificially injecting $\delta_t > 0$ unblocked learning—proving dopamine <em>causally</em> drives reinforcement learning.</li>
+        <li><strong>Biological Nuances (Sec. 15.6):</strong> Because firing rates cannot go below zero, negative TD errors ($\delta_t < 0$) have a smaller dynamic range than positive bursts (encoded via the <em>duration</em> of the pause rather than depth).</li>
+      </ul>
+
+      <div class="real-world">
+        <strong class="rw-title">Real-World Connection: Why Anticipation Feels Stronger Than the Reward &amp; How Addiction Hijacks $\delta_t$</strong>
+        Once you learn a cue predicts a treat (e.g., hearing the food-delivery doorbell), your dopamine burst shifts to the <em>cue</em>—not the first bite ($\delta_t \approx 0$ when the reward matches expectation). Addictive drugs artificially force massive dopamine surges ($\delta_t \gg 0$) even when the drug is fully expected, tricking the brain into endlessly increasing the value of drug-seeking actions.
+      </div>
+    </section>
+
+    <!-- 3. NEURAL ACTOR-CRITIC IN THE BASAL GANGLIA -->
+    <section id="basal-ganglia" class="section-box">
+      <h2>3. The Neural Actor–Critic in the Basal Ganglia (Sec. 15.7)</h2>
+      <p>
+        Neuroscientists map the computational <strong>Actor–Critic architecture</strong> (Chapter 13) directly onto the <strong>Basal Ganglia</strong>—a collection of subcortical nuclei essential for action selection and habit learning:
+      </p>
+
+      <div class="svg-box" aria-label="Basal Ganglia Neural Actor-Critic Circuit Diagram">
+        <svg viewBox="0 0 680 230" width="100%" style="max-width: 660px; height: auto;">
+          <defs>
+            <marker id="arr15" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#1e3a8a" />
+            </marker>
+            <marker id="arr15p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#dc2626" />
+            </marker>
+          </defs>
+
+          <!-- Cortex -->
+          <rect x="14" y="78" width="138" height="68" rx="10" fill="#f1f5f9" stroke="#334155" stroke-width="1.7" />
+          <text x="83" y="102" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">Cerebral Cortex</text>
+          <text x="83" y="120" text-anchor="middle" font-size="11" fill="#475569">Sensory / Context</text>
+          <text x="83" y="136" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1e3a8a">State Features x(S_t)</text>
+
+          <!-- Dorsal Striatum (Actor) -->
+          <rect x="215" y="16" width="200" height="66" rx="10" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8" />
+          <text x="315" y="38" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">Dorsal Striatum (ACTOR)</text>
+          <text x="315" y="56" text-anchor="middle" font-size="11" fill="#334155">Action Preferences &pi;(a | s, &theta;)</text>
+          <text x="315" y="72" text-anchor="middle" font-size="10.5" fill="#1d4ed8">Direct (Go) / Indirect (NoGo)</text>
+
+          <!-- Ventral Striatum (Critic) -->
+          <rect x="215" y="144" width="200" height="66" rx="10" fill="#f5f3ff" stroke="#5b21b6" stroke-width="1.8" />
+          <text x="315" y="166" text-anchor="middle" font-size="12.5" font-weight="700" fill="#5b21b6">Ventral Striatum (CRITIC)</text>
+          <text x="315" y="184" text-anchor="middle" font-size="11" fill="#334155">Value Prediction v&#770;(s, w)</text>
+          <text x="315" y="200" text-anchor="middle" font-size="10.5" fill="#5b21b6">Nucleus Accumbens</text>
+
+          <!-- Motor Output -->
+          <rect x="495" y="16" width="168" height="66" rx="10" fill="#ecfdf5" stroke="#047857" stroke-width="1.7" />
+          <text x="579" y="42" text-anchor="middle" font-size="12.5" font-weight="700" fill="#065f46">Thalamus &amp; Motor</text>
+          <text x="579" y="61" text-anchor="middle" font-size="11" fill="#047857">Executes Action A_t</text>
+
+          <!-- Dopamine VTA / SNc -->
+          <rect x="495" y="144" width="168" height="66" rx="10" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8" />
+          <text x="579" y="166" text-anchor="middle" font-size="12.5" font-weight="700" fill="#991b1b">Midbrain Dopamine</text>
+          <text x="579" y="184" text-anchor="middle" font-size="11" fill="#7f1d1d">VTA / SNc</text>
+          <text x="579" y="200" text-anchor="middle" font-size="10.5" font-weight="700" fill="#dc2626">Computes TD Error &delta;_t</text>
+
+          <!-- Cortex -> Actor & Critic -->
+          <path d="M 152 96 L 213 54" fill="none" stroke="#1e3a8a" stroke-width="1.8" marker-end="url(#arr15)" />
+          <path d="M 152 128 L 213 172" fill="none" stroke="#1e3a8a" stroke-width="1.8" marker-end="url(#arr15)" />
+
+          <!-- Actor -> Motor -->
+          <line x1="415" y1="49" x2="493" y2="49" stroke="#1e3a8a" stroke-width="1.8" marker-end="url(#arr15)" />
+
+          <!-- Critic -> Dopamine -->
+          <line x1="415" y1="177" x2="493" y2="177" stroke="#5b21b6" stroke-width="1.8" marker-end="url(#arr15)" />
+          <text x="454" y="170" text-anchor="middle" font-size="10.5" fill="#5b21b6">v&#770;(S_t)</text>
+
+          <!-- Primary Reward -> Dopamine -->
+          <text x="579" y="126" text-anchor="middle" font-size="10.5" font-weight="700" fill="#047857">&darr; Primary Reward R_{t+1}</text>
+
+          <!-- Dopamine Broadcast -> Actor & Critic -->
+          <path d="M 520 144 C 480 105, 430 95, 365 84" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#arr15p)" />
+          <path d="M 495 196 C 460 218, 430 218, 390 210" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#arr15p)" />
+          <text x="456" y="102" text-anchor="middle" font-size="10.5" font-weight="700" fill="#dc2626">&delta;_t Broadcast</text>
+        </svg>
+        <div class="svg-caption">
+          <strong>Basal Ganglia Actor–Critic Circuit (Sec. 15.7):</strong> Cortical state signals feed both the Ventral Striatum (Critic) and Dorsal Striatum (Actor); VTA/SNc dopamine neurons broadcast the TD error $\delta_t$ back to update both pathways simultaneously.
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>Brain Structure</th><th>RL Component</th><th>Primary Function</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Cerebral Cortex</strong></td><td>Feature Extractor $\mathbf{x}(s)$</td><td>Encodes rich sensory, spatial, and contextual state representations.</td></tr>
+          <tr><td><strong>Ventral Striatum (NAc)</strong></td><td>Critic $\hat{v}(s, \mathbf{w})$</td><td>Predicts expected future reward and signals values to midbrain nuclei.</td></tr>
+          <tr><td><strong>Dorsal Striatum</strong></td><td>Actor $\pi(a \mid s, \boldsymbol{\theta})$</td><td>Selects actions via Go (D1) and NoGo (D2) striatal pathways.</td></tr>
+          <tr><td><strong>Midbrain VTA &amp; SNc</strong></td><td>TD Error $\delta_t$</td><td>Broadcasts phasic dopamine RPE to gate corticostriatal plasticity.</td></tr>
+        </tbody>
+      </table>
+
+      <div class="real-world">
+        <strong class="rw-title">Real-World Connection: Parkinson's Disease &amp; Basal Ganglia Control</strong>
+        In Parkinson's disease, dopamine-producing neurons in the SNc degenerate. Without normal dopamine signaling to the Dorsal Striatum (Actor), the balance shifts toward the indirect "NoGo" pathway—making it physically difficult to initiate voluntary movements and impairing reinforcement learning from positive outcomes.
+      </div>
+    </section>
+
+    <!-- 4. THREE-FACTOR SYNAPTIC PLASTICITY & HEDONISTIC NEURONS -->
+    <section id="plasticity" class="section-box">
+      <h2>4. Three-Factor Learning Rules &amp; Collective RL (Secs. 15.8–15.10)</h2>
+      <p>
+        Classical Hebbian learning ("neurons that fire together, wire together") only depends on two local factors: pre-synaptic activity and post-synaptic activity. In corticostriatal synapses, plasticity obeys a <strong>three-factor learning rule</strong> that requires a third global factor—<strong>dopamine ($\delta_t$)</strong>:
+      </p>
+      <div class="eq-box">
+        $$\Delta w_{ij} \;\propto\; \underbrace{\delta_t}_{\text{Dopamine RPE}} \times \underbrace{e_{ij}(t)}_{\text{Synaptic Eligibility Trace (Pre } \times \text{ Post)}}$$
+      </div>
+      <ul>
+        <li><strong>Synaptic Eligibility Traces:</strong> When a cortical neuron (state) fires just before a striatal neuron (action), the synapse sets a temporary biochemical tag (eligibility trace) lasting a few seconds. If a dopamine burst $\delta_t$ arrives before the tag decays, that synapse is strengthened (LTP); if dopamine dips, it is weakened (LTD).</li>
+        <li><strong>Hedonistic Neurons (Sec. 15.9):</strong> Harry Klopf's hypothesis proposed that individual neurons act as tiny self-interested RL agents seeking excitation and avoiding inhibition—an early precursor to modern multi-agent and collective RL.</li>
+        <li><strong>Collective Reinforcement Learning (Sec. 15.10):</strong> Shows how a population of simple RL units (like Williams's REINFORCE units) sharing a single global broadcast $\delta_t$ can collectively climb the gradient of a complex team objective—without requiring biologically implausible weight-transport backpropagation.</li>
+      </ul>
+    </section>
+
+    <!-- 5. MODEL-BASED METHODS IN THE BRAIN -->
+    <section id="model-based" class="section-box">
+      <h2>5. Model-Based RL &amp; Replay in the Brain (Sec. 15.11)</h2>
+      <p>
+        Beyond the model-free Basal Ganglia circuit, the brain implements sophisticated <strong>model-based planning</strong> using the <strong>Hippocampus</strong> and <strong>Prefrontal Cortex (PFC / OFC)</strong>:
+      </p>
+      <div class="grid-2">
+        <div class="mini-card">
+          <h3>Hippocampal Place Cells &amp; Preplay</h3>
+          <p>When a rat pauses at a maze junction, hippocampal place cells rapidly sweep forward along candidate routes—performing biological <em>decision-time planning</em> before the animal chooses a turn.</p>
+        </div>
+        <div class="mini-card">
+          <h3>Sleep Replay = Biological Dyna-Q</h3>
+          <p>During rest and sleep, the hippocampus replays compressed past trajectories (both forward and backward from reward sites), training cortical/striatal value networks offline—mirroring <strong>Dyna-Q</strong> and <strong>Experience Replay</strong>.</p>
+        </div>
+      </div>
+
+      <div class="real-world">
+        <strong class="rw-title">Real-World Connection: Why "Sleeping on a Problem" Works</strong>
+        During slow-wave sleep, your hippocampus replays the day's key experiences at $10\times\text{--}20\times$ speed, running internal background planning updates across your cortex—just like Dyna-Q running $n$ planning steps per real interaction to consolidate long-term policies.
+      </div>
+    </section>
+
+    <div class="chapter-nav">
+      <a class="btn" href="ch14.html">&larr; Previous: Chapter 14</a>
+      <a class="btn" href="ch16.html">Next: Chapter 16 (Applications &amp; Case Studies) &rarr;</a>
+    </div>
+  </main>
+
+  <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
+</body>
+</html>

@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RL Example 3: Master Chess Player</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --purple: #7c3aed;
+      --sq-light: #f1f5f9;
+      --sq-dark: #94a3b8;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 960px;
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+    }
+
+    h1 { margin: 0 0 6px; font-size: 1.4rem; }
+    .subtitle { margin: 0 0 20px; color: var(--muted); font-size: 0.92rem; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 820px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    /* Board & Evaluation Bar */
+    .board-area {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .eval-bar {
+      width: 22px;
+      background: #1e293b;
+      border-radius: 6px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column-reverse;
+      border: 1px solid #cbd5e1;
+      flex-shrink: 0;
+    }
+
+    .eval-fill {
+      background: #f8fafc;
+      height: 50%;
+      transition: height 0.35s ease;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      width: 100%;
+      max-width: 344px;
+      aspect-ratio: 1 / 1;
+      border: 2px solid #334155;
+      border-radius: 6px;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .sq {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.75rem;
+      cursor: pointer;
+      position: relative;
+      transition: background 0.12s;
+    }
+
+    .sq.light { background: var(--sq-light); }
+    .sq.dark { background: var(--sq-dark); }
+    .sq.selected { background: #93c5fd !important; }
+    .sq.last-move { box-shadow: inset 0 0 0 3px rgba(234, 179, 8, 0.85); }
+    .sq.in-check { background: #fca5a5 !important; }
+
+    .sq.legal::after {
+      content: "";
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: rgba(37, 99, 235, 0.55);
+      position: absolute;
+    }
+    .sq.legal.capture::after {
+      width: 86%;
+      height: 86%;
+      background: transparent;
+      border: 3px solid rgba(220, 38, 38, 0.7);
+    }
+
+    .piece-w { color: #ffffff; text-shadow: 0 1px 2px #0f172a, 0 0 2px #0f172a; }
+    .piece-b { color: #0f172a; text-shadow: 0 1px 1px rgba(255,255,255,0.4); }
+
+    /* Stats */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+    .stat-value { font-size: 1.1rem; font-weight: 700; margin-top: 2px; }
+
+    .panel {
+      background: #f1f5f9;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      font-size: 0.86rem;
+    }
+
+    .panel label {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .panel input[type="range"] { width: 100%; cursor: pointer; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    button {
+      padding: 8px 13px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.84rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-purple { background: var(--purple); color: #fff; }
+    .btn-green { background: var(--success); color: #fff; }
+    .btn-reset { background: #e2e8f0; color: var(--text); }
+
+    /* Candidate Moves Table */
+    .candidates {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 0.82rem;
+    }
+    .candidates h3 {
+      margin: 0 0 8px;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.03em;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.76rem; }
+    tr:last-child td { border-bottom: none; }
+
+    .log {
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.78rem;
+      padding: 10px 12px;
+      border-radius: 8px;
+      height: 118px;
+      overflow-y: auto;
+      line-height: 1.5;
+    }
+    .log .pos { color: #4ade80; }
+    .log .neg { color: #f87171; }
+    .log .info { color: #93c5fd; }
+    .log .warn { color: #facc15; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>♟️ Master Chess Player</h1>
+    <p class="subtitle">
+      Balance immediate board intuition $V(s)$ with multi-move lookahead planning, while true reward (+1 Win / −1 Loss) is delayed until checkmate.
+    </p>
+
+    <div class="layout">
+      <!-- Chessboard + Value Bar -->
+      <div>
+        <div class="board-area">
+          <div class="eval-bar" title="White Value Estimate V(s)">
+            <div class="eval-fill" id="evalFill"></div>
+          </div>
+          <div class="board" id="board"></div>
+        </div>
+        <div style="font-size:0.78rem; color:#64748b; margin-top:8px; text-align:center;">
+          White Bar = Value Estimate V(s) &nbsp;|&nbsp; Click a White piece to move
+        </div>
+      </div>
+
+      <!-- Telemetry & Controls -->
+      <div>
+        <div class="stats">
+          <div class="stat-box">
+            <div class="stat-label">Turn / Ply</div>
+            <div class="stat-value" id="turnStat">White (0)</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Value Est. V(s)</div>
+            <div class="stat-value" id="valStat">0.00</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">True Reward</div>
+            <div class="stat-value" id="rewardStat">0 (Delayed)</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <label for="depthSlider">
+            <span>🧠 Planning Lookahead Depth</span>
+            <span id="depthLbl">2-Ply (Anticipates Reply)</span>
+          </label>
+          <input type="range" id="depthSlider" min="1" max="3" step="1" value="2" oninput="updateDepthLabel()" />
+        </div>
+
+        <div class="controls">
+          <button class="btn-primary" onclick="aiStep()">AI Suggest & Move</button>
+          <button class="btn-purple" id="autoBtn" onclick="toggleAuto()">▶ AI vs. AI</button>
+          <button class="btn-green" onclick="loadPreset('tactical')">Tactical Setup</button>
+          <button class="btn-reset" onclick="loadPreset('standard')">Full Board</button>
+        </div>
+
+        <div class="candidates">
+          <h3>Top Candidate Moves (Intuition vs. Planning)</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Move</th>
+                <th>1-Ply Intuition</th>
+                <th>N-Ply Planning</th>
+              </tr>
+            </thead>
+            <tbody id="candBody">
+              <tr><td colspan="3" style="color:#64748b;">Make a move or click "AI Suggest & Move" to inspect search scores.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SYMBOLS = {
+      wK: "♔", wQ: "♕", wR: "♖", wB: "♗", wN: "♘", wP: "♙",
+      bK: "♚", bQ: "♛", bR: "♜", bB: "♝", bN: "♞", bP: "♟"
+    };
+    const PIECE_VAL = { P: 1, N: 3.2, B: 3.3, R: 5, Q: 9, K: 0 };
+    const FILES = "abcdefgh";
+
+    let board = [];
+    let turn = "w";
+    let ply = 0;
+    let selected = null;
+    let legalForSelected = [];
+    let lastMove = null;
+    let gameOver = false;
+    let autoTimer = null;
+
+    const inBounds = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
+    const cloneBoard = (b) => b.map(row => row.slice());
+    const sqName = (r, c) => FILES[c] + (8 - r);
+
+    function createPreset(type) {
+      if (type === "standard") {
+        return [
+          ["bR","bN","bB","bQ","bK","bB","bN","bR"],
+          ["bP","bP","bP","bP","bP","bP","bP","bP"],
+          [null,null,null,null,null,null,null,null],
+          [null,null,null,null,null,null,null,null],
+          [null,null,null,null,null,null,null,null],
+          [null,null,null,null,null,null,null,null],
+          ["wP","wP","wP","wP","wP","wP","wP","wP"],
+          ["wR","wN","wB","wQ","wK","wB","wN","wR"]
+        ];
+      }
+      // Tactical middlegame/endgame for faster delayed-reward resolution
+      return [
+        ["bR", null, null, "bQ", "bK", null, null, null],
+        ["bP", "bP", null, null, null, "bP", "bP", null],
+        [null, null, "bN", null, "bP", null, null, null],
+        [null, null, null, "bB", null, null, null, null],
+        [null, null, null, "wP", "wN", null, null, null],
+        [null, null, "wB", null, null, null, null, null],
+        ["wP", "wP", null, null, null, "wP", "wP", null],
+        ["wR", null, null, "wQ", "wK", null, null, null]
+      ];
+    }
+
+    function applyMove(b, m) {
+      const nb = cloneBoard(b);
+      let piece = nb[m.fr][m.fc];
+      nb[m.fr][m.fc] = null;
+      // Auto-promote pawn to Queen
+      if (piece[1] === "P" && (m.tr === 0 || m.tr === 7)) {
+        piece = piece[0] + "Q";
+      }
+      nb[m.tr][m.tc] = piece;
+      return nb;
+    }
+
+    function isSquareAttacked(b, r, c, byColor) {
+      // Pawns
+      const pDir = byColor === "w" ? 1 : -1;
+      for (const dc of [-1, 1]) {
+        const pr = r + pDir, pc = c + dc;
+        if (inBounds(pr, pc) && b[pr][pc] === byColor + "P") return true;
+      }
+      // Knights
+      const kJumps = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+      for (const [dr, dc] of kJumps) {
+        const nr = r + dr, nc = c + dc;
+        if (inBounds(nr, nc) && b[nr][nc] === byColor + "N") return true;
+      }
+      // King
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (!dr && !dc) continue;
+          const kr = r + dr, kc = c + dc;
+          if (inBounds(kr, kc) && b[kr][kc] === byColor + "K") return true;
+        }
+      }
+      // Rooks / Queens
+      const ortho = [[-1,0],[1,0],[0,-1],[0,1]];
+      for (const [dr, dc] of ortho) {
+        let nr = r + dr, nc = c + dc;
+        while (inBounds(nr, nc)) {
+          const p = b[nr][nc];
+          if (p) {
+            if (p === byColor + "R" || p === byColor + "Q") return true;
+            break;
+          }
+          nr += dr; nc += dc;
+        }
+      }
+      // Bishops / Queens
+      const diag = [[-1,-1],[-1,1],[1,-1],[1,1]];
+      for (const [dr, dc] of diag) {
+        let nr = r + dr, nc = c + dc;
+        while (inBounds(nr, nc)) {
+          const p = b[nr][nc];
+          if (p) {
+            if (p === byColor + "B" || p === byColor + "Q") return true;
+            break;
+          }
+          nr += dr; nc += dc;
+        }
+      }
+      return false;
+    }
+
+    function findKing(b, color) {
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          if (b[r][c] === color + "K") return { r, c };
+        }
+      }
+      return null;
+    }
+
+    function isInCheck(b, color) {
+      const k = findKing(b, color);
+      if (!k) return true;
+      return isSquareAttacked(b, k.r, k.c, color === "w" ? "b" : "w");
+    }
+
+    function getLegalMoves(b, color) {
+      const moves = [];
+      const opp = color === "w" ? "b" : "w";
+
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = b[r][c];
+          if (!p || p[0] !== color) continue;
+          const type = p[1];
+          const cand = [];
+
+          if (type === "P") {
+            const dir = color === "w" ? -1 : 1;
+            const startRow = color === "w" ? 6 : 1;
+            if (inBounds(r + dir, c) && !b[r + dir][c]) {
+              cand.push({ fr: r, fc: c, tr: r + dir, tc: c });
+              if (r === startRow && !b[r + 2 * dir][c]) {
+                cand.push({ fr: r, fc: c, tr: r + 2 * dir, tc: c });
+              }
+            }
+            for (const dc of [-1, 1]) {
+              const nr = r + dir, nc = c + dc;
+              if (inBounds(nr, nc) && b[nr][nc] && b[nr][nc][0] === opp) {
+                cand.push({ fr: r, fc: c, tr: nr, tc: nc });
+              }
+            }
+          } else if (type === "N") {
+            for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
+              const nr = r + dr, nc = c + dc;
+              if (inBounds(nr, nc) && (!b[nr][nc] || b[nr][nc][0] === opp)) {
+                cand.push({ fr: r, fc: c, tr: nr, tc: nc });
+              }
+            }
+          } else if (type === "K") {
+            for (let dr = -1; dr <= 1; dr++) {
+              for (let dc = -1; dc <= 1; dc++) {
+                if (!dr && !dc) continue;
+                const nr = r + dr, nc = c + dc;
+                if (inBounds(nr, nc) && (!b[nr][nc] || b[nr][nc][0] === opp)) {
+                  cand.push({ fr: r, fc: c, tr: nr, tc: nc });
+                }
+              }
+            }
+          } else {
+            const dirs = [];
+            if (type === "R" || type === "Q") dirs.push([-1,0],[1,0],[0,-1],[0,1]);
+            if (type === "B" || type === "Q") dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+            for (const [dr, dc] of dirs) {
+              let nr = r + dr, nc = c + dc;
+              while (inBounds(nr, nc)) {
+                if (!b[nr][nc]) {
+                  cand.push({ fr: r, fc: c, tr: nr, tc: nc });
+                } else {
+                  if (b[nr][nc][0] === opp) cand.push({ fr: r, fc: c, tr: nr, tc: nc });
+                  break;
+                }
+                nr += dr; nc += dc;
+              }
+            }
+          }
+
+          for (const m of cand) {
+            if (!isInCheck(applyMove(b, m), color)) moves.push(m);
+          }
+        }
+      }
+      return moves;
+    }
+
+    // Immediate Board Intuition (White perspective, in pawn units)
+    function evalBoard(b) {
+      let score = 0;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = b[r][c];
+          if (!p) continue;
+          const sign = p[0] === "w" ? 1 : -1;
+          const type = p[1];
+          const centerBonus = (3.5 - Math.abs(r - 3.5) + 3.5 - Math.abs(c - 3.5)) * 0.05;
+          const advBonus = type === "P" ? (p[0] === "w" ? (6 - r) : (r - 1)) * 0.08 : 0;
+          score += sign * (PIECE_VAL[type] + centerBonus + advBonus);
+        }
+      }
+      return score;
+    }
+
+    function minimax(b, depth, alpha, beta, maximizing) {
+      const color = maximizing ? "w" : "b";
+      const moves = getLegalMoves(b, color);
+
+      if (moves.length === 0) {
+        if (isInCheck(b, color)) return maximizing ? -100 - depth : 100 + depth;
+        return 0; // Stalemate
+      }
+      if (depth === 0) return evalBoard(b);
+
+      // Order captures first for faster alpha-beta pruning
+      moves.sort((a, m) => (b[m.tr][m.tc] ? 1 : 0) - (b[a.tr][a.tc] ? 1 : 0));
+
+      if (maximizing) {
+        let best = -Infinity;
+        for (const m of moves) {
+          const val = minimax(applyMove(b, m), depth - 1, alpha, beta, false);
+          best = Math.max(best, val);
+          alpha = Math.max(alpha, best);
+          if (beta <= alpha) break;
+        }
+        return best;
+      } else {
+        let best = Infinity;
+        for (const m of moves) {
+          const val = minimax(applyMove(b, m), depth - 1, alpha, beta, true);
+          best = Math.min(best, val);
+          beta = Math.min(beta, best);
+          if (beta <= alpha) break;
+        }
+        return best;
+      }
+    }
+
+    function analyzeMoves(color) {
+      const depth = Number(document.getElementById("depthSlider").value);
+      const moves = getLegalMoves(board, color);
+      const isWhite = color === "w";
+
+      const scored = moves.map(m => {
+        const nb = applyMove(board, m);
+        const intuition = evalBoard(nb);
+        const planning = depth === 1
+          ? intuition
+          : minimax(nb, depth - 1, -Infinity, Infinity, !isWhite);
+        const capture = board[m.tr][m.tc] ? "x" : "→";
+        const label = `${SYMBOLS[board[m.fr][m.fc]]} ${sqName(m.fr, m.fc)}${capture}${sqName(m.tr, m.tc)}`;
+        return { move: m, label, intuition, planning };
+      });
+
+      scored.sort((a, b) => isWhite ? b.planning - a.planning : a.planning - b.planning);
+
+      // Render Top 3 candidates
+      const tbody = document.getElementById("candBody");
+      if (scored.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="3">No legal moves.</td></tr>`;
+      } else {
+        tbody.innerHTML = scored.slice(0, 3).map((s, idx) => `
+          <tr style="${idx === 0 ? "font-weight:700; background:#eff6ff;" : ""}">
+            <td>${s.label}</td>
+            <td>${(s.intuition >= 0 ? "+" : "") + s.intuition.toFixed(2)}</td>
+            <td>${Math.abs(s.planning) > 50 ? (s.planning > 0 ? "+Mate" : "-Mate") : (s.planning >= 0 ? "+" : "") + s.planning.toFixed(2)}</td>
+          </tr>
+        `).join("");
+      }
+
+      return scored;
+    }
+
+    function executeMove(m, actor) {
+      const piece = board[m.fr][m.fc];
+      const cap = board[m.tr][m.tc];
+      board = applyMove(board, m);
+      lastMove = m;
+      ply++;
+      selected = null;
+      legalForSelected = [];
+
+      const notation = `${SYMBOLS[piece]} ${sqName(m.fr, m.fc)}${cap ? "x" : "→"}${sqName(m.tr, m.tc)}`;
+      turn = turn === "w" ? "b" : "w";
+
+      const nextMoves = getLegalMoves(board, turn);
+      const inCheck = isInCheck(board, turn);
+
+      if (nextMoves.length === 0) {
+        gameOver = true;
+        if (autoTimer) toggleAuto();
+        if (inCheck) {
+          const whiteWon = turn === "b";
+          document.getElementById("rewardStat").textContent = whiteWon ? "+1.0 (Win!)" : "-1.0 (Loss)";
+          document.getElementById("rewardStat").style.color = whiteWon ? "#16a34a" : "#dc2626";
+          addLog(`${actor}: ${notation} → CHECKMATE! Terminal Reward: ${whiteWon ? "+1" : "-1"}`, whiteWon ? "pos" : "neg");
+        } else {
+          document.getElementById("rewardStat").textContent = "0.0 (Draw)";
+          addLog(`${actor}: ${notation} → STALEMATE! Terminal Reward: 0`, "warn");
+        }
+      } else if (ply >= 80) {
+        gameOver = true;
+        if (autoTimer) toggleAuto();
+        document.getElementById("rewardStat").textContent = "0.0 (Draw)";
+        addLog(`Move limit reached → Draw (Reward: 0)`, "warn");
+      } else {
+        addLog(`${actor}: ${notation}${inCheck ? " (+Check)" : ""} | Step Reward: 0`, "info");
+      }
+
+      render();
+    }
+
+    function onSquareClick(r, c) {
+      if (gameOver || turn !== "w") return;
+
+      const match = legalForSelected.find(m => m.tr === r && m.tc === c);
+      if (match) {
+        executeMove(match, "You (White)");
+        if (!gameOver) {
+          setTimeout(() => {
+            if (!gameOver && turn === "b") aiStep();
+          }, 260);
+        }
+        return;
+      }
+
+      if (board[r][c] && board[r][c][0] === "w") {
+        selected = { r, c };
+        legalForSelected = getLegalMoves(board, "w").filter(m => m.fr === r && m.fc === c);
+      } else {
+        selected = null;
+        legalForSelected = [];
+      }
+      render();
+    }
+
+    function aiStep() {
+      if (gameOver) return;
+      const scored = analyzeMoves(turn);
+      if (scored.length === 0) return;
+
+      // Slight tie-breaking among equally top-scored moves
+      const bestVal = scored[0].planning;
+      const topMoves = scored.filter(s => Math.abs(s.planning - bestVal) < 0.05);
+      const chosen = topMoves[Math.floor(Math.random() * topMoves.length)];
+      const actor = turn === "w" ? "AI (White)" : "AI (Black)";
+      executeMove(chosen.move, actor);
+    }
+
+    function toggleAuto() {
+      const btn = document.getElementById("autoBtn");
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        btn.textContent = "▶ AI vs. AI";
+      } else {
+        if (gameOver) loadPreset("tactical");
+        btn.textContent = "⏸ Pause";
+        autoTimer = setInterval(aiStep, 650);
+      }
+    }
+
+    function updateDepthLabel() {
+      const d = Number(document.getElementById("depthSlider").value);
+      const labels = {
+        1: "1-Ply (Pure Intuition)",
+        2: "2-Ply (Anticipates Reply)",
+        3: "3-Ply (Deeper Planning)"
+      };
+      document.getElementById("depthLbl").textContent = labels[d];
+    }
+
+    function addLog(msg, cls = "info") {
+      const log = document.getElementById("log");
+      log.innerHTML = `<div class="${cls}">[Ply ${ply}] ${msg}</div>` + log.innerHTML;
+    }
+
+    function render() {
+      const boardEl = document.getElementById("board");
+      boardEl.innerHTML = "";
+      const wInCheck = isInCheck(board, "w");
+      const bInCheck = isInCheck(board, "b");
+
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const sq = document.createElement("div");
+          sq.className = `sq ${(r + c) % 2 === 0 ? "light" : "dark"}`;
+
+          if (selected && selected.r === r && selected.c === c) sq.classList.add("selected");
+          if (lastMove && ((lastMove.fr === r && lastMove.fc === c) || (lastMove.tr === r && lastMove.tc === c))) {
+            sq.classList.add("last-move");
+          }
+
+          const isLegal = legalForSelected.some(m => m.tr === r && m.tc === c);
+          if (isLegal) {
+            sq.classList.add("legal");
+            if (board[r][c]) sq.classList.add("capture");
+          }
+
+          const p = board[r][c];
+          if (p) {
+            if ((p === "wK" && wInCheck) || (p === "bK" && bInCheck)) sq.classList.add("in-check");
+            const span = document.createElement("span");
+            span.className = p[0] === "w" ? "piece-w" : "piece-b";
+            span.textContent = SYMBOLS[p];
+            sq.appendChild(span);
+          }
+
+          sq.onclick = () => onSquareClick(r, c);
+          boardEl.appendChild(sq);
+        }
+      }
+
+      // Update Value Estimate V(s) in [-1, 1]
+      const rawEval = evalBoard(board);
+      const vEst = Math.tanh(rawEval / 7);
+      document.getElementById("valStat").textContent = (vEst >= 0 ? "+" : "") + vEst.toFixed(2);
+      document.getElementById("evalFill").style.height = `${((vEst + 1) / 2) * 100}%`;
+      document.getElementById("turnStat").textContent = `${turn === "w" ? "White" : "Black"} (${ply})`;
+    }
+
+    function loadPreset(type) {
+      if (autoTimer) toggleAuto();
+      board = createPreset(type);
+      turn = "w";
+      ply = 0;
+      selected = null;
+      legalForSelected = [];
+      lastMove = null;
+      gameOver = false;
+      document.getElementById("rewardStat").textContent = "0 (Delayed)";
+      document.getElementById("rewardStat").style.color = "#0f172a";
+      document.getElementById("log").innerHTML = "";
+      document.getElementById("candBody").innerHTML =
+        `<tr><td colspan="3" style="color:#64748b;">Make a move or click "AI Suggest & Move" to inspect search scores.</td></tr>`;
+      addLog(`Loaded ${type === "tactical" ? "Tactical Setup" : "Full Chess Board"}. Intermediate moves give 0 reward.`, "info");
+      render();
+    }
+
+    updateDepthLabel();
+    loadPreset("tactical");
+  </script>
+</body>
+</html>

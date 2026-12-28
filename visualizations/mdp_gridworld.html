@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 3: 5×5 Gridworld MDP Explorer (Figures 3.2 & 3.5)</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --purple: #7c3aed;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 980px;
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+    }
+
+    h1 { margin: 0 0 6px; font-size: 1.45rem; }
+    .subtitle { margin: 0 0 18px; color: var(--muted); font-size: 0.92rem; }
+
+    /* Top Control Bar */
+    .controls-bar {
+      display: grid;
+      grid-template-columns: 1.3fr 1.2fr auto;
+      gap: 16px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+      align-items: center;
+    }
+    @media (max-width: 780px) {
+      .controls-bar { grid-template-columns: 1fr; }
+    }
+
+    .mode-switch {
+      display: flex;
+      background: #e2e8f0;
+      border-radius: 8px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .mode-btn {
+      flex: 1;
+      border: none;
+      background: transparent;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.84rem;
+      color: #475569;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .mode-btn.active {
+      background: #ffffff;
+      color: var(--primary);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    .slider-group label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .slider-group input[type="range"] { width: 100%; cursor: pointer; }
+
+    .toggle-check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .toggle-check input { transform: scale(1.15); cursor: pointer; }
+
+    /* Main Split Layout */
+    .layout {
+      display: grid;
+      grid-template-columns: 400px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 820px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    /* 5x5 Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      background: #cbd5e1;
+      padding: 8px;
+      border-radius: 10px;
+      aspect-ratio: 1 / 1;
+      user-select: none;
+    }
+
+    .cell {
+      background: #ffffff;
+      border-radius: 7px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: transform 0.12s, border-color 0.15s;
+    }
+    .cell:hover { transform: scale(1.03); z-index: 2; }
+    .cell.selected {
+      border-color: #0f172a;
+      box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.2);
+      z-index: 3;
+    }
+
+    .cell-tag {
+      position: absolute;
+      top: 4px;
+      left: 5px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    .tag-A { background: #2563eb; color: #fff; }
+    .tag-Ap { background: #dbeafe; color: #1d4ed8; }
+    .tag-B { background: #7c3aed; color: #fff; }
+    .tag-Bp { background: #ede9fe; color: #6d28d9; }
+
+    .cell-val {
+      font-size: 1.05rem;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+    .cell-arrows {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #0f172a;
+      margin-top: 2px;
+      letter-spacing: 1px;
+      min-height: 16px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      margin-top: 10px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    /* Bellman Inspector Panel */
+    .inspector {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+
+    .insp-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .insp-title { font-size: 1rem; font-weight: 800; }
+    .insp-val {
+      font-size: 1.05rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+
+    .formula-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.8rem;
+      padding: 12px 14px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      line-height: 1.55;
+      overflow-x: auto;
+    }
+    .formula-box .hl { color: #38bdf8; font-weight: 700; }
+    .formula-box .pos { color: #4ade80; font-weight: 700; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.83rem;
+      background: #ffffff;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    th, td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      background: #f1f5f9;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    tr:last-child td { border-bottom: none; }
+    tr.opt-row { background: #ecfdf5; font-weight: 700; }
+    .badge-opt {
+      display: inline-block;
+      font-size: 0.7rem;
+      background: #16a34a;
+      color: #fff;
+      padding: 1px 6px;
+      border-radius: 4px;
+      margin-left: 6px;
+    }
+
+    .note-box {
+      margin-top: 12px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🧭 5×5 Gridworld MDP Explorer (Figures 3.2 &amp; 3.5)</h1>
+    <p class="subtitle">
+      Compare the equiprobable random policy (v<sub>π</sub>) against the optimal policy (v<sub>*</sub>, π<sub>*</sub>). Click any cell to inspect its live Bellman equation.
+    </p>
+
+    <div class="controls-bar">
+      <div class="mode-switch">
+        <button class="mode-btn active" id="btnRandom" onclick="setMode('random')">
+          Random Policy (v<sub>π</sub>, Fig. 3.2)
+        </button>
+        <button class="mode-btn" id="btnOptimal" onclick="setMode('optimal')">
+          Optimal Policy (v<sub>*</sub>, Fig. 3.5)
+        </button>
+      </div>
+
+      <div class="slider-group">
+        <label for="gammaSlider">
+          <span>Discount Factor (γ)</span>
+          <strong id="gammaVal" style="color:#2563eb;">0.90</strong>
+        </label>
+        <input type="range" id="gammaSlider" min="0" max="0.95" step="0.05" value="0.90" oninput="onGammaChange()" />
+      </div>
+
+      <label class="toggle-check">
+        <input type="checkbox" id="arrowCheck" checked onchange="render()" />
+        Show Arrows
+      </label>
+    </div>
+
+    <div class="layout">
+      <!-- Left: 5x5 Grid -->
+      <div>
+        <div class="grid" id="grid"></div>
+        <div class="legend">
+          <span><strong>A → A′</strong>: +10 reward</span>
+          <span><strong>B → B′</strong>: +5 reward</span>
+          <span><strong>Off-grid</strong>: −1 (stay)</span>
+          <span><strong>Normal</strong>: 0</span>
+        </div>
+      </div>
+
+      <!-- Right: Live Bellman Equation Inspector -->
+      <div class="inspector">
+        <div class="insp-header">
+          <div class="insp-title" id="inspTitle">State (0, 1) — Special A</div>
+          <div class="insp-val" id="inspVal">v(s) = 8.8</div>
+        </div>
+
+        <div class="formula-box" id="formulaBox"></div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Action</th>
+              <th>Next State s′</th>
+              <th>Reward r</th>
+              <th>r + γ·v(s′)</th>
+            </tr>
+          </thead>
+          <tbody id="actionTable"></tbody>
+        </table>
+
+        <div class="note-box" id="noteBox"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const N = 5;
+    const ACTIONS = [
+      { name: "North", arrow: "↑", dr: -1, dc: 0 },
+      { name: "South", arrow: "↓", dr: 1,  dc: 0 },
+      { name: "East",  arrow: "→", dr: 0,  dc: 1 },
+      { name: "West",  arrow: "←", dr: 0,  dc: -1 }
+    ];
+
+    let mode = "random"; // "random" | "optimal"
+    let gamma = 0.90;
+    let selected = { r: 0, c: 1 }; // Start on State A
+    let V = Array.from({ length: N }, () => new Array(N).fill(0));
+
+    // MDP transition dynamics p(s', r | s, a)
+    function stepMDP(r, c, action) {
+      if (r === 0 && c === 1) return { nr: 4, nc: 1, reward: 10, special: "A → A′" };
+      if (r === 0 && c === 3) return { nr: 2, nc: 3, reward: 5,  special: "B → B′" };
+
+      const nr = r + action.dr;
+      const nc = c + action.dc;
+      if (nr < 0 || nr >= N || nc < 0 || nc >= N) {
+        return { nr: r, nc: c, reward: -1, special: "Off-grid" };
+      }
+      return { nr, nc, reward: 0, special: "" };
+    }
+
+    // Solve exact V_pi or V_* via iterative Bellman updates
+    function solveMDP() {
+      V = Array.from({ length: N }, () => new Array(N).fill(0));
+      const theta = 1e-8;
+
+      for (let iter = 0; iter < 5000; iter++) {
+        let delta = 0;
+        const nextV = Array.from({ length: N }, () => new Array(N).fill(0));
+
+        for (let r = 0; r < N; r++) {
+          for (let c = 0; c < N; c++) {
+            const qVals = ACTIONS.map(a => {
+              const { nr, nc, reward } = stepMDP(r, c, a);
+              return reward + gamma * V[nr][nc];
+            });
+
+            const newVal = mode === "random"
+              ? 0.25 * qVals.reduce((s, x) => s + x, 0)
+              : Math.max(...qVals);
+
+            nextV[r][c] = newVal;
+            delta = Math.max(delta, Math.abs(newVal - V[r][c]));
+          }
+        }
+        V = nextV;
+        if (delta < theta) break;
+      }
+    }
+
+    function getOptimalActions(r, c) {
+      const qVals = ACTIONS.map(a => {
+        const { nr, nc, reward } = stepMDP(r, c, a);
+        return reward + gamma * V[nr][nc];
+      });
+      const maxQ = Math.max(...qVals);
+      return ACTIONS.filter((_, i) => Math.abs(qVals[i] - maxQ) < 1e-5);
+    }
+
+    function cellColor(val, minV, maxV) {
+      if (val >= 0) {
+        const t = maxV > 0 ? Math.min(1, val / maxV) : 0;
+        const l = 97 - t * 24;
+        return `hsl(214, 90%, ${l}%)`;
+      } else {
+        const t = minV < 0 ? Math.min(1, val / minV) : 0;
+        const l = 97 - t * 20;
+        return `hsl(0, 88%, ${l}%)`;
+      }
+    }
+
+    function stateLabel(r, c) {
+      if (r === 0 && c === 1) return "State (0, 1) — Special A";
+      if (r === 4 && c === 1) return "State (4, 1) — Landing A′";
+      if (r === 0 && c === 3) return "State (0, 3) — Special B";
+      if (r === 2 && c === 3) return "State (2, 3) — Landing B′";
+      return `State (${r}, ${c})`;
+    }
+
+    function renderInspector() {
+      const { r, c } = selected;
+      const val = V[r][c];
+      const sym = mode === "random" ? "v_π" : "v_*";
+
+      document.getElementById("inspTitle").textContent = stateLabel(r, c);
+      document.getElementById("inspVal").textContent = `${sym}(s) = ${val.toFixed(2)}`;
+
+      const rows = ACTIONS.map(a => {
+        const res = stepMDP(r, c, a);
+        const q = res.reward + gamma * V[res.nr][res.nc];
+        return { a, ...res, q };
+      });
+
+      const maxQ = Math.max(...rows.map(x => x.q));
+
+      // Formula text
+      const fBox = document.getElementById("formulaBox");
+      if (mode === "random") {
+        const terms = rows.map(x => `(${x.reward} + ${gamma.toFixed(2)}×${V[x.nr][x.nc].toFixed(2)})`).join(" + ");
+        fBox.innerHTML =
+          `<div class="hl">Bellman Expectation Equation (π(a|s) = 0.25):</div>` +
+          `v_π(s) = 0.25 × [ ${terms} ]<br>` +
+          `v_π(s) = <span class="pos">${val.toFixed(2)}</span>`;
+      } else {
+        const terms = rows.map(x => `${x.a.arrow}:${x.q.toFixed(2)}`).join(",  ");
+        fBox.innerHTML =
+          `<div class="hl">Bellman Optimality Equation:</div>` +
+          `v_*(s) = max<sub>a</sub> [ r + γ·v_*(s′) ] = max { ${terms} }<br>` +
+          `v_*(s) = <span class="pos">${val.toFixed(2)}</span>`;
+      }
+
+      // Action breakdown table
+      const tbody = document.getElementById("actionTable");
+      tbody.innerHTML = rows.map(x => {
+        const isOpt = mode === "optimal" && Math.abs(x.q - maxQ) < 1e-5;
+        const extra = x.special ? ` <span style="color:#64748b;font-size:0.75rem;">(${x.special})</span>` : "";
+        return `
+          <tr class="${isOpt ? "opt-row" : ""}">
+            <td>${x.a.arrow} ${x.a.name}${isOpt ? `<span class="badge-opt">π*</span>` : ""}</td>
+            <td>(${x.nr}, ${x.nc})${extra}</td>
+            <td>${x.reward > 0 ? "+" + x.reward : x.reward}</td>
+            <td>${x.q.toFixed(2)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      const note = document.getElementById("noteBox");
+      if (r === 0 && c === 1) {
+        note.textContent = "Notice: From A, all 4 actions teleport to A′ with +10 reward. Under the random policy at γ=0.9, v_π(A) = 8.8 is less than +10 because A′ sits on the bottom edge where random moves often incur −1 off-grid penalties.";
+      } else if (r === 0 && c === 3) {
+        note.textContent = "Notice: From B, all 4 actions teleport to B′ with +5 reward. Under the random policy at γ=0.9, v_π(B) = 5.3 exceeds +5 because B′ is safely in the interior with easy access back to A and B.";
+      } else {
+        note.textContent = mode === "random"
+          ? "Each action has equal probability 0.25. Edge cells have lower values because stepping off-grid gives −1."
+          : "Optimal arrows point along shortest paths toward A (+10) or B (+5) without ever stepping off-grid.";
+      }
+    }
+
+    function render() {
+      const grid = document.getElementById("grid");
+      grid.innerHTML = "";
+      const showArrows = document.getElementById("arrowCheck").checked;
+
+      const flat = V.flat();
+      const minV = Math.min(...flat);
+      const maxV = Math.max(...flat);
+
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          const cell = document.createElement("div");
+          cell.className = "cell";
+          if (selected.r === r && selected.c === c) cell.classList.add("selected");
+          cell.style.background = cellColor(V[r][c], minV, maxV);
+
+          // Special state tags
+          if (r === 0 && c === 1) cell.innerHTML += `<span class="cell-tag tag-A">A</span>`;
+          else if (r === 4 && c === 1) cell.innerHTML += `<span class="cell-tag tag-Ap">A′</span>`;
+          else if (r === 0 && c === 3) cell.innerHTML += `<span class="cell-tag tag-B">B</span>`;
+          else if (r === 2 && c === 3) cell.innerHTML += `<span class="cell-tag tag-Bp">B′</span>`;
+
+          const arrows = showArrows
+            ? (mode === "optimal"
+                ? getOptimalActions(r, c).map(a => a.arrow).join("")
+                : "↑↓←→")
+            : "";
+
+          cell.innerHTML += `
+            <div class="cell-val">${V[r][c].toFixed(1)}</div>
+            <div class="cell-arrows" style="opacity:${mode === "random" ? 0.35 : 0.9};">${arrows}</div>
+          `;
+
+          cell.onclick = () => {
+            selected = { r, c };
+            render();
+          };
+          grid.appendChild(cell);
+        }
+      }
+
+      renderInspector();
+    }
+
+    function setMode(newMode) {
+      mode = newMode;
+      document.getElementById("btnRandom").classList.toggle("active", mode === "random");
+      document.getElementById("btnOptimal").classList.toggle("active", mode === "optimal");
+      solveMDP();
+      render();
+    }
+
+    function onGammaChange() {
+      gamma = Number(document.getElementById("gammaSlider").value);
+      document.getElementById("gammaVal").textContent = gamma.toFixed(2);
+      solveMDP();
+      render();
+    }
+
+    solveMDP();
+    render();
+  </script>
+</body>
+</html>

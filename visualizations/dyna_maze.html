@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 8: 6×9 Dyna Maze — Dyna-Q vs. Dyna-Q+ (Examples 8.1–8.3)</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --purple: #7c3aed;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 1040px;
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+    }
+
+    h1 { margin: 0 0 6px; font-size: 1.44rem; }
+    .subtitle { margin: 0 0 18px; color: var(--muted); font-size: 0.92rem; }
+
+    /* Controls Bar */
+    .controls-bar {
+      display: grid;
+      grid-template-columns: 1.2fr 1.1fr 1.3fr;
+      gap: 14px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      align-items: center;
+    }
+    @media (max-width: 860px) {
+      .controls-bar { grid-template-columns: 1fr; }
+    }
+
+    .ctrl-label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    select {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      font-weight: 700;
+      font-size: 0.84rem;
+      color: var(--text);
+    }
+
+    .chip-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn-chip {
+      padding: 6px 11px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      border-radius: 6px;
+      background: #ffffff;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      cursor: pointer;
+    }
+    .btn-chip.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+    @media (max-width: 860px) {
+      .btn-group { justify-content: flex-start; }
+    }
+
+    button.act {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.83rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button.act:hover { opacity: 0.9; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-purple { background: var(--purple); color: #fff; }
+    .btn-warn { background: var(--warning); color: #fff; }
+    .btn-reset { background: #e2e8f0; color: var(--text); }
+
+    /* KPI Strip */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 640px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+    .stat-value { font-size: 1.15rem; font-weight: 800; margin-top: 2px; }
+
+    /* Grid + Chart Split */
+    .main-split {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 20px;
+      align-items: start;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 860px) {
+      .main-split { grid-template-columns: 1fr; }
+    }
+
+    .panel-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #1e293b;
+    }
+
+    /* 6x9 Dyna Maze */
+    .maze-grid {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      gap: 4px;
+      background: #cbd5e1;
+      padding: 6px;
+      border-radius: 8px;
+      user-select: none;
+    }
+    .cell {
+      aspect-ratio: 1 / 1;
+      background: #ffffff;
+      border-radius: 5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      font-weight: 800;
+      color: #0f172a;
+      border: 2px solid transparent;
+    }
+    .cell.wall {
+      background: #1e293b !important;
+      border-color: #0f172a;
+    }
+    .cell.start {
+      background: #2563eb !important;
+      color: #ffffff !important;
+    }
+    .cell.goal {
+      background: #16a34a !important;
+      color: #ffffff !important;
+    }
+    .cell.path {
+      border-color: #f59e0b;
+      box-shadow: inset 0 0 0 1px #f59e0b;
+    }
+    .cell-arrow { font-size: 0.95rem; line-height: 1; }
+    .cell-val { font-size: 0.62rem; font-family: ui-monospace, SFMono-Regular, monospace; opacity: 0.82; margin-top: 2px; }
+
+    .chart-wrap {
+      position: relative;
+      height: 310px;
+      width: 100%;
+    }
+
+    .insight-box {
+      background: #eff6ff;
+      border-left: 4px solid var(--primary);
+      border-radius: 6px;
+      padding: 12px 14px;
+      font-size: 0.85rem;
+      color: #1e293b;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🧩 6×9 Dyna Maze: Dyna-Q vs. Dyna-Q+ (Examples 8.1–8.3)</h1>
+    <p class="subtitle">
+      Model-based planning meets direct RL (α = 0.1, ε = 0.1, γ = 0.95). Increase planning steps <em>n</em> to propagate values in Episode 2, or switch to the Shortcut Maze to see Dyna-Q+ discover the hidden opening.
+    </p>
+
+    <div class="controls-bar">
+      <div>
+        <div class="ctrl-label"><span>Maze Environment</span></div>
+        <select id="mazeSelect" onchange="resetAll()">
+          <option value="standard">Standard Maze (Example 8.1)</option>
+          <option value="blocking">Blocking Maze (Example 8.2 — shift @ 1000)</option>
+          <option value="shortcut">Shortcut Maze (Example 8.3 — shift @ 3000)</option>
+        </select>
+      </div>
+
+      <div>
+        <div class="ctrl-label">
+          <span>Algorithm &amp; Planning Steps (n)</span>
+          <strong id="nLbl" style="color:#2563eb;">n = 5</strong>
+        </div>
+        <div class="chip-row" style="margin-bottom:6px;">
+          <button class="btn-chip active" id="alg-dynaq" onclick="setAlgo('dynaq')">Dyna-Q</button>
+          <button class="btn-chip" id="alg-dynaqp" onclick="setAlgo('dynaqp')">Dyna-Q+ (κ=0.001)</button>
+        </div>
+        <div class="chip-row">
+          <button class="btn-chip" id="n-0" onclick="setN(0)">n = 0</button>
+          <button class="btn-chip active" id="n-5" onclick="setN(5)">n = 5</button>
+          <button class="btn-chip" id="n-50" onclick="setN(50)">n = 50</button>
+        </div>
+      </div>
+
+      <div class="btn-group">
+        <button class="act btn-primary" onclick="runEpisodes(1)">+1 Ep</button>
+        <button class="act btn-primary" onclick="runSteps(500)">+500 Steps</button>
+        <button class="act btn-purple" id="autoBtn" onclick="toggleAuto()">▶ Auto-Run</button>
+        <button class="act btn-reset" onclick="resetAll()">Reset</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-label">Episodes Completed</div>
+        <div class="stat-value" id="statEp">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Total Time Steps</div>
+        <div class="stat-value" id="statSteps">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Last Episode Length</div>
+        <div class="stat-value" id="statLen">—</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Maze Status</div>
+        <div class="stat-value" id="statPhase" style="font-size:0.95rem; color:#16a34a;">Initial Layout</div>
+      </div>
+    </div>
+
+    <div class="main-split">
+      <!-- Left: 6x9 Grid -->
+      <div class="panel-card">
+        <div class="panel-header">
+          <span>Value Heatmap &amp; Greedy Policy</span>
+          <span style="font-size:0.76rem; color:#64748b;">Gold border = Greedy Path</span>
+        </div>
+        <div class="maze-grid" id="mazeGrid"></div>
+      </div>
+
+      <!-- Right: Learning Curve -->
+      <div class="panel-card">
+        <div class="panel-header">
+          <span id="chartTitle">Steps per Episode (Example 8.1)</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="dynaChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="insight-box" id="insightBox"></div>
+  </div>
+
+  <script>
+    const ROWS = 6;
+    const COLS = 9;
+    const ALPHA = 0.1;
+    const EPSILON = 0.1;
+    const GAMMA = 0.95;
+    const KAPPA = 0.001;
+
+    const ACTIONS = [
+      { dr: -1, dc: 0, arrow: "↑" },
+      { dr: 1,  dc: 0, arrow: "↓" },
+      { dr: 0,  dc: 1, arrow: "→" },
+      { dr: 0,  dc: -1, arrow: "←" }
+    ];
+
+    const MAZES = {
+      standard: {
+        start: { r: 2, c: 0 },
+        goal: { r: 0, c: 8 },
+        shiftStep: Infinity,
+        wallsBefore: [[1,2],[2,2],[3,2],[4,5],[0,7],[1,7],[2,7]],
+        wallsAfter:  [[1,2],[2,2],[3,2],[4,5],[0,7],[1,7],[2,7]]
+      },
+      blocking: {
+        start: { r: 5, c: 3 },
+        goal: { r: 0, c: 8 },
+        shiftStep: 1000,
+        wallsBefore: [[3,0],[3,1],[3,2],[3,3],[3,4],[3,5],[3,6],[3,7]],
+        wallsAfter:  [[3,1],[3,2],[3,3],[3,4],[3,5],[3,6],[3,7],[3,8]]
+      },
+      shortcut: {
+        start: { r: 5, c: 3 },
+        goal: { r: 0, c: 8 },
+        shiftStep: 3000,
+        wallsBefore: [[3,1],[3,2],[3,3],[3,4],[3,5],[3,6],[3,7],[3,8]],
+        wallsAfter:  [[3,1],[3,2],[3,3],[3,4],[3,5],[3,6],[3,7]]
+      }
+    };
+
+    let algo = "dynaq"; // "dynaq" | "dynaqp"
+    let nPlan = 5;
+    let mazeKey = "standard";
+
+    let Q = [];
+    let model = new Map(); // "r,c,a" -> { nr, nc, r }
+    let modelKeys = [];
+    let lastVisit = [];    // [r][c][a] -> last real time step visited
+    let wallSet = new Set();
+
+    let totalSteps = 0;
+    let episodes = 0;
+    let cumReward = 0;
+    let lastEpLen = 0;
+    let epLenHistory = [];
+    let cumRewHistory = [{ x: 0, y: 0 }];
+
+    let curR = 2, curC = 0, curEpSteps = 0;
+    let autoTimer = null;
+    let chart = null;
+
+    function updateWalls() {
+      const cfg = MAZES[mazeKey];
+      const list = totalSteps >= cfg.shiftStep ? cfg.wallsAfter : cfg.wallsBefore;
+      wallSet = new Set(list.map(([r, c]) => `${r},${c}`));
+    }
+
+    function stepEnv(r, c, aIdx) {
+      const cfg = MAZES[mazeKey];
+      const a = ACTIONS[aIdx];
+      let nr = Math.max(0, Math.min(ROWS - 1, r + a.dr));
+      let nc = Math.max(0, Math.min(COLS - 1, c + a.dc));
+      if (wallSet.has(`${nr},${nc}`)) {
+        nr = r; nc = c;
+      }
+      const done = nr === cfg.goal.r && nc === cfg.goal.c;
+      return { nr, nc, reward: done ? 1.0 : 0.0, done };
+    }
+
+    function bestAction(r, c) {
+      const row = Q[r][c];
+      let maxQ = -Infinity;
+      let best = [];
+      for (let i = 0; i < 4; i++) {
+        if (row[i] > maxQ + 1e-9) {
+          maxQ = row[i];
+          best = [i];
+        } else if (Math.abs(row[i] - maxQ) <= 1e-9) {
+          best.push(i);
+        }
+      }
+      return best[(Math.random() * best.length) | 0];
+    }
+
+    function chooseAction(r, c) {
+      if (Math.random() < EPSILON) return (Math.random() * 4) | 0;
+      return bestAction(r, c);
+    }
+
+    function oneRealStep() {
+      const cfg = MAZES[mazeKey];
+      updateWalls();
+
+      const a = chooseAction(curR, curC);
+      const { nr, nc, reward, done } = stepEnv(curR, curC, a);
+      totalSteps++;
+      curEpSteps++;
+      cumReward += reward;
+
+      // 1. Direct RL Q-Learning update
+      const maxNext = done ? 0.0 : Math.max(...Q[nr][nc]);
+      Q[curR][curC][a] += ALPHA * (reward + GAMMA * maxNext - Q[curR][curC][a]);
+
+      // 2. Model learning
+      const key = `${curR},${curC},${a}`;
+      if (!model.has(key)) {
+        modelKeys.push({ r: curR, c: curC, a, key });
+        // For Dyna-Q+, seed untried actions from visited state as self-loops with 0 reward
+        if (algo === "dynaqp") {
+          for (let oa = 0; oa < 4; oa++) {
+            const oKey = `${curR},${curC},${oa}`;
+            if (!model.has(oKey)) {
+              model.set(oKey, { nr: curR, nc: curC, reward: 0.0, done: false });
+              modelKeys.push({ r: curR, c: curC, a: oa, key: oKey });
+            }
+          }
+        }
+      }
+      model.set(key, { nr, nc, reward, done });
+      lastVisit[curR][curC][a] = totalSteps;
+
+      // 3. Planning (n simulated updates from model)
+      for (let p = 0; p < nPlan; p++) {
+        if (modelKeys.length === 0) break;
+        const item = modelKeys[(Math.random() * modelKeys.length) | 0];
+        const trans = model.get(item.key);
+        let simR = trans.reward;
+        if (algo === "dynaqp") {
+          const tau = totalSteps - lastVisit[item.r][item.c][item.a];
+          simR += KAPPA * Math.sqrt(Math.max(0, tau));
+        }
+        const simMaxNext = trans.done ? 0.0 : Math.max(...Q[trans.nr][trans.nc]);
+        Q[item.r][item.c][item.a] += ALPHA * (simR + GAMMA * simMaxNext - Q[item.r][item.c][item.a]);
+      }
+
+      if (totalSteps % 25 === 0) {
+        cumRewHistory.push({ x: totalSteps, y: cumReward });
+      }
+
+      if (done || curEpSteps >= 1000) {
+        episodes++;
+        lastEpLen = curEpSteps;
+        epLenHistory.push({ x: episodes, y: curEpSteps });
+        curR = cfg.start.r;
+        curC = cfg.start.c;
+        curEpSteps = 0;
+        return true;
+      } else {
+        curR = nr;
+        curC = nc;
+        return false;
+      }
+    }
+
+    function runEpisodes(count) {
+      let doneCount = 0;
+      let guard = 0;
+      while (doneCount < count && guard < 15000) {
+        if (oneRealStep()) doneCount++;
+        guard++;
+      }
+      render();
+    }
+
+    function runSteps(count) {
+      for (let i = 0; i < count; i++) oneRealStep();
+      render();
+    }
+
+    function toggleAuto() {
+      const btn = document.getElementById("autoBtn");
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        btn.textContent = "▶ Auto-Run";
+      } else {
+        btn.textContent = "⏸ Pause";
+        autoTimer = setInterval(() => {
+          if (mazeKey === "standard") {
+            runEpisodes(1);
+            if (episodes >= 50) toggleAuto();
+          } else {
+            runSteps(100);
+            if (totalSteps >= 6000) toggleAuto();
+          }
+        }, 45);
+      }
+    }
+
+    function computeGreedyPath() {
+      const cfg = MAZES[mazeKey];
+      const path = new Set();
+      let r = cfg.start.r, c = cfg.start.c;
+      for (let i = 0; i < 40; i++) {
+        path.add(`${r},${c}`);
+        if (r === cfg.goal.r && c === cfg.goal.c) break;
+        const a = bestAction(r, c);
+        const { nr, nc } = stepEnv(r, c, a);
+        r = nr; c = nc;
+      }
+      return path;
+    }
+
+    function heatColor(v) {
+      if (v <= 1e-5) return "#ffffff";
+      const t = Math.min(1, v / 0.95);
+      const l = 96 - t * 32;
+      return `hsl(214, 88%, ${l}%)`;
+    }
+
+    function render() {
+      const cfg = MAZES[mazeKey];
+      updateWalls();
+      const gridEl = document.getElementById("mazeGrid");
+      gridEl.innerHTML = "";
+      const pathSet = episodes > 0 ? computeGreedyPath() : new Set();
+
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = document.createElement("div");
+          cell.className = "cell";
+          const key = `${r},${c}`;
+          const isStart = r === cfg.start.r && c === cfg.start.c;
+          const isGoal = r === cfg.goal.r && c === cfg.goal.c;
+
+          if (wallSet.has(key)) {
+            cell.classList.add("wall");
+          } else if (isGoal) {
+            cell.classList.add("goal");
+            cell.innerHTML = `<div class="cell-arrow">G</div><div class="cell-val">+1</div>`;
+          } else {
+            const maxQ = Math.max(...Q[r][c]);
+            cell.style.background = heatColor(maxQ);
+            if (isStart) cell.classList.add("start");
+            if (pathSet.has(key)) cell.classList.add("path");
+
+            const arrow = maxQ > 1e-5 ? ACTIONS[bestAction(r, c)].arrow : "·";
+            cell.innerHTML = `
+              <div class="cell-arrow">${isStart ? "S" : arrow}</div>
+              <div class="cell-val">${maxQ > 1e-4 ? maxQ.toFixed(2) : ""}</div>
+            `;
+          }
+          gridEl.appendChild(cell);
+        }
+      }
+
+      document.getElementById("statEp").textContent = episodes;
+      document.getElementById("statSteps").textContent = totalSteps.toLocaleString();
+      document.getElementById("statLen").textContent = lastEpLen > 0 ? `${lastEpLen} steps` : "—";
+
+      const phaseEl = document.getElementById("statPhase");
+      if (mazeKey === "standard") {
+        phaseEl.textContent = "Static Maze";
+        phaseEl.style.color = "#2563eb";
+      } else if (totalSteps >= cfg.shiftStep) {
+        phaseEl.textContent = "⚡ Wall Shifted!";
+        phaseEl.style.color = "#d97706";
+      } else {
+        phaseEl.textContent = `Shifts @ ${cfg.shiftStep}`;
+        phaseEl.style.color = "#16a34a";
+      }
+
+      // Update Chart
+      if (mazeKey === "standard") {
+        document.getElementById("chartTitle").textContent = "Steps per Episode (Lower is Better — Example 8.1)";
+        chart.options.scales.x.title.text = "Episodes";
+        chart.options.scales.y.title.text = "Steps per Episode";
+        chart.data.datasets[0].label = `${algo === "dynaq" ? "Dyna-Q" : "Dyna-Q+"} (n = ${nPlan})`;
+        chart.data.datasets[0].data = epLenHistory;
+        chart.data.datasets[0].borderColor = "#2563eb";
+      } else {
+        document.getElementById("chartTitle").textContent = "Cumulative Reward vs. Time Steps (Higher is Better)";
+        chart.options.scales.x.title.text = "Time Steps";
+        chart.options.scales.y.title.text = "Cumulative Reward";
+        chart.data.datasets[0].label = `${algo === "dynaq" ? "Dyna-Q" : "Dyna-Q+"} (n = ${nPlan})`;
+        chart.data.datasets[0].data = cumRewHistory;
+        chart.data.datasets[0].borderColor = algo === "dynaqp" ? "#16a34a" : "#dc2626";
+      }
+      chart.update();
+
+      const insight = document.getElementById("insightBox");
+      if (mazeKey === "standard") {
+        insight.innerHTML =
+          `<strong>Example 8.1 Insight:</strong> With <code>n = 0</code> (direct Q-Learning), Episode 2 still takes hundreds of steps. With <code>n = 50</code>, Dyna-Q replays its learned model 50 times per step, propagating values backward across the entire maze by Episode 2.`;
+      } else if (mazeKey === "blocking") {
+        insight.innerHTML =
+          `<strong>Example 8.2 (Blocking Maze):</strong> At step 1,000, the right-side gap closes and a new gap opens on the left. Both Dyna-Q and Dyna-Q+ detect the blockage when they bump into the wall and re-plan around the left side.`;
+      } else {
+        insight.innerHTML =
+          `<strong>Example 8.3 (Shortcut Maze):</strong> At step 3,000, a shortcut opens on the right edge. Standard <strong>Dyna-Q</strong> rarely tries the old wall cell again, whereas <strong>Dyna-Q+</strong> adds an exploration bonus κ√τ to stale actions and quickly discovers the shortcut.`;
+      }
+    }
+
+    function setAlgo(a) {
+      algo = a;
+      document.getElementById("alg-dynaq").classList.toggle("active", a === "dynaq");
+      document.getElementById("alg-dynaqp").classList.toggle("active", a === "dynaqp");
+      resetAll();
+    }
+
+    function setN(n) {
+      nPlan = n;
+      document.getElementById("nLbl").textContent = `n = ${n}`;
+      [0, 5, 50].forEach(val => document.getElementById(`n-${val}`).classList.toggle("active", val === n));
+      resetAll();
+    }
+
+    function initChart() {
+      chart = new Chart(document.getElementById("dynaChart"), {
+        type: "line",
+        data: {
+          datasets: [{
+            label: "Dyna-Q (n = 5)",
+            data: [],
+            borderColor: "#2563eb",
+            borderWidth: 2.2,
+            pointRadius: 0,
+            tension: 0.1
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          scales: {
+            x: { type: "linear", min: 0, title: { display: true, text: "Episodes" } },
+            y: { min: 0, title: { display: true, text: "Steps per Episode" } }
+          },
+          plugins: { legend: { position: "top" } }
+        }
+      });
+    }
+
+    function resetAll() {
+      if (autoTimer) toggleAuto();
+      mazeKey = document.getElementById("mazeSelect").value;
+      const cfg = MAZES[mazeKey];
+      Q = Array.from({ length: ROWS }, () =>
+        Array.from({ length: COLS }, () => new Float64Array(4))
+      );
+      lastVisit = Array.from({ length: ROWS }, () =>
+        Array.from({ length: COLS }, () => new Int32Array(4))
+      );
+      model = new Map();
+      modelKeys = [];
+      totalSteps = 0;
+      episodes = 0;
+      cumReward = 0;
+      lastEpLen = 0;
+      epLenHistory = [];
+      cumRewHistory = [{ x: 0, y: 0 }];
+      curR = cfg.start.r;
+      curC = cfg.start.c;
+      curEpSteps = 0;
+      render();
+    }
+
+    initChart();
+    resetAll();
+  </script>
+</body>
+</html>

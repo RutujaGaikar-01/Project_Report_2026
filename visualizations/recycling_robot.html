@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 3: Recycling Robot MDP Simulator (Examples 3.3 &amp; 3.9)</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --purple: #7c3aed;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 1000px;
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+    }
+
+    h1 { margin: 0 0 6px; font-size: 1.45rem; }
+    .subtitle { margin: 0 0 18px; color: var(--muted); font-size: 0.92rem; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+    @media (max-width: 840px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    /* Transition Graph Card */
+    .graph-card {
+      background: #0f172a;
+      color: #f8fafc;
+      border-radius: 10px;
+      padding: 16px;
+    }
+
+    .graph-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 0.84rem;
+    }
+
+    .sim-controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button {
+      padding: 6px 12px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-green { background: var(--success); color: #fff; }
+    .btn-reset { background: #334155; color: #f8fafc; }
+
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: #1e293b;
+      border-radius: 8px;
+    }
+
+    .sim-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .sim-stat {
+      background: #1e293b;
+      border-radius: 6px;
+      padding: 8px;
+      text-align: center;
+    }
+    .sim-stat-lbl { font-size: 0.7rem; color: #94a3b8; text-transform: uppercase; }
+    .sim-stat-val { font-size: 1rem; font-weight: 700; margin-top: 2px; }
+
+    /* Sliders Panel */
+    .sliders {
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      display: grid;
+      gap: 10px;
+    }
+    .slider-row label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      font-weight: 600;
+      margin-bottom: 3px;
+    }
+    .slider-row input[type="range"] { width: 100%; cursor: pointer; }
+
+    /* KPI Optimal Values */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .kpi-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+    .kpi-label { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+    .kpi-val { font-size: 1.3rem; font-weight: 800; color: var(--primary); margin: 2px 0; }
+    .kpi-act {
+      display: inline-block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    /* Q-Value Table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      background: #ffffff;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+    th, td {
+      padding: 7px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      background: #f1f5f9;
+      font-size: 0.73rem;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    tr:last-child td { border-bottom: none; }
+    tr.opt-row { background: #ecfdf5; font-weight: 700; }
+
+    .formula-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.77rem;
+      padding: 10px 12px;
+      border-radius: 8px;
+      line-height: 1.55;
+    }
+    .formula-box .hl { color: #38bdf8; font-weight: 700; }
+    .formula-box .pos { color: #4ade80; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🤖 Recycling Robot MDP Simulator (Examples 3.3 &amp; 3.9)</h1>
+    <p class="subtitle">
+      Tune transition probabilities (α, β), rewards, and discount factor γ to solve the 2-state Bellman optimality equations in real time.
+    </p>
+
+    <div class="layout">
+      <!-- Left: SVG Transition Graph + Live Policy Stepper -->
+      <div class="graph-card">
+        <div class="graph-header">
+          <span><strong>2-State MDP Transition Graph</strong></span>
+          <div class="sim-controls">
+            <button class="btn-primary" onclick="simStep()">Step π*</button>
+            <button class="btn-green" id="autoBtn" onclick="toggleAuto()">▶ Run</button>
+            <button class="btn-reset" onclick="resetSim()">Reset</button>
+          </div>
+        </div>
+
+        <svg viewBox="0 0 500 320" aria-label="Recycling Robot MDP Graph">
+          <defs>
+            <marker id="arrowGray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#94a3b8" />
+            </marker>
+            <marker id="arrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#4ade80" />
+            </marker>
+            <marker id="arrowRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#f87171" />
+            </marker>
+          </defs>
+
+          <!-- High -> High (search, prob alpha) -->
+          <path id="edgeH_search_stay" d="M 95 112 C 45 30, 185 30, 145 112" fill="none" stroke="#94a3b8" stroke-width="2.2" marker-end="url(#arrowGray)" />
+          <text id="lblH_search_stay" x="118" y="42" text-anchor="middle" fill="#cbd5e1" font-size="11">search: α=0.70, r=4.0</text>
+
+          <!-- High -> High (wait, prob 1) -->
+          <path id="edgeH_wait" d="M 85 190 C 30 275, 170 275, 138 196" fill="none" stroke="#94a3b8" stroke-width="2.2" marker-end="url(#arrowGray)" />
+          <text id="lblH_wait" x="108" y="272" text-anchor="middle" fill="#cbd5e1" font-size="11">wait: 1.0, r=1.0</text>
+
+          <!-- High -> Low (search, prob 1-alpha) -->
+          <path id="edgeH_search_drop" d="M 164 134 Q 250 92 336 134" fill="none" stroke="#94a3b8" stroke-width="2.2" marker-end="url(#arrowGray)" />
+          <text id="lblH_search_drop" x="250" y="102" text-anchor="middle" fill="#cbd5e1" font-size="11">search: 1−α=0.30, r=4.0</text>
+
+          <!-- Low -> High (recharge, prob 1) -->
+          <path id="edgeL_recharge" d="M 336 160 Q 250 160 166 160" fill="none" stroke="#94a3b8" stroke-width="2.2" marker-end="url(#arrowGray)" />
+          <text id="lblL_recharge" x="250" y="152" text-anchor="middle" fill="#cbd5e1" font-size="11">recharge: 1.0, r=0</text>
+
+          <!-- Low -> High (search rescue, prob 1-beta, r=-3) -->
+          <path id="edgeL_rescue" d="M 336 186 Q 250 232 164 186" fill="none" stroke="#f87171" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#arrowRed)" />
+          <text id="lblL_rescue" x="250" y="226" text-anchor="middle" fill="#fca5a5" font-size="11">search (rescue): 1−β=0.50, r=−3</text>
+
+          <!-- Low -> Low (search, prob beta) -->
+          <path id="edgeL_search_stay" d="M 355 112 C 315 30, 455 30, 405 112" fill="none" stroke="#94a3b8" stroke-width="2.2" marker-end="url(#arrowGray)" />
+          <text id="lblL_search_stay" x="382" y="42" text-anchor="middle" fill="#cbd5e1" font-size="11">search: β=0.50, r=4.0</text>
+
+          <!-- Low -> Low (wait, prob 1) -->
+          <path id="edgeL_wait" d="M 362 196 C 330 275, 470 275, 415 190" fill="none" stroke="#94a3b8" stroke-width="2.2" marker-end="url(#arrowGray)" />
+          <text id="lblL_wait" x="392" y="272" text-anchor="middle" fill="#cbd5e1" font-size="11">wait: 1.0, r=1.0</text>
+
+          <!-- State Node: HIGH -->
+          <circle id="nodeHigh" cx="120" cy="155" r="44" fill="#1e3a8a" stroke="#60a5fa" stroke-width="3.5" />
+          <text x="120" y="148" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="800">HIGH</text>
+          <text id="svgVh" x="120" y="168" text-anchor="middle" fill="#93c5fd" font-size="12" font-weight="700">v* = 0.0</text>
+
+          <!-- State Node: LOW -->
+          <circle id="nodeLow" cx="380" cy="155" r="44" fill="#78350f" stroke="#fbbf24" stroke-width="3.5" />
+          <text x="380" y="148" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="800">LOW</text>
+          <text id="svgVl" x="380" y="168" text-anchor="middle" fill="#fde68a" font-size="12" font-weight="700">v* = 0.0</text>
+
+          <!-- Active Robot Indicator -->
+          <text id="robotIcon" x="120" y="128" text-anchor="middle" font-size="18">🤖</text>
+        </svg>
+
+        <div class="sim-bar">
+          <div class="sim-stat">
+            <div class="sim-stat-lbl">Current State</div>
+            <div class="sim-stat-val" id="simState" style="color:#60a5fa;">HIGH</div>
+          </div>
+          <div class="sim-stat">
+            <div class="sim-stat-lbl">Last Transition</div>
+            <div class="sim-stat-val" id="simLast" style="font-size:0.84rem; color:#cbd5e1;">—</div>
+          </div>
+          <div class="sim-stat">
+            <div class="sim-stat-lbl">Total Reward</div>
+            <div class="sim-stat-val" id="simReward" style="color:#4ade80;">0.0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Parameter Sliders + Bellman Optimality Breakdown -->
+      <div>
+        <div class="sliders">
+          <div class="slider-row">
+            <label><span>α = P(high | high, search)</span><strong id="valAlpha">0.70</strong></label>
+            <input type="range" id="sAlpha" min="0" max="1" step="0.05" value="0.70" oninput="solveAndRender()" />
+          </div>
+          <div class="slider-row">
+            <label><span>β = P(low | low, search)</span><strong id="valBeta">0.50</strong></label>
+            <input type="range" id="sBeta" min="0" max="1" step="0.05" value="0.50" oninput="solveAndRender()" />
+          </div>
+          <div class="slider-row">
+            <label><span>r<sub>search</sub> (Expected Cans Found)</span><strong id="valRs">4.0</strong></label>
+            <input type="range" id="sRs" min="0" max="10" step="0.5" value="4.0" oninput="solveAndRender()" />
+          </div>
+          <div class="slider-row">
+            <label><span>r<sub>wait</sub> (Passive Cans Collected)</span><strong id="valRw">1.0</strong></label>
+            <input type="range" id="sRw" min="0" max="10" step="0.5" value="1.0" oninput="solveAndRender()" />
+          </div>
+          <div class="slider-row">
+            <label><span>γ (Discount Factor)</span><strong id="valGamma">0.90</strong></label>
+            <input type="range" id="sGamma" min="0" max="0.95" step="0.05" value="0.90" oninput="solveAndRender()" />
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <div class="kpi-label">Optimal Value v*(high)</div>
+            <div class="kpi-val" id="kpiVh">0.00</div>
+            <div class="kpi-act" id="kpiPiH">π*(high) = search</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Optimal Value v*(low)</div>
+            <div class="kpi-val" id="kpiVl">0.00</div>
+            <div class="kpi-act" id="kpiPiL">π*(low) = recharge</div>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>State</th>
+              <th>Action a</th>
+              <th>q*(s, a)</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="qTable"></tbody>
+        </table>
+
+        <div class="formula-box" id="formulaBox"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let params = { alpha: 0.7, beta: 0.5, rs: 4.0, rw: 1.0, gamma: 0.9 };
+    let vH = 0, vL = 0;
+    let piH = "search", piL = "recharge";
+    let qVals = {};
+
+    // Simulation state
+    let curState = "high";
+    let totalReward = 0;
+    let autoTimer = null;
+
+    function readSliders() {
+      params.alpha = Number(document.getElementById("sAlpha").value);
+      params.beta  = Number(document.getElementById("sBeta").value);
+      params.rs    = Number(document.getElementById("sRs").value);
+      params.rw    = Number(document.getElementById("sRw").value);
+      params.gamma = Number(document.getElementById("sGamma").value);
+
+      document.getElementById("valAlpha").textContent = params.alpha.toFixed(2);
+      document.getElementById("valBeta").textContent  = params.beta.toFixed(2);
+      document.getElementById("valRs").textContent    = params.rs.toFixed(1);
+      document.getElementById("valRw").textContent    = params.rw.toFixed(1);
+      document.getElementById("valGamma").textContent = params.gamma.toFixed(2);
+    }
+
+    function solveMDP() {
+      const { alpha, beta, rs, rw, gamma } = params;
+      let vh = 0, vl = 0;
+
+      for (let i = 0; i < 4000; i++) {
+        const qH_search = rs + gamma * (alpha * vh + (1 - alpha) * vl);
+        const qH_wait   = rw + gamma * vh;
+
+        const qL_search   = beta * (rs + gamma * vl) + (1 - beta) * (-3 + gamma * vh);
+        const qL_wait     = rw + gamma * vl;
+        const qL_recharge = 0 + gamma * vh;
+
+        const nextVh = Math.max(qH_search, qH_wait);
+        const nextVl = Math.max(qL_search, qL_wait, qL_recharge);
+
+        if (Math.abs(nextVh - vh) < 1e-9 && Math.abs(nextVl - vl) < 1e-9) {
+          vh = nextVh; vl = nextVl;
+          break;
+        }
+        vh = nextVh; vl = nextVl;
+      }
+
+      vH = vh;
+      vL = vl;
+
+      qVals = {
+        h_search:   rs + gamma * (alpha * vH + (1 - alpha) * vL),
+        h_wait:     rw + gamma * vH,
+        l_search:   beta * (rs + gamma * vL) + (1 - beta) * (-3 + gamma * vH),
+        l_wait:     rw + gamma * vL,
+        l_recharge: gamma * vH
+      };
+
+      piH = qVals.h_search >= qVals.h_wait - 1e-7 ? "search" : "wait";
+
+      const lBest = Math.max(qVals.l_search, qVals.l_wait, qVals.l_recharge);
+      if (Math.abs(qVals.l_search - lBest) < 1e-7) piL = "search";
+      else if (Math.abs(qVals.l_recharge - lBest) < 1e-7) piL = "recharge";
+      else piL = "wait";
+    }
+
+    function styleEdge(id, isOpt, isRescue = false) {
+      const el = document.getElementById(id);
+      if (isOpt) {
+        el.setAttribute("stroke", "#4ade80");
+        el.setAttribute("stroke-width", "3.4");
+        el.setAttribute("marker-end", "url(#arrowGreen)");
+      } else {
+        el.setAttribute("stroke", isRescue ? "#f87171" : "#64748b");
+        el.setAttribute("stroke-width", "1.8");
+        el.setAttribute("marker-end", isRescue ? "url(#arrowRed)" : "url(#arrowGray)");
+      }
+    }
+
+    function solveAndRender() {
+      readSliders();
+      solveMDP();
+
+      const { alpha, beta, rs, rw, gamma } = params;
+
+      // Update SVG labels
+      document.getElementById("svgVh").textContent = `v* = ${vH.toFixed(2)}`;
+      document.getElementById("svgVl").textContent = `v* = ${vL.toFixed(2)}`;
+      document.getElementById("lblH_search_stay").textContent = `search: α=${alpha.toFixed(2)}, r=${rs.toFixed(1)}`;
+      document.getElementById("lblH_search_drop").textContent = `search: 1−α=${(1 - alpha).toFixed(2)}, r=${rs.toFixed(1)}`;
+      document.getElementById("lblH_wait").textContent        = `wait: 1.0, r=${rw.toFixed(1)}`;
+      document.getElementById("lblL_search_stay").textContent = `search: β=${beta.toFixed(2)}, r=${rs.toFixed(1)}`;
+      document.getElementById("lblL_rescue").textContent      = `search (rescue): 1−β=${(1 - beta).toFixed(2)}, r=−3`;
+      document.getElementById("lblL_wait").textContent        = `wait: 1.0, r=${rw.toFixed(1)}`;
+
+      // Highlight optimal policy edges in green
+      styleEdge("edgeH_search_stay", piH === "search");
+      styleEdge("edgeH_search_drop", piH === "search");
+      styleEdge("edgeH_wait",        piH === "wait");
+      styleEdge("edgeL_search_stay", piL === "search");
+      styleEdge("edgeL_rescue",      piL === "search", true);
+      styleEdge("edgeL_wait",        piL === "wait");
+      styleEdge("edgeL_recharge",    piL === "recharge");
+
+      // KPIs
+      document.getElementById("kpiVh").textContent = vH.toFixed(2);
+      document.getElementById("kpiVl").textContent = vL.toFixed(2);
+      document.getElementById("kpiPiH").textContent = `π*(high) = ${piH}`;
+      document.getElementById("kpiPiL").textContent = `π*(low) = ${piL}`;
+
+      // Action-Value Table
+      const rows = [
+        { s: "high", a: "search",   q: qVals.h_search,   opt: piH === "search" },
+        { s: "high", a: "wait",     q: qVals.h_wait,     opt: piH === "wait" },
+        { s: "low",  a: "search",   q: qVals.l_search,   opt: piL === "search" },
+        { s: "low",  a: "wait",     q: qVals.l_wait,     opt: piL === "wait" },
+        { s: "low",  a: "recharge", q: qVals.l_recharge, opt: piL === "recharge" }
+      ];
+
+      document.getElementById("qTable").innerHTML = rows.map(r => `
+        <tr class="${r.opt ? "opt-row" : ""}">
+          <td>${r.s.toUpperCase()}</td>
+          <td>${r.a}</td>
+          <td>${r.q.toFixed(2)}</td>
+          <td>${r.opt ? "★ Optimal" : "—"}</td>
+        </tr>
+      `).join("");
+
+      // Bellman Optimality Equations (Example 3.9)
+      document.getElementById("formulaBox").innerHTML =
+        `<div class="hl">Bellman Optimality Equations (Example 3.9):</div>` +
+        `v*(h) = max { ${qVals.h_search.toFixed(2)} [search], ${qVals.h_wait.toFixed(2)} [wait] } = <span class="pos">${vH.toFixed(2)}</span><br>` +
+        `v*(l) = max { ${qVals.l_search.toFixed(2)} [search], ${qVals.l_wait.toFixed(2)} [wait], ${qVals.l_recharge.toFixed(2)} [recharge] } = <span class="pos">${vL.toFixed(2)}</span>`;
+    }
+
+    function simStep() {
+      const { alpha, beta, rs, rw } = params;
+      let action, r, nextState, desc;
+
+      if (curState === "high") {
+        action = piH;
+        if (action === "search") {
+          r = rs;
+          nextState = Math.random() < alpha ? "high" : "low";
+          desc = `search → ${nextState.toUpperCase()} (+${r.toFixed(1)})`;
+        } else {
+          r = rw;
+          nextState = "high";
+          desc = `wait → HIGH (+${r.toFixed(1)})`;
+        }
+      } else {
+        action = piL;
+        if (action === "search") {
+          if (Math.random() < beta) {
+            r = rs;
+            nextState = "low";
+            desc = `search → LOW (+${r.toFixed(1)})`;
+          } else {
+            r = -3;
+            nextState = "high";
+            desc = `RESCUED → HIGH (−3.0)`;
+          }
+        } else if (action === "recharge") {
+          r = 0;
+          nextState = "high";
+          desc = `recharge → HIGH (0.0)`;
+        } else {
+          r = rw;
+          nextState = "low";
+          desc = `wait → LOW (+${r.toFixed(1)})`;
+        }
+      }
+
+      curState = nextState;
+      totalReward += r;
+
+      document.getElementById("simState").textContent = curState.toUpperCase();
+      document.getElementById("simState").style.color = curState === "high" ? "#60a5fa" : "#fbbf24";
+      document.getElementById("simLast").textContent = desc;
+      document.getElementById("simReward").textContent = totalReward.toFixed(1);
+      document.getElementById("robotIcon").setAttribute("x", curState === "high" ? "120" : "380");
+    }
+
+    function toggleAuto() {
+      const btn = document.getElementById("autoBtn");
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        btn.textContent = "▶ Run";
+      } else {
+        btn.textContent = "⏸ Pause";
+        autoTimer = setInterval(simStep, 650);
+      }
+    }
+
+    function resetSim() {
+      if (autoTimer) toggleAuto();
+      curState = "high";
+      totalReward = 0;
+      document.getElementById("simState").textContent = "HIGH";
+      document.getElementById("simState").style.color = "#60a5fa";
+      document.getElementById("simLast").textContent = "—";
+      document.getElementById("simReward").textContent = "0.0";
+      document.getElementById("robotIcon").setAttribute("x", "120");
+    }
+
+    solveAndRender();
+  </script>
+</body>
+</html>

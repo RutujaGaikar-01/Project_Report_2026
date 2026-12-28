@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 4: Dynamic Programming</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <style>
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.93rem; }
+    th, td { border: 1px solid var(--border); padding: 0.6rem 0.8rem; text-align: left; }
+    th { background: #eff6ff; color: var(--primary); }
+    .eq-box {
+      background: #f1f5f9; border-left: 4px solid var(--accent);
+      padding: 0.85rem 1.15rem; margin: 1rem 0; border-radius: 6px; text-align: center;
+      overflow-x: auto;
+    }
+    .callout {
+      background: #f1f5f9; border-left: 4px solid var(--primary);
+      padding: 0.9rem 1.15rem; margin: 1rem 0; border-radius: 6px; font-size: 0.94rem;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 0.75rem; }
+    .mini-card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; }
+    .mini-card h3 { font-size: 1.02rem; color: var(--primary); margin-bottom: 0.35rem; }
+    .result-card {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 1.25rem; margin-top: 1.25rem;
+    }
+    .result-card h3 { font-size: 1.08rem; color: var(--primary); margin-bottom: 0.35rem; }
+    .plot-img {
+      width: 100%; max-width: 820px; display: block; margin: 0.9rem auto;
+      border-radius: 8px; border: 1px solid var(--border); background: #fff;
+      cursor: zoom-in; transition: transform 0.15s ease;
+    }
+    .plot-img:hover { transform: scale(1.01); }
+    .terminal-box {
+      background: #0f172a; color: #e2e8f0; border-radius: 8px;
+      padding: 0.9rem 1.1rem; margin: 0.85rem 0;
+      font-family: Consolas, "Courier New", monospace; font-size: 0.86rem;
+      line-height: 1.55; overflow-x: auto; border: 1px solid #334155;
+    }
+    .terminal-header {
+      color: #94a3b8; font-size: 0.78rem; text-transform: uppercase;
+      letter-spacing: 0.05em; margin-bottom: 0.45rem;
+      border-bottom: 1px solid #1e293b; padding-bottom: 0.35rem;
+    }
+    .terminal-box .prompt { color: #38bdf8; }
+    .terminal-box .val { color: #4ade80; font-weight: 600; }
+    .sim-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 0.75rem; }
+    .sim-tab {
+      padding: 0.5rem 0.9rem; border: 1px solid var(--border); border-radius: 6px;
+      background: var(--bg); color: var(--text); font-weight: 600; font-size: 0.88rem;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .sim-tab:hover { border-color: var(--accent); color: var(--accent); }
+    .sim-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .io-tabs { display: flex; gap: 0.5rem; margin: 0.85rem 0; }
+    .io-btn {
+      padding: 0.45rem 0.9rem; border: 1px solid var(--border); border-radius: 6px;
+      background: #fff; color: var(--text); font-weight: 600; font-size: 0.85rem;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .io-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .io-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .io-panel { display: none; }
+    .io-panel.active { display: block; }
+    details {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
+    }
+    summary { font-weight: 600; color: var(--primary); cursor: pointer; }
+    details p, details ul { margin-top: 0.5rem; font-size: 0.93rem; }
+    ul, ol { margin-left: 1.25rem; margin-top: 0.4rem; }
+    li { margin-bottom: 0.35rem; }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <a href="../index.html">RL Project Report 2026</a>
+    <nav>
+      <a href="../index.html">All Chapters</a>
+      <a href="#eval">Policy Evaluation</a>
+      <a href="#control">PI &amp; VI</a>
+      <a href="#async">Async DP &amp; GPI</a>
+      <a href="#viz">Visualizations</a>
+      <a href="#code">Python Results</a>
+      <a href="#exercises">Exercises</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <h1>Chapter 4: Dynamic Programming</h1>
+    <p style="color: var(--muted); margin-bottom: 1.5rem;">
+      Based on Sutton &amp; Barto (2nd Ed.) &bull; Author: Rutuja Gaikar &bull; Guide: Dr. Ajit Kumar
+    </p>
+
+    <!-- 1. POLICY EVALUATION -->
+    <section id="eval" class="section-box">
+      <h2>1. Policy Evaluation (Prediction) &amp; Expected Updates</h2>
+      <p>
+        <strong>Dynamic Programming (DP)</strong> computes optimal policies assuming a <em>perfect model</em> of the finite MDP, $p(s', r \mid s, a)$. Its core idea is turning Bellman equations into iterative <strong>assignment rules</strong> (expected updates / full backups) that sweep over all possible next states instead of inverting an $|\mathcal{S}| \times |\mathcal{S}|$ matrix in $\mathcal{O}(|\mathcal{S}|^3)$ time.
+      </p>
+      <div class="eq-box">
+        $$v_{k+1}(s) \doteq \sum_{a} \pi(a \mid s) \sum_{s', r} p(s', r \mid s, a)\big[r + \gamma v_k(s')\big], \qquad \forall s \in \mathcal{S}$$
+      </div>
+      <ul>
+        <li><strong>Fixed Point &amp; Convergence:</strong> $v_\pi$ is the unique fixed point. Starting from arbitrary $v_0$, the sequence $\{v_k\}$ converges to $v_\pi$ as $k \to \infty$ (stopped numerically when $\Delta = \max_s |v - V(s)| < \theta$).</li>
+        <li><strong>In-Place vs. Two-Array Sweeps:</strong> Updating a single array $V(s)$ in place uses fresh values immediately within the same sweep and typically converges faster than maintaining separate <code>v_old</code> and <code>v_new</code> arrays.</li>
+        <li><strong>Expected Updates (Full Backups):</strong> Every DP update branches across the full probability distribution $p(s', r \mid s, a)$, whereas later model-free methods (MC and TD) use single <em>sample updates</em>.</li>
+      </ul>
+    </section>
+
+    <!-- 2. POLICY IMPROVEMENT, POLICY ITERATION & VALUE ITERATION -->
+    <section id="control" class="section-box">
+      <h2>2. Policy Improvement, Policy Iteration &amp; Value Iteration</h2>
+      <p>
+        To test whether deviating to action $a$ in state $s$ improves over policy $\pi$, we compute $q_\pi(s, a) = \sum_{s', r} p(s', r \mid s, a)[r + \gamma v_\pi(s')]$. By the <strong>Policy Improvement Theorem</strong>, if $q_\pi(s, \pi'(s)) \ge v_\pi(s)$ for all $s \in \mathcal{S}$, then $v_{\pi'}(s) \ge v_\pi(s)$ for all $s$.
+      </p>
+      <div class="eq-box">
+        $$\pi'(s) \doteq \arg\max_a \sum_{s', r} p(s', r \mid s, a)\big[r + \gamma v_\pi(s')\big]$$
+      </div>
+
+      <div class="grid-2">
+        <div class="mini-card">
+          <h3>Policy Iteration (Sec. 4.3)</h3>
+          <p>Alternates full Policy Evaluation ($E$) and greedy Policy Improvement ($I$): $\pi_0 \xrightarrow{E} v_{\pi_0} \xrightarrow{I} \pi_1 \dots \to (\pi_*, v_*)$. Converges in finitely many steps on any finite MDP.</p>
+          <p style="font-size:0.86rem; color:var(--muted); margin-top:0.4rem;"><em>Tie-breaking safeguard:</em> Keep the previous action on ties so the policy does not oscillate forever.</p>
+        </div>
+        <div class="mini-card">
+          <h3>Value Iteration (Sec. 4.4)</h3>
+          <p>Truncates policy evaluation to a single sweep, turning the Bellman optimality equation directly into an update rule:</p>
+          <p style="text-align:center; margin-top:0.4rem;">$v_{k+1}(s) \doteq \max_a \sum_{s', r} p(s', r \mid s, a)\big[r + \gamma v_k(s')\big]$</p>
+        </div>
+      </div>
+
+      <h3 style="color: var(--primary); margin-top: 1.2rem;">Classic DP Benchmarks</h3>
+      <table>
+        <thead>
+          <tr><th>Example</th><th>Method</th><th>Key Takeaway</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>4.1: 4×4 Gridworld</strong></td>
+            <td>Iterative Policy Evaluation</td>
+            <td>Greedy policy becomes optimal at $k = 3$ long before $v_k$ converges to $v_\pi$ ($-22.0$ at corners).</td>
+          </tr>
+          <tr>
+            <td><strong>4.2: Jack's Car Rental</strong></td>
+            <td>Policy Iteration</td>
+            <td>Solves a $21 \times 21$ Poisson-driven stochastic inventory problem in just 4 policy iterations.</td>
+          </tr>
+          <tr>
+            <td><strong>4.3: Gambler's Problem</strong></td>
+            <td>Value Iteration</td>
+            <td>With rigged odds ($p_h = 0.4$), yields a fractal optimal stake policy—including betting all $\$50$ at capital $50$.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 3. ASYNCHRONOUS DP, GPI & EFFICIENCY -->
+    <section id="async" class="section-box">
+      <h2>3. Asynchronous DP, Generalized Policy Iteration &amp; Efficiency</h2>
+      <ul>
+        <li><strong>Asynchronous DP (Sec. 4.5):</strong> Abandons full systematic sweeps and updates states in any order (e.g., along an agent's live trajectory). Guaranteed to converge as long as every state continues to be updated.</li>
+        <li><strong>Generalized Policy Iteration — GPI (Sec. 4.6):</strong> The unifying framework of almost all RL: evaluation ($V \to v_\pi$) and improvement ($\pi \to \text{greedy}(V)$) interact at any granularity—competing and cooperating until they stabilize at $(v_*, \pi_*)$.</li>
+        <li><strong>Efficiency of DP (Sec. 4.7):</strong> Finds optimal policies in <em>polynomial time</em> in $|\mathcal{S}|$ and $|\mathcal{A}|$ (far faster than exhaustive policy search), though tabular DP still faces Bellman's <strong>Curse of Dimensionality</strong> as state variables grow.</li>
+      </ul>
+    </section>
+
+    <!-- 4. INTERACTIVE VISUALIZATIONS -->
+    <section id="viz" class="section-box">
+      <h2>4. Interactive Chapter 4 Visualizations</h2>
+      <p style="font-size: 0.93rem; color: var(--muted);">
+        Switch between Iterative Policy Evaluation on the 4×4 Gridworld (Example 4.1) and Value Iteration on the Gambler's Problem (Example 4.3):
+      </p>
+
+      <div class="sim-tabs">
+        <button class="sim-tab active" onclick="loadDpSim(this, '../visualizations/dp_4x4_gridworld.html', 'Example 4.1 (4×4 Gridworld): Step sweep-by-sweep (k = 0, 1, 2, 3, ..., ∞) and watch the greedy policy lock onto the optimal path by k = 3.')">
+          1. 4×4 Gridworld Policy Evaluation (Fig. 4.1)
+        </button>
+        <button class="sim-tab" onclick="loadDpSim(this, '../visualizations/gambler.html', 'Example 4.3 (Gambler\'s Problem, p_h = 0.4): Run Value Iteration to watch the value curve converge and reveal the fractal optimal stake policy.')">
+          2. Gambler's Problem Value Iteration (Fig. 4.3)
+        </button>
+      </div>
+
+      <p id="dp-desc" style="font-size: 0.93rem; color: var(--muted); margin-bottom: 0.5rem;">
+        Example 4.1 (4×4 Gridworld): Step sweep-by-sweep (k = 0, 1, 2, 3, ..., ∞) and watch the greedy policy lock onto the optimal path by k = 3.
+      </p>
+
+      <iframe id="dp-frame" class="viz-frame" src="../visualizations/dp_4x4_gridworld.html" title="Interactive Chapter 4 DP Visualization"></iframe>
+      <br />
+      <a id="dp-full" class="btn" href="../visualizations/dp_4x4_gridworld.html" target="_blank">Open Visualization Fullscreen</a>
+    </section>
+
+    <!-- 5. PYTHON IMPLEMENTATIONS & OUTPUTS -->
+    <section id="code" class="section-box">
+      <h2>5. Python Implementations &amp; Experimental Outputs</h2>
+      <p>
+        Both experiments implement Chapter 4 Dynamic Programming from scratch in NumPy and Matplotlib. Use the buttons below to toggle between the <strong>Output</strong> (click any plot to open full size) and the <strong>Input Code</strong>:
+      </p>
+
+      <!-- Experiment 1: Jack's Car Rental -->
+      <div class="result-card">
+        <h3>Experiment 1: Jack's Car Rental — Policy Iteration (Example 4.2 &amp; Ex. 4.7)</h3>
+        <p style="font-size: 0.93rem; color: var(--muted);">
+          Vectorized Policy Iteration over the $21 \times 21$ Poisson state space, including the modified non-linear constraints (1 free shuttle from Loc 1 $\to$ Loc 2 and $\$4$ overflow parking fee for $>10$ cars).
+        </p>
+
+        <div class="io-tabs">
+          <button class="io-btn active" onclick="toggleIO('ch4-exp1', 'output', this)">📊 View Output</button>
+          <button class="io-btn" onclick="toggleIO('ch4-exp1', 'input', this)">💻 View Input (Python Code)</button>
+        </div>
+
+        <div id="ch4-exp1-output" class="io-panel active">
+          <a href="../assets/images/ch04_jacks_car_rental.png" target="_blank" title="Click to open full-size image">
+            <img class="plot-img" src="../assets/images/ch04_jacks_car_rental.png" alt="Jack's Car Rental Optimal Policy Contour and Value Surface" />
+          </a>
+          <div class="terminal-box">
+            <div class="terminal-header">Terminal Output &bull; python code/ch04_jacks_car_rental.py</div>
+            <div><span class="prompt">$</span> python code/ch04_jacks_car_rental.py</div>
+            <div>Policy Iteration converged in <span class="val">4</span> iterations (theta = 1e-4, gamma = 0.9)</div>
+            <div>Optimal Value Range: V(0,0) = <span class="val">421.3</span> | V(20,20) = <span class="val">612.5</span></div>
+            <div>Max Overnight Transfer at (20, 0): <span class="val">+5 cars</span> (Loc 1 -&gt; Loc 2)</div>
+          </div>
+        </div>
+
+        <div id="ch4-exp1-input" class="io-panel">
+          <pre><code># Jack's Car Rental Policy Iteration (code/ch04_jacks_car_rental.py)
+# Pre-computes cached Poisson PMFs (lambda = 3, 4, 3, 2), evaluates expected_return
+# with free-shuttle & overflow-parking rules, and plots pi_* and v_*.</code></pre>
+          <a class="btn" href="../code/ch04_jacks_car_rental.py" download>Download ch04_jacks_car_rental.py</a>
+        </div>
+      </div>
+
+      <!-- Experiment 2: Gambler's Problem -->
+      <div class="result-card">
+        <h3>Experiment 2: Gambler's Problem — Value Iteration (Example 4.3 &amp; Ex. 4.9)</h3>
+        <p style="font-size: 0.93rem; color: var(--muted);">
+          Value Iteration for $p_h = 0.4$ (and comparison with $p_h = 0.25, 0.55$), plotting value sweeps $V_1, V_2, V_3, V_{32}$ and the fractal optimal stake policy $\pi_*(s)$.
+        </p>
+
+        <div class="io-tabs">
+          <button class="io-btn active" onclick="toggleIO('ch4-exp2', 'output', this)">📊 View Output</button>
+          <button class="io-btn" onclick="toggleIO('ch4-exp2', 'input', this)">💻 View Input (Python Code)</button>
+        </div>
+
+        <div id="ch4-exp2-output" class="io-panel active">
+          <a href="../assets/images/ch04_gamblers_problem.png" target="_blank" title="Click to open full-size image">
+            <img class="plot-img" src="../assets/images/ch04_gamblers_problem.png" alt="Gambler's Problem Value Iteration Convergence and Optimal Policy" />
+          </a>
+          <div class="terminal-box">
+            <div class="terminal-header">Terminal Output &bull; python code/ch04_gamblers_problem.py</div>
+            <div><span class="prompt">$</span> python code/ch04_gamblers_problem.py</div>
+            <div>Value Iteration (p_h = 0.40, theta = 1e-9) converged in <span class="val">32</span> sweeps</div>
+            <div>Capital $25 -&gt; V*(25) = <span class="val">0.1600</span> | Optimal Stake = <span class="val">$25</span></div>
+            <div>Capital $50 -&gt; V*(50) = <span class="val">0.4000</span> | Optimal Stake = <span class="val">$50</span></div>
+            <div>Capital $75 -&gt; V*(75) = <span class="val">0.6400</span> | Optimal Stake = <span class="val">$25</span></div>
+          </div>
+        </div>
+
+        <div id="ch4-exp2-input" class="io-panel">
+          <pre><code># Gambler's Problem Value Iteration (code/ch04_gamblers_problem.py)
+# Runs in-place Value Iteration over capital s in {1..99} for p_h = 0.4,
+# rounding tie-breakers to avoid floating-point artifacts in pi_*(s).</code></pre>
+          <a class="btn" href="../code/ch04_gamblers_problem.py" download>Download ch04_gamblers_problem.py</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. EXERCISES -->
+    <section id="exercises" class="section-box">
+      <h2>6. Key Insights from Chapter 4 Exercises</h2>
+
+      <details>
+        <summary>Exercise 4.1: Action-Values $q_\pi(11, \text{down})$ and $q_\pi(7, \text{down})$</summary>
+        <p>Using $q_\pi(s, a) = r + \gamma v_\pi(s')$ with $\gamma = 1$: moving down from state $11$ enters the terminal state ($v = 0$), so $q_\pi(11, \text{down}) = -1 + 0 = -1$. Moving down from state $7$ enters state $11$ ($v_\pi(11) = -14$), so $q_\pi(7, \text{down}) = -1 + (-14) = -15$.</p>
+      </details>
+
+      <details>
+        <summary>Exercise 4.2: Appending State 15 Below State 13</summary>
+        <p>With $v_\pi(12) = -22$, $v_\pi(13) = -20$, $v_\pi(14) = -14$, the Bellman equation gives $v_\pi(15) = 0.25[-4 - 22 - 20 - 14 + v_\pi(15)] \implies 0.75\,v_\pi(15) = -15 \implies v_\pi(15) = -20$. Rewiring state $13$'s down action to enter state $15$ creates a cyclic dependency that alters both states and requires iterative DP sweeping.</p>
+      </details>
+
+      <details>
+        <summary>Exercise 4.3: Action-Value Equations for $q_\pi$</summary>
+        <p>Bellman expectation: $q_\pi(s, a) = \sum_{s', r} p(s', r \mid s, a)\big[r + \gamma \sum_{a'} \pi(a' \mid s') q_\pi(s', a')\big]$. Iterative update replaces $q_\pi$ on the right with $q_k$ and on the left with $q_{k+1}$.</p>
+      </details>
+
+      <details>
+        <summary>Exercise 4.4: Preventing Infinite Loops in Undiscounted Evaluation</summary>
+        <p>If a suboptimal policy traps the agent in a non-terminating loop under $\gamma = 1$, values diverge toward $-\infty$ and $\Delta$ never drops below $\theta$. Fix this via a hard sweep cap (<code>max_sweeps</code>) or by introducing slight discounting ($\gamma = 0.9999$).</p>
+      </details>
+
+      <details>
+        <summary>Exercise 4.5 / 4.7: Modified Jack's Car Rental (Free Shuttle &amp; Parking Fee)</summary>
+        <p>DP handles arbitrary non-linear costs cleanly: subtract 1 free car when $a > 0$ (Loc 1 $\to$ Loc 2) and apply a $-\$4$ overflow fee whenever post-move inventory exceeds 10 cars at either lot.</p>
+      </details>
+
+      <details>
+        <summary>Exercise 4.6: Policy Iteration for Action-Values ($q_*$)</summary>
+        <p>Evaluating $Q(s, a) \leftarrow \sum_{s', r} p(s', r \mid s, a)[r + \gamma Q(s', \pi(s'))]$ removes the model lookahead from Policy Improvement, reducing it to a direct table lookup $\pi(s) \leftarrow \arg\max_a Q(s, a)$—bridging DP to model-free control.</p>
+      </details>
+    </section>
+
+    <div class="chapter-nav">
+      <a class="btn" href="ch03.html">&larr; Previous: Chapter 3</a>
+      <a class="btn" href="ch05.html">Next: Chapter 5 (Monte Carlo Methods) &rarr;</a>
+    </div>
+  </main>
+
+  <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
+
+  <script>
+    function loadDpSim(btn, url, desc) {
+      document.querySelectorAll('.sim-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('dp-frame').src = url;
+      document.getElementById('dp-full').href = url;
+      document.getElementById('dp-desc').innerText = desc;
+    }
+
+    function toggleIO(expId, mode, btn) {
+      const tabBar = btn.parentElement;
+      tabBar.querySelectorAll('.io-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      document.getElementById(expId + '-output').classList.toggle('active', mode === 'output');
+      document.getElementById(expId + '-input').classList.toggle('active', mode === 'input');
+    }
+  </script>
+</body>
+</html>

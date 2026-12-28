@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 13: Short Corridor Policy Gradient Lab (Example 13.1)</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --purple: #7c3aed;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 1060px;
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+    }
+
+    h1 { margin: 0 0 6px; font-size: 1.44rem; }
+    .subtitle { margin: 0 0 18px; color: var(--muted); font-size: 0.92rem; }
+
+    /* Controls Bar */
+    .controls-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.45fr;
+      gap: 14px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      align-items: center;
+    }
+    @media (max-width: 840px) {
+      .controls-bar { grid-template-columns: 1fr; }
+    }
+
+    .slider-group label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.83rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .slider-group input[type="range"] { width: 100%; cursor: pointer; }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+    @media (max-width: 840px) {
+      .btn-group { justify-content: flex-start; }
+    }
+
+    button {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-purple { background: var(--purple); color: #fff; }
+    .btn-reset { background: #e2e8f0; color: var(--text); }
+
+    /* Focus Algorithm Tabs */
+    .algo-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .tab-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tab-btn {
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      padding: 7px 14px;
+    }
+    .tab-btn.active-reinf { background: var(--danger); color: #fff; border-color: var(--danger); }
+    .tab-btn.active-base  { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .tab-btn.active-ac    { background: var(--success); color: #fff; border-color: var(--success); }
+
+    /* Corridor Card */
+    .corridor-card {
+      background: #0f172a;
+      color: #f8fafc;
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .corridor-top {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: #94a3b8;
+      margin-bottom: 12px;
+    }
+    .corridor-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .c-cell {
+      background: #1e293b;
+      border: 2px solid #334155;
+      border-radius: 8px;
+      padding: 12px 8px;
+      text-align: center;
+    }
+    .c-cell.switched {
+      border-color: #f59e0b;
+      background: #292524;
+    }
+    .c-cell.goal {
+      border-color: #16a34a;
+      background: #14532d;
+    }
+    .c-title { font-size: 1.0rem; font-weight: 800; margin-bottom: 4px; }
+    .c-desc { font-size: 0.74rem; color: #cbd5e1; }
+
+    /* Probability Bar */
+    .prob-bar-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+    .prob-track {
+      flex: 1;
+      height: 16px;
+      background: #ef4444;
+      border-radius: 8px;
+      overflow: hidden;
+      position: relative;
+    }
+    .prob-right {
+      height: 100%;
+      background: #38bdf8;
+      transition: width 0.15s ease;
+    }
+    .opt-marker {
+      position: absolute;
+      left: 58.58%;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: #facc15;
+    }
+
+    /* KPI Strip */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 640px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+    .stat-value { font-size: 1.1rem; font-weight: 800; margin-top: 2px; }
+
+    /* Dual Charts */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 18px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 840px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+    .chart-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .chart-card h3 {
+      margin: 0 0 8px;
+      font-size: 0.92rem;
+      color: #1e293b;
+    }
+    .chart-wrap {
+      position: relative;
+      height: 290px;
+      width: 100%;
+    }
+
+    .insight-box {
+      background: #eff6ff;
+      border-left: 4px solid var(--primary);
+      border-radius: 6px;
+      padding: 12px 14px;
+      font-size: 0.85rem;
+      color: #1e293b;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎯 Short Corridor Policy Gradient Lab (Example 13.1)</h1>
+    <p class="subtitle">
+      All 3 states look identical to the agent, and state <strong>S₁</strong> reverses Left/Right actions. Compare how <strong>REINFORCE</strong>, <strong>REINFORCE with Baseline</strong>, and <strong>One-Step Actor–Critic</strong> converge toward the stochastic optimum <em>p*(Right) ≈ 0.59</em>.
+    </p>
+
+    <div class="controls-bar">
+      <div class="slider-group">
+        <label for="alphaThetaSlider">
+          <span>Policy Step Size (α<sub>θ</sub>)</span>
+          <strong id="alphaThetaVal" style="color:#2563eb;">0.0020</strong>
+        </label>
+        <input type="range" id="alphaThetaSlider" min="0.0005" max="0.0100" step="0.0005" value="0.0020" oninput="onParamChange()" />
+      </div>
+
+      <div class="slider-group">
+        <label for="alphaWSlider">
+          <span>Value / Baseline Step Size (α<sub>w</sub>)</span>
+          <strong id="alphaWVal" style="color:#7c3aed;">0.050</strong>
+        </label>
+        <input type="range" id="alphaWSlider" min="0.010" max="0.200" step="0.010" value="0.050" oninput="onParamChange()" />
+      </div>
+
+      <div class="btn-group">
+        <button class="btn-primary" onclick="trainEpisodes(10)">+10 Eps</button>
+        <button class="btn-primary" onclick="trainEpisodes(100)">+100 Eps</button>
+        <button class="btn-purple" id="autoBtn" onclick="toggleAuto()">▶ Auto-Train (1k)</button>
+        <button class="btn-reset" onclick="resetAll()">Reset</button>
+      </div>
+    </div>
+
+    <!-- Algorithm Inspector Selector -->
+    <div class="algo-tabs">
+      <div class="tab-row">
+        <button class="tab-btn active-reinf" id="tab-reinf" onclick="setView('reinf')">Inspect: REINFORCE</button>
+        <button class="tab-btn" id="tab-base" onclick="setView('base')">Inspect: REINFORCE + Baseline</button>
+        <button class="tab-btn" id="tab-ac" onclick="setView('ac')">Inspect: One-Step Actor–Critic</button>
+      </div>
+      <span style="font-size:0.8rem; color:#64748b; font-weight:600;">All 3 train simultaneously on the charts below</span>
+    </div>
+
+    <!-- Corridor Diagram -->
+    <div class="corridor-card">
+      <div class="corridor-top">
+        <span><strong>3-State Short Corridor</strong> (Reward = −1 per step, γ = 1)</span>
+        <span id="corridorInfo">Inspecting: REINFORCE | p(Right) = 0.150</span>
+      </div>
+      <div class="corridor-grid">
+        <div class="c-cell">
+          <div class="c-title">S₀ (Start)</div>
+          <div class="c-desc">L → S₀ &nbsp;|&nbsp; R → S₁</div>
+        </div>
+        <div class="c-cell switched">
+          <div class="c-title" style="color:#fbbf24;">S₁ ⚡ Reversed</div>
+          <div class="c-desc">L → S₂ &nbsp;|&nbsp; R → S₀</div>
+        </div>
+        <div class="c-cell">
+          <div class="c-title">S₂</div>
+          <div class="c-desc">L → S₁ &nbsp;|&nbsp; R → G</div>
+        </div>
+        <div class="c-cell goal">
+          <div class="c-title" style="color:#86efac;">G (Goal)</div>
+          <div class="c-desc">Terminal State</div>
+        </div>
+      </div>
+      <div class="prob-bar-wrap">
+        <span style="color:#38bdf8;" id="pRightLbl">p(Right): 15.0%</span>
+        <div class="prob-track" title="Yellow line = Optimal p*(Right) ≈ 58.6%">
+          <div class="prob-right" id="probRightBar" style="width:15%;"></div>
+          <div class="opt-marker"></div>
+        </div>
+        <span style="color:#f87171;" id="pLeftLbl">p(Left): 85.0%</span>
+      </div>
+    </div>
+
+    <!-- KPI Strip -->
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-label">Episodes Trained</div>
+        <div class="stat-value" id="statEp">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">REINFORCE p(R)</div>
+        <div class="stat-value" id="statReinf" style="color:#dc2626;">0.150</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Baseline p(R)</div>
+        <div class="stat-value" id="statBase" style="color:#2563eb;">0.150</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Actor–Critic p(R)</div>
+        <div class="stat-value" id="statAC" style="color:#16a34a;">0.150</div>
+      </div>
+    </div>
+
+    <!-- Dual Charts -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <h3>Exact Value Curve v<sub>π</sub>(S₀) vs. p(Right)</h3>
+        <div class="chart-wrap">
+          <canvas id="curveChart"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <h3>Episode Return G₀ (25-Episode Moving Average)</h3>
+        <div class="chart-wrap">
+          <canvas id="retChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="insight-box">
+      <strong>Variance Reduction in Action:</strong> All three agents start near the poor policy <code>p(Right) = 0.15</code> (expected return <code>−29.0</code>). Plain <strong>REINFORCE</strong> updates using raw Monte Carlo returns <code>G_t</code>, creating noisy jumps. Subtracting a learned state-value baseline <code>b(w)</code> (<strong>REINFORCE + Baseline</strong>) or bootstrapping with a critic <code>δ_t = R + w − w</code> (<strong>Actor–Critic</strong>) dramatically lowers variance and converges faster toward <code>p* ≈ 0.586</code> (<code>v* ≈ −11.66</code>).
+    </div>
+  </div>
+
+  <script>
+    const OPT_P = 2 - Math.SQRT2; // ~0.5858
+    const OPT_V = (2 * OPT_P - 4) / (OPT_P * (1 - OPT_P)); // ~ -11.6569
+    const INIT_THETA = Math.log(0.15 / 0.85); // Start at p(Right) = 0.15
+    const MAX_STEPS = 500;
+
+    let alphaTheta = 0.0020;
+    let alphaW = 0.050;
+    let viewAlgo = "reinf"; // "reinf" | "base" | "ac"
+
+    // Agent parameters
+    let agents = {};
+    let episodes = 0;
+    let autoTimer = null;
+    let curveChart = null;
+    let retChart = null;
+
+    function exactValue(p) {
+      return (2 * p - 4) / (p * (1 - p));
+    }
+
+    function probRight(theta) {
+      const p = 1 / (1 + Math.exp(-theta));
+      return Math.max(0.05, Math.min(0.95, p));
+    }
+
+    function stepCorridor(state, actionRight) {
+      // state in {0, 1, 2}; terminal is 3
+      let ns = state;
+      if (state === 0) ns = actionRight ? 1 : 0;
+      else if (state === 1) ns = actionRight ? 0 : 2; // Switched!
+      else if (state === 2) ns = actionRight ? 3 : 1;
+      return { ns, reward: -1, done: ns === 3 };
+    }
+
+    function runEpisodeFor(key) {
+      const ag = agents[key];
+      let s = 0;
+      let epReturn = 0;
+      const acts = [];
+
+      if (key === "ac") {
+        // One-Step Actor-Critic (online update every step)
+        for (let step = 0; step < MAX_STEPS; step++) {
+          const p = probRight(ag.theta);
+          const aRight = Math.random() < p ? 1 : 0;
+          const { ns, reward, done } = stepCorridor(s, aRight);
+          epReturn += reward;
+
+          const vNext = done ? 0.0 : ag.w;
+          const delta = reward + vNext - ag.w;
+
+          // Critic & Actor updates (grad log pi(a|theta) = a - p)
+          ag.w += alphaW * delta;
+          ag.theta += alphaTheta * delta * (aRight - p);
+          ag.theta = Math.max(-2.95, Math.min(2.95, ag.theta));
+
+          s = ns;
+          if (done) break;
+        }
+      } else {
+        // REINFORCE & REINFORCE with Baseline (episodic Monte Carlo)
+        const p = probRight(ag.theta);
+        for (let step = 0; step < MAX_STEPS; step++) {
+          const aRight = Math.random() < p ? 1 : 0;
+          acts.push(aRight);
+          const { ns, reward, done } = stepCorridor(s, aRight);
+          epReturn += reward;
+          s = ns;
+          if (done) break;
+        }
+
+        const T = acts.length;
+        for (let t = 0; t < T; t++) {
+          const G = -(T - t); // Since reward is -1 per step and gamma = 1
+          const pCur = probRight(ag.theta);
+          const gradLogPi = acts[t] - pCur;
+
+          if (key === "reinf") {
+            ag.theta += alphaTheta * G * gradLogPi;
+          } else {
+            const delta = G - ag.w;
+            ag.w += alphaW * delta;
+            ag.theta += alphaTheta * delta * gradLogPi;
+          }
+          ag.theta = Math.max(-2.95, Math.min(2.95, ag.theta));
+        }
+      }
+
+      ag.returns.push(epReturn);
+    }
+
+    function trainEpisodes(count) {
+      for (let i = 0; i < count; i++) {
+        runEpisodeFor("reinf");
+        runEpisodeFor("base");
+        runEpisodeFor("ac");
+        episodes++;
+      }
+      render();
+    }
+
+    function toggleAuto() {
+      const btn = document.getElementById("autoBtn");
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        btn.textContent = "▶ Auto-Train (1k)";
+      } else {
+        if (episodes >= 1000) resetAll();
+        btn.textContent = "⏸ Pause";
+        autoTimer = setInterval(() => {
+          trainEpisodes(20);
+          if (episodes >= 1000) toggleAuto();
+        }, 45);
+      }
+    }
+
+    function movingAvg(arr, win = 25) {
+      const out = [];
+      let sum = 0;
+      for (let i = 0; i < arr.length; i++) {
+        sum += arr[i];
+        if (i >= win) sum -= arr[i - win];
+        out.push(sum / Math.min(i + 1, win));
+      }
+      return out;
+    }
+
+    function render() {
+      const pReinf = probRight(agents.reinf.theta);
+      const pBase = probRight(agents.base.theta);
+      const pAC = probRight(agents.ac.theta);
+
+      document.getElementById("statEp").textContent = episodes;
+      document.getElementById("statReinf").textContent = pReinf.toFixed(3);
+      document.getElementById("statBase").textContent = pBase.toFixed(3);
+      document.getElementById("statAC").textContent = pAC.toFixed(3);
+
+      // Update Corridor Bar for inspected algorithm
+      const names = { reinf: "REINFORCE", base: "REINFORCE + Baseline", ac: "One-Step Actor–Critic" };
+      const pView = probRight(agents[viewAlgo].theta);
+      document.getElementById("corridorInfo").textContent =
+        `Inspecting: ${names[viewAlgo]} | p(Right) = ${pView.toFixed(3)} | Expected v(S₀) = ${exactValue(pView).toFixed(2)}`;
+      document.getElementById("probRightBar").style.width = `${(pView * 100).toFixed(1)}%`;
+      document.getElementById("pRightLbl").textContent = `p(Right): ${(pView * 100).toFixed(1)}%`;
+      document.getElementById("pLeftLbl").textContent = `p(Left): ${((1 - pView) * 100).toFixed(1)}%`;
+
+      // Update Left Chart (Live Agent Markers on Exact Curve)
+      curveChart.data.datasets[2].data = [{ x: pReinf, y: exactValue(pReinf) }];
+      curveChart.data.datasets[3].data = [{ x: pBase, y: exactValue(pBase) }];
+      curveChart.data.datasets[4].data = [{ x: pAC, y: exactValue(pAC) }];
+      curveChart.update();
+
+      // Update Right Chart (Smoothed Returns)
+      const labels = Array.from({ length: episodes }, (_, i) => i + 1);
+      retChart.data.labels = labels;
+      retChart.data.datasets[0].data = movingAvg(agents.reinf.returns);
+      retChart.data.datasets[1].data = movingAvg(agents.base.returns);
+      retChart.data.datasets[2].data = movingAvg(agents.ac.returns);
+      retChart.data.datasets[3].data = labels.map(() => OPT_V);
+      retChart.update();
+    }
+
+    function initCharts() {
+      // Exact curve points for p in [0.06, 0.94]
+      const curvePts = [];
+      for (let p = 0.06; p <= 0.941; p += 0.01) {
+        curvePts.push({ x: p, y: exactValue(p) });
+      }
+
+      curveChart = new Chart(document.getElementById("curveChart"), {
+        type: "scatter",
+        data: {
+          datasets: [
+            {
+              label: "Exact v_π(S₀)",
+              data: curvePts,
+              showLine: true,
+              borderColor: "#64748b",
+              borderWidth: 2,
+              pointRadius: 0
+            },
+            {
+              label: "Optimum (p*≈0.59)",
+              data: [{ x: OPT_P, y: OPT_V }],
+              backgroundColor: "#f59e0b",
+              borderColor: "#0f172a",
+              borderWidth: 1.5,
+              pointRadius: 7,
+              pointStyle: "star"
+            },
+            {
+              label: "REINFORCE",
+              data: [],
+              backgroundColor: "#dc2626",
+              pointRadius: 6
+            },
+            {
+              label: "Baseline",
+              data: [],
+              backgroundColor: "#2563eb",
+              pointRadius: 6
+            },
+            {
+              label: "Actor–Critic",
+              data: [],
+              backgroundColor: "#16a34a",
+              pointRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          scales: {
+            x: { min: 0, max: 1, title: { display: true, text: "Probability of Right Action p(Right)" } },
+            y: { min: -70, max: -5, title: { display: true, text: "Value of Start State v_π(S₀)" } }
+          },
+          plugins: { legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 11 } } } }
+        }
+      });
+
+      retChart = new Chart(document.getElementById("retChart"), {
+        type: "line",
+        data: {
+          labels: [],
+          datasets: [
+            { label: "REINFORCE", data: [], borderColor: "#dc2626", borderWidth: 1.9, pointRadius: 0 },
+            { label: "REINFORCE + Baseline", data: [], borderColor: "#2563eb", borderWidth: 2.2, pointRadius: 0 },
+            { label: "One-Step Actor–Critic", data: [], borderColor: "#16a34a", borderWidth: 2.2, pointRadius: 0 },
+            { label: "Optimal v*(S₀) ≈ −11.66", data: [], borderColor: "#0f172a", borderWidth: 1.5, borderDash: [5, 4], pointRadius: 0 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          scales: {
+            x: { title: { display: true, text: "Episodes" }, ticks: { maxTicksLimit: 8 } },
+            y: { min: -80, max: -8, title: { display: true, text: "Smoothed Episode Return G₀" } }
+          },
+          plugins: { legend: { position: "bottom", labels: { boxWidth: 10, font: { size: 11 } } } }
+        }
+      });
+    }
+
+    function setView(key) {
+      viewAlgo = key;
+      document.getElementById("tab-reinf").className = `tab-btn ${key === "reinf" ? "active-reinf" : ""}`;
+      document.getElementById("tab-base").className = `tab-btn ${key === "base" ? "active-base" : ""}`;
+      document.getElementById("tab-ac").className = `tab-btn ${key === "ac" ? "active-ac" : ""}`;
+      render();
+    }
+
+    function onParamChange() {
+      alphaTheta = Number(document.getElementById("alphaThetaSlider").value);
+      alphaW = Number(document.getElementById("alphaWSlider").value);
+      document.getElementById("alphaThetaVal").textContent = alphaTheta.toFixed(4);
+      document.getElementById("alphaWVal").textContent = alphaW.toFixed(3);
+      resetAll();
+    }
+
+    function resetAll() {
+      if (autoTimer) toggleAuto();
+      agents = {
+        reinf: { theta: INIT_THETA, w: 0, returns: [] },
+        base:  { theta: INIT_THETA, w: -20, returns: [] },
+        ac:    { theta: INIT_THETA, w: -20, returns: [] }
+      };
+      episodes = 0;
+      render();
+    }
+
+    initCharts();
+    resetAll();
+  </script>
+</body>
+</html>

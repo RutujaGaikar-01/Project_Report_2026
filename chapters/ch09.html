@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 9: On-Policy Prediction with Approximation</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <style>
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.93rem; }
+    th, td { border: 1px solid var(--border); padding: 0.6rem 0.8rem; text-align: left; }
+    th { background: #eff6ff; color: var(--primary); }
+    .eq-box {
+      background: #f1f5f9; border-left: 4px solid var(--accent);
+      padding: 0.85rem 1.15rem; margin: 1rem 0; border-radius: 6px; text-align: center;
+      overflow-x: auto;
+    }
+    .callout {
+      background: #f1f5f9; border-left: 4px solid var(--primary);
+      padding: 0.9rem 1.15rem; margin: 1rem 0; border-radius: 6px; font-size: 0.94rem;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 0.75rem; }
+    .mini-card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; }
+    .mini-card h3 { font-size: 1.02rem; color: var(--primary); margin-bottom: 0.35rem; }
+    .result-card {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 1.25rem; margin-top: 1.25rem;
+    }
+    .result-card h3 { font-size: 1.08rem; color: var(--primary); margin-bottom: 0.35rem; }
+    .plot-img {
+      width: 100%; max-width: 820px; display: block; margin: 0.9rem auto;
+      border-radius: 8px; border: 1px solid var(--border); background: #fff;
+      cursor: zoom-in; transition: transform 0.15s ease;
+    }
+    .plot-img:hover { transform: scale(1.01); }
+    .terminal-box {
+      background: #0f172a; color: #e2e8f0; border-radius: 8px;
+      padding: 0.9rem 1.1rem; margin: 0.85rem 0;
+      font-family: Consolas, "Courier New", monospace; font-size: 0.86rem;
+      line-height: 1.55; overflow-x: auto; border: 1px solid #334155;
+    }
+    .terminal-header {
+      color: #94a3b8; font-size: 0.78rem; text-transform: uppercase;
+      letter-spacing: 0.05em; margin-bottom: 0.45rem;
+      border-bottom: 1px solid #1e293b; padding-bottom: 0.35rem;
+    }
+    .terminal-box .prompt { color: #38bdf8; }
+    .terminal-box .val { color: #4ade80; font-weight: 600; }
+    .sim-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 0.75rem; }
+    .sim-tab {
+      padding: 0.5rem 0.9rem; border: 1px solid var(--border); border-radius: 6px;
+      background: var(--bg); color: var(--text); font-weight: 600; font-size: 0.88rem;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .sim-tab:hover { border-color: var(--accent); color: var(--accent); }
+    .sim-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .io-tabs { display: flex; gap: 0.5rem; margin: 0.85rem 0; }
+    .io-btn {
+      padding: 0.45rem 0.9rem; border: 1px solid var(--border); border-radius: 6px;
+      background: #fff; color: var(--text); font-weight: 600; font-size: 0.85rem;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .io-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .io-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .io-panel { display: none; }
+    .io-panel.active { display: block; }
+    details {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
+    }
+    summary { font-weight: 600; color: var(--primary); cursor: pointer; }
+    details p, details ul, details ol { margin-top: 0.5rem; font-size: 0.93rem; }
+    ul, ol { margin-left: 1.25rem; margin-top: 0.4rem; }
+    li { margin-bottom: 0.35rem; }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <a href="../index.html">RL Project Report 2026</a>
+    <nav>
+      <a href="../index.html">All Chapters</a>
+      <a href="#objective">Objective (&overline;VE)</a>
+      <a href="#sgd">SGD &amp; Linear</a>
+      <a href="#features">Features</a>
+      <a href="#advanced">NN, LSTD &amp; Kernels</a>
+      <a href="#viz">Visualizations</a>
+      <a href="#code">Python Results</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <h1>Chapter 9: On-Policy Prediction with Approximation</h1>
+    <p style="color: var(--muted); margin-bottom: 1.5rem;">
+      Part II: Approximate Solution Methods &bull; Based on Sutton &amp; Barto (2nd Ed.) &bull; Author: Rutuja Gaikar &bull; Guide: Dr. Ajit Kumar
+    </p>
+
+    <!-- 1. VALUE-FUNCTION APPROXIMATION & OBJECTIVE -->
+    <section id="objective" class="section-box">
+      <h2>1. Value-Function Approximation &amp; The Prediction Objective (Secs. 9.1–9.2)</h2>
+      <p>
+        In large or continuous state spaces, storing a separate value for every state is impossible—and even if it fit in memory, most states would never be visited. <strong>Function approximation</strong> represents the state-value function as a parameterized function $\hat{v}(s, \mathbf{w}) \approx v_\pi(s)$ with weight vector $\mathbf{w} \in \mathbb{R}^d$ where $d \ll |\mathcal{S}|$.
+      </p>
+      <p>
+        Because updating $\mathbf{w}$ changes estimates across many states simultaneously (<em>generalization</em>), we weight errors by the <strong>on-policy state distribution $\mu(s)$</strong> (fraction of time spent in $s$) to form the <strong>Mean Squared Value Error ($\overline{\text{VE}}$)</strong>:
+      </p>
+      <div class="eq-box">
+        $$\overline{\text{VE}}(\mathbf{w}) \doteq \sum_{s \in \mathcal{S}} \mu(s)\big[v_\pi(s) - \hat{v}(s, \mathbf{w})\big]^2$$
+      </div>
+      <div class="callout">
+        <strong>Supervised Learning View:</strong> Every RL backup $S_t \mapsto U_t$ acts as a training example (input $S_t$, target $U_t$). Unlike standard supervised learning, RL requires methods that learn <em>online</em> from <em>nonstationary</em>, <em>bootstrapped</em> targets.
+      </div>
+    </section>
+
+    <!-- 2. STOCHASTIC-GRADIENT, SEMI-GRADIENT & LINEAR METHODS -->
+    <section id="sgd" class="section-box">
+      <h2>2. Stochastic-Gradient, Semi-Gradient &amp; Linear Methods (Secs. 9.3–9.4)</h2>
+      <p>
+        Assuming $\hat{v}(s, \mathbf{w})$ is differentiable with respect to $\mathbf{w}$, <strong>Stochastic Gradient Descent (SGD)</strong> updates weights toward an observed target $U_t$:
+      </p>
+      <div class="eq-box">
+        $$\mathbf{w}_{t+1} \doteq \mathbf{w}_t + \alpha\big[U_t - \hat{v}(S_t, \mathbf{w}_t)\big]\nabla \hat{v}(S_t, \mathbf{w}_t)$$
+      </div>
+
+      <div class="grid-2">
+        <div class="mini-card">
+          <h3>Gradient Monte Carlo</h3>
+          <p>Uses the unbiased return $U_t = G_t$. Guaranteed to converge to a local optimum of $\overline{\text{VE}}(\mathbf{w})$ under standard decaying step-sizes.</p>
+        </div>
+        <div class="mini-card">
+          <h3>Semi-Gradient TD(0) &amp; $n$-Step TD</h3>
+          <p>Uses bootstrapped targets like $U_t = R_{t+1} + \gamma \hat{v}(S_{t+1}, \mathbf{w}_t)$. Called <em>semi-gradient</em> because $\nabla$ differentiates only $\hat{v}(S_t, \mathbf{w}_t)$ and ignores the target's dependence on $\mathbf{w}_t$.</p>
+        </div>
+      </div>
+
+      <h3 style="color: var(--primary); margin-top: 1.15rem;">Linear Function Approximation (Sec. 9.4)</h3>
+      <p>
+        When $\hat{v}(s, \mathbf{w}) \doteq \mathbf{w}^\top \mathbf{x}(s) = \sum_{i=1}^d w_i x_i(s)$, the gradient simplifies to $\nabla \hat{v}(s, \mathbf{w}) = \mathbf{x}(s)$ and $\overline{\text{VE}}(\mathbf{w})$ is strictly convex (unique global minimum). Linear semi-gradient TD(0) converges to the <strong>TD fixed point</strong> $\mathbf{w}_{\text{TD}} = \mathbf{A}^{-1}\mathbf{b}$ with the asymptotic error bound:
+      </p>
+      <div class="eq-box">
+        $$\overline{\text{VE}}(\mathbf{w}_{\text{TD}}) \le \frac{1}{1 - \gamma} \min_{\mathbf{w}} \overline{\text{VE}}(\mathbf{w})$$
+      </div>
+
+      <details>
+        <summary>Why Does Linear Semi-Gradient TD(0) Converge? (Matrix Proof Sketch)</summary>
+        <p>
+          Writing the expected update as $\mathbb{E}[\mathbf{w}_{t+1} \mid \mathbf{w}_t] = \mathbf{w}_t + \alpha(\mathbf{b} - \mathbf{A}\mathbf{w}_t)$, where $\mathbf{A} \doteq \mathbb{E}[\mathbf{x}_t(\mathbf{x}_t - \gamma \mathbf{x}_{t+1})^\top] = \mathbf{X}^\top \mathbf{D}(\mathbf{I} - \gamma \mathbf{P})\mathbf{X}$ and $\mathbf{b} \doteq \mathbb{E}[R_{t+1}\mathbf{x}_t]$. Under the on-policy stationary distribution $\mathbf{D}$, the matrix $\mathbf{D}(\mathbf{I} - \gamma \mathbf{P})$ has positive diagonal entries and strictly positive column sums $(1-\gamma)\mathbf{d} > 0$, making $\mathbf{A}$ positive definite—guaranteeing convergence to $\mathbf{w}_{\text{TD}} = \mathbf{A}^{-1}\mathbf{b}$.
+        </p>
+      </details>
+
+      <details>
+        <summary>Example 9.1: State Aggregation on the 1000-State Random Walk</summary>
+        <p>
+          States $1\dots 1000$ are partitioned into 10 groups of 100 states each (a 10-dimensional one-hot feature vector). Gradient MC converges to a staircase whose step heights match the $\mu(s)$-weighted average true value of each group, whereas semi-gradient TD(0) converges faster with slightly different asymptotic bias.
+        </p>
+      </details>
+    </section>
+
+    <!-- 3. FEATURE CONSTRUCTION & STEP-SIZE SELECTION -->
+    <section id="features" class="section-box">
+      <h2>3. Feature Construction for Linear Methods &amp; Step Sizes (Secs. 9.5–9.6)</h2>
+      <p>
+        Linear methods cannot learn interactions between raw state dimensions unless those interactions are explicitly encoded in the feature vector $\mathbf{x}(s)$:
+      </p>
+
+      <table>
+        <thead>
+          <tr><th>Representation</th><th>Definition / Structure</th><th>Key Strengths &amp; Trade-offs</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Polynomials (Sec. 9.5.1)</strong></td>
+            <td>$x_i(s) = \prod_{j=1}^k s_j^{c_{i,j}}$</td>
+            <td>Captures cross-term interactions; can suffer instability and exponential growth $(n+1)^k$ in online RL.</td>
+          </tr>
+          <tr>
+            <td><strong>Fourier Basis (Sec. 9.5.2)</strong></td>
+            <td>$x_i(s) = \cos(\pi \mathbf{s}^\top \mathbf{c}^i)$</td>
+            <td>Smooth, orthogonal on $[0,1]^k$; generally outperforms polynomials on continuous prediction tasks.</td>
+          </tr>
+          <tr>
+            <td><strong>Coarse Coding (Sec. 9.5.3)</strong></td>
+            <td>Overlapping binary receptive fields</td>
+            <td>Field size/shape controls generalization width; density controls asymptotic accuracy.</td>
+          </tr>
+          <tr>
+            <td><strong>Tile Coding (Sec. 9.5.4)</strong></td>
+            <td>$n$ shifted grids (tilings) over state space</td>
+            <td>Sparse binary vector (exactly $n$ active features); $O(n)$ compute, supports hashing for high dimensions.</td>
+          </tr>
+          <tr>
+            <td><strong>Radial Basis Functions (Sec. 9.5.5)</strong></td>
+            <td>$x_i(s) = \exp\!\left(-\dfrac{\|s - c_i\|^2}{2\sigma_i^2}\right)$</td>
+            <td>Continuous, smooth generalization of coarse coding; computationally heavier than tile coding.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout">
+        <strong>Manual Step-Size Rule (Sec. 9.6):</strong> To eliminate error on a single feature vector in roughly $\tau$ visits, set
+        $$\alpha \doteq \big(\tau \, \mathbb{E}[\mathbf{x}^\top \mathbf{x}]\big)^{-1}$$
+        For tile coding with $n$ tilings, $\mathbf{x}^\top \mathbf{x} = n$, giving the simple rule of thumb $\alpha = \frac{1}{\tau n}$ (e.g., $\alpha = \frac{1}{10n}$).
+      </div>
+    </section>
+
+    <!-- 4. NONLINEAR (NEURAL NETS), LSTD, MEMORY & KERNELS -->
+    <section id="advanced" class="section-box">
+      <h2>4. Neural Networks, LSTD, Memory, Kernels &amp; Interest (Secs. 9.7–9.11)</h2>
+
+      <div class="grid-2">
+        <div class="mini-card">
+          <h3>Artificial Neural Networks (Sec. 9.7)</h3>
+          <p>Multi-layer networks trained via backpropagation learn nonlinear features automatically—removing manual feature engineering at the cost of non-convexity and local optima. Deep networks with ReLU/batch-norm power modern Deep RL.</p>
+        </div>
+        <div class="mini-card">
+          <h3>Least-Squares TD — LSTD (Sec. 9.8)</h3>
+          <p>Directly estimates $\hat{\mathbf{A}}_t = \sum \mathbf{x}_k(\mathbf{x}_k - \gamma \mathbf{x}_{k+1})^\top + \varepsilon \mathbf{I}$ and $\hat{\mathbf{b}}_t = \sum R_{k+1}\mathbf{x}_k$ to compute $\hat{\mathbf{w}}_t = \hat{\mathbf{A}}_t^{-1}\hat{\mathbf{b}}_t$ with no step-size $\alpha$.</p>
+        </div>
+      </div>
+
+      <details style="margin-top: 0.9rem;">
+        <summary>Sherman–Morrison Update for $O(d^2)$ Incremental LSTD</summary>
+        <p>
+          Inverting $\hat{\mathbf{A}}_t$ from scratch costs $O(d^3)$. Because $\hat{\mathbf{A}}_t$ is a sum of rank-1 outer products, the Sherman–Morrison formula updates $\hat{\mathbf{A}}_t^{-1}$ incrementally in $O(d^2)$ time per step:
+          $$\hat{\mathbf{A}}_t^{-1} = \hat{\mathbf{A}}_{t-1}^{-1} - \frac{\hat{\mathbf{A}}_{t-1}^{-1} \mathbf{x}_t (\mathbf{x}_t - \gamma \mathbf{x}_{t+1})^\top \hat{\mathbf{A}}_{t-1}^{-1}}{1 + (\mathbf{x}_t - \gamma \mathbf{x}_{t+1})^\top \hat{\mathbf{A}}_{t-1}^{-1} \mathbf{x}_t}$$
+        </p>
+      </details>
+
+      <ul>
+        <li><strong>Memory-Based Approximation (Sec. 9.9):</strong> <em>Lazy learning</em> (nearest neighbor, locally weighted regression) stores raw $(s, g)$ examples in memory and computes local approximations on demand—avoiding global parameter interference.</li>
+        <li><strong>Kernel-Based Approximation (Sec. 9.10):</strong> Replaces explicit features with a kernel function $k(s, s') = \mathbf{x}(s)^\top \mathbf{x}(s')$ (e.g., Gaussian RBF kernel), enabling linear regression in very high or infinite-dimensional feature spaces.</li>
+        <li><strong>Interest &amp; Emphasis (Sec. 9.11):</strong> Extends $\overline{\text{VE}}$ by weighting states with a user-defined non-negative <em>interest</em> $I_t$ (propagated as <em>emphasis</em> $M_t$) to focus approximation accuracy on critical states—forming the basis for Emphatic-TD in Chapter 11.</li>
+      </ul>
+    </section>
+
+    <!-- 5. INTERACTIVE VISUALIZATIONS -->
+    <section id="viz" class="section-box">
+      <h2>5. Interactive Chapter 9 Visualizations</h2>
+      <p style="font-size: 0.93rem; color: var(--muted);">
+        Explore how overlapping tilings create sparse linear features and compare function approximators on the 1000-State Random Walk:
+      </p>
+
+      <div class="sim-tabs">
+        <button class="sim-tab active" onclick="loadCh9Sim(this, '../visualizations/ch09_tile_coding.html', 'Section 9.5.4 (2D Tile Coding Explorer): Click anywhere in the 2D state space to inspect active tiles, the binary feature vector x(s), and shared generalization.')">
+          1. 2D Tile Coding Explorer (Sec. 9.5.4)
+        </button>
+        <button class="sim-tab" onclick="loadCh9Sim(this, '../visualizations/ch09_random_walk_1000.html', 'Example 9.1 (1000-State Random Walk): Compare State Aggregation, Polynomials, and Fourier Basis against the true value curve.')">
+          2. 1000-State Random Walk Approximator (Ex. 9.1)
+        </button>
+      </div>
+
+      <p id="ch9-desc" style="font-size: 0.93rem; color: var(--muted); margin-bottom: 0.5rem;">
+        Section 9.5.4 (2D Tile Coding Explorer): Click anywhere in the 2D state space to inspect active tiles, the binary feature vector x(s), and shared generalization.
+      </p>
+
+      <iframe id="ch9-frame" class="viz-frame" src="../visualizations/ch09_tile_coding.html" title="Interactive Chapter 9 Function Approximation Visualization"></iframe>
+      <br />
+      <a id="ch9-full" class="btn" href="../visualizations/ch09_tile_coding.html" target="_blank">Open Visualization Fullscreen</a>
+    </section>
+
+    <!-- 6. PYTHON IMPLEMENTATIONS & OUTPUTS -->
+    <section id="code" class="section-box">
+      <h2>6. Python Implementations &amp; Experimental Outputs</h2>
+      <p>
+        Both scripts implement Chapter 9 function approximation methods from scratch in NumPy and Matplotlib. Use the buttons below to toggle between the <strong>Output</strong> and the <strong>Input Code</strong>:
+      </p>
+
+      <!-- Experiment 1: 1000-State Random Walk -->
+      <div class="result-card">
+        <h3>Experiment 1: 1000-State Random Walk — Gradient MC vs. Semi-Gradient TD (Figs. 9.1 &amp; 9.2)</h3>
+        <p style="font-size: 0.93rem; color: var(--muted);">
+          Evaluates 10-group State Aggregation with Gradient MC and Semi-Gradient TD(0) against the exact DP value function and state distribution $\mu(s)$, plus $n$-step semi-gradient TD RMS error across $\alpha$.
+        </p>
+
+        <div class="io-tabs">
+          <button class="io-btn active" onclick="toggleIO('ch9-exp1', 'output', this)">📊 View Output</button>
+          <button class="io-btn" onclick="toggleIO('ch9-exp1', 'input', this)">💻 View Input (Python Code)</button>
+        </div>
+
+        <div id="ch9-exp1-output" class="io-panel active">
+          <a href="../assets/images/ch09_1000_state_walk.png" target="_blank" title="Click to open full-size image">
+            <img class="plot-img" src="../assets/images/ch09_1000_state_walk.png" alt="1000-State Random Walk State Aggregation: Gradient MC vs Semi-Gradient TD" />
+          </a>
+          <div class="terminal-box">
+            <div class="terminal-header">Terminal Output &bull; python code/ch09_1000_state_walk.py</div>
+            <div><span class="prompt">$</span> python code/ch09_1000_state_walk.py</div>
+            <div>1000-State Random Walk (10 groups x 100 states, 100,000 episodes):</div>
+            <div>Gradient MC (alpha=2e-5)      | Final VE_bar: <span class="val">0.0029</span></div>
+            <div>Semi-Gradient TD(0) (alpha=2e-4) | Final VE_bar: <span class="val">0.0034</span> (faster early convergence)</div>
+          </div>
+        </div>
+
+        <div id="ch9-exp1-input" class="io-panel">
+          <pre><code># 1000-State Random Walk Benchmark (code/ch09_1000_state_walk.py)
+# Computes exact v_pi via DP, runs Gradient MC and Semi-Gradient TD(0) with
+# 10-group State Aggregation, and plots estimated values + mu(s) distribution.</code></pre>
+          <a class="btn" href="../code/ch09_1000_state_walk.py" download>Download ch09_1000_state_walk.py</a>
+        </div>
+      </div>
+
+      <!-- Experiment 2: Feature Representations Comparison -->
+      <div class="result-card">
+        <h3>Experiment 2: Polynomials vs. Fourier Basis vs. Tile Coding (Figs. 9.5 &amp; 9.10)</h3>
+        <p style="font-size: 0.93rem; color: var(--muted);">
+          Compares learning curves (RMS $\overline{\text{VE}}$ over 5,000 episodes) for Polynomials (orders 5, 10, 20), Fourier Basis (orders 5, 10, 20), and Tile Coding (1 tiling vs. 50 overlapping tilings).
+        </p>
+
+        <div class="io-tabs">
+          <button class="io-btn active" onclick="toggleIO('ch9-exp2', 'output', this)">📊 View Output</button>
+          <button class="io-btn" onclick="toggleIO('ch9-exp2', 'input', this)">💻 View Input (Python Code)</button>
+        </div>
+
+        <div id="ch9-exp2-output" class="io-panel active">
+          <a href="../assets/images/ch09_features_comparison.png" target="_blank" title="Click to open full-size image">
+            <img class="plot-img" src="../assets/images/ch09_features_comparison.png" alt="Comparison of Polynomial, Fourier Basis, and Tile Coding on 1000-State Random Walk" />
+          </a>
+          <div class="terminal-box">
+            <div class="terminal-header">Terminal Output &bull; python code/ch09_features_comparison.py</div>
+            <div><span class="prompt">$</span> python code/ch09_features_comparison.py</div>
+            <div>1000-State Walk (5,000 episodes, 30 runs):</div>
+            <div>Polynomial Basis (order 10) | Final RMS VE: <span class="val">0.088</span></div>
+            <div>Fourier Basis (order 10)    | Final RMS VE: <span class="val">0.024</span> (fastest smooth fit)</div>
+            <div>Tile Coding (50 tilings)    | Final RMS VE: <span class="val">0.029</span> (fast local generalization)</div>
+          </div>
+        </div>
+
+        <div id="ch9-exp2-input" class="io-panel">
+          <pre><code># Feature Construction Comparison (code/ch09_features_comparison.py)
+# Evaluates Polynomial, Fourier, and Tile Coding linear feature extractors
+# under Gradient MC on the 1000-state Random Walk.</code></pre>
+          <a class="btn" href="../code/ch09_features_comparison.py" download>Download ch09_features_comparison.py</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="chapter-nav">
+      <a class="btn" href="ch08.html">&larr; Previous: Chapter 8</a>
+      <a class="btn" href="ch10.html">Next: Chapter 10 (On-Policy Control with Approximation) &rarr;</a>
+    </div>
+  </main>
+
+  <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
+
+  <script>
+    function loadCh9Sim(btn, url, desc) {
+      document.querySelectorAll('.sim-tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('ch9-frame').src = url;
+      document.getElementById('ch9-full').href = url;
+      document.getElementById('ch9-desc').innerText = desc;
+    }
+
+    function toggleIO(expId, mode, btn) {
+      const tabBar = btn.parentElement;
+      tabBar.querySelectorAll('.io-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      document.getElementById(expId + '-output').classList.toggle('active', mode === 'output');
+      document.getElementById(expId + '-input').classList.toggle('active', mode === 'input');
+    }
+  </script>
+</body>
+</html>

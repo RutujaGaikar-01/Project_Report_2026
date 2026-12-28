@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 3: Pole-Balancing / CartPole (Example 3.4)</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --purple: #7c3aed;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      max-width: 960px;
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+    }
+
+    h1 { margin: 0 0 6px; font-size: 1.45rem; }
+    .subtitle { margin: 0 0 18px; color: var(--muted); font-size: 0.92rem; }
+
+    /* Top Formulation Controls */
+    .controls-bar {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 16px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      align-items: center;
+    }
+    @media (max-width: 720px) {
+      .controls-bar { grid-template-columns: 1fr; }
+    }
+
+    .mode-switch {
+      display: flex;
+      background: #e2e8f0;
+      border-radius: 8px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .mode-btn {
+      flex: 1;
+      border: none;
+      background: transparent;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.84rem;
+      color: #475569;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .mode-btn.active {
+      background: #ffffff;
+      color: var(--primary);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    .slider-group label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .slider-group input[type="range"] { width: 100%; cursor: pointer; }
+
+    /* Formula Banner */
+    .formula-bar {
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.82rem;
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .formula-bar .hl { color: #38bdf8; font-weight: 700; }
+
+    /* Viewport */
+    .stage-wrap {
+      background: #0f172a;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 16px;
+      position: relative;
+    }
+    #cartCanvas {
+      width: 100%;
+      height: 270px;
+      display: block;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+    }
+
+    /* Action Toolbar */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    button.ctrl {
+      padding: 8px 14px;
+      border: none;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    button.ctrl:hover { opacity: 0.9; }
+    .btn-push { background: #334155; color: #fff; }
+    .btn-push.active { background: var(--primary); }
+    .btn-green { background: var(--success); color: #fff; }
+    .btn-purple { background: var(--purple); color: #fff; }
+    .btn-warn { background: var(--warning); color: #fff; }
+    .btn-reset { background: #e2e8f0; color: var(--text); }
+
+    /* Telemetry Grid */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 720px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+    .stat-value { font-size: 1.15rem; font-weight: 800; margin-top: 2px; }
+
+    /* Angle Sparkline */
+    #chartCanvas {
+      width: 100%;
+      height: 95px;
+      background: #0f172a;
+      border-radius: 8px;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>⚖️ Pole-Balancing / CartPole (Example 3.4)</h1>
+    <p class="subtitle">
+      Compare the two MDP reward formulations from Sutton &amp; Barto: Episodic (+1 per balanced step) vs. Continuing (−1 on failure with discounting γ).
+    </p>
+
+    <div class="controls-bar">
+      <div class="mode-switch">
+        <button class="mode-btn active" id="btnEpisodic" onclick="setTaskMode('episodic')">
+          Episodic (+1 / step)
+        </button>
+        <button class="mode-btn" id="btnContinuing" onclick="setTaskMode('continuing')">
+          Continuing (−1 on fall)
+        </button>
+      </div>
+
+      <div class="slider-group">
+        <label for="gammaSlider">
+          <span>Discount Factor (γ)</span>
+          <strong id="gammaVal" style="color:#2563eb;">0.95</strong>
+        </label>
+        <input type="range" id="gammaSlider" min="0.50" max="1.00" step="0.01" value="0.95" oninput="onGammaChange()" />
+      </div>
+    </div>
+
+    <div class="formula-bar">
+      <div><span class="hl">Reward Signal:</span> <span id="formulaText">Rₜ = +1 every step until |θ| &gt; 12° or |x| &gt; 2.4m (Terminal)</span></div>
+      <div id="statusBadge" style="color:#4ade80; font-weight:700;">BALANCING</div>
+    </div>
+
+    <div class="stage-wrap">
+      <canvas id="cartCanvas" width="900" height="270"></canvas>
+    </div>
+
+    <div class="toolbar">
+      <div class="btn-group">
+        <button class="ctrl btn-push" id="btnLeft"
+                onmousedown="manualForce = -1" onmouseup="manualForce = 0" onmouseleave="manualForce = 0"
+                ontouchstart="manualForce = -1" ontouchend="manualForce = 0">← Push Left</button>
+        <button class="ctrl btn-push" id="btnRight"
+                onmousedown="manualForce = 1" onmouseup="manualForce = 0" onmouseleave="manualForce = 0"
+                ontouchstart="manualForce = 1" ontouchend="manualForce = 0">Push Right →</button>
+        <button class="ctrl btn-warn" onclick="nudgePole()">💨 Nudge Pole</button>
+      </div>
+
+      <div class="btn-group">
+        <button class="ctrl btn-green" id="btnPolicy" onclick="cyclePolicy()">Policy: Auto-Balancer</button>
+        <button class="ctrl btn-reset" onclick="resetEnv(true)">Reset</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat-box">
+        <div class="stat-label">Time Step (t)</div>
+        <div class="stat-value" id="statStep">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Pole Angle (θ)</div>
+        <div class="stat-value" id="statAngle">0.0°</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Cart Pos (x)</div>
+        <div class="stat-value" id="statPos">0.00 m</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Return (G₀)</div>
+        <div class="stat-value" id="statReturn" style="color:#16a34a;">0.00</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Failures</div>
+        <div class="stat-value" id="statFails" style="color:#dc2626;">0</div>
+      </div>
+    </div>
+
+    <canvas id="chartCanvas" width="900" height="95"></canvas>
+  </div>
+
+  <script>
+    // Standard CartPole Physics Constants (Barto, Sutton & Anderson 1983)
+    const GRAVITY = 9.8;
+    const MASS_CART = 1.0;
+    const MASS_POLE = 0.1;
+    const TOTAL_MASS = MASS_CART + MASS_POLE;
+    const LENGTH = 0.5; // half-pole length
+    const POLE_MASS_LENGTH = MASS_POLE * LENGTH;
+    const FORCE_MAG = 10.0;
+    const TAU = 0.02; // 50 Hz physics step
+    const X_LIMIT = 2.4;
+    const THETA_LIMIT = (12 * Math.PI) / 180; // 12 degrees
+
+    // State: [x, x_dot, theta, theta_dot]
+    let x = 0, xDot = 0, theta = 0.04, thetaDot = 0;
+
+    // MDP Settings
+    let taskMode = "episodic"; // "episodic" | "continuing"
+    let policyMode = "auto";   // "auto" | "manual" | "random"
+    let gamma = 0.95;
+    let manualForce = 0;       // -1, 0, +1
+    let lastAction = 0;
+
+    // Metrics
+    let stepCount = 0;
+    let returnG = 0;
+    let discountPow = 1.0;
+    let failures = 0;
+    let pausedOnFail = false;
+    let angleHistory = [];
+
+    function setTaskMode(mode) {
+      taskMode = mode;
+      document.getElementById("btnEpisodic").classList.toggle("active", mode === "episodic");
+      document.getElementById("btnContinuing").classList.toggle("active", mode === "continuing");
+
+      const fText = document.getElementById("formulaText");
+      if (mode === "episodic") {
+        fText.textContent = "Rₜ = +1 every step until |θ| > 12° or |x| > 2.4m (Episode Terminates)";
+      } else {
+        fText.textContent = "Rₜ = 0 while balanced, Rₜ = −1 on failure (Resets & continues with discount γ)";
+      }
+      resetEnv(true);
+    }
+
+    function onGammaChange() {
+      gamma = Number(document.getElementById("gammaSlider").value);
+      document.getElementById("gammaVal").textContent = gamma.toFixed(2);
+    }
+
+    function cyclePolicy() {
+      const btn = document.getElementById("btnPolicy");
+      if (policyMode === "auto") {
+        policyMode = "manual";
+        btn.textContent = "Policy: Manual (← / →)";
+        btn.style.background = "#2563eb";
+      } else if (policyMode === "manual") {
+        policyMode = "random";
+        btn.textContent = "Policy: Random";
+        btn.style.background = "#7c3aed";
+      } else {
+        policyMode = "auto";
+        btn.textContent = "Policy: Auto-Balancer";
+        btn.style.background = "#16a34a";
+      }
+    }
+
+    function nudgePole() {
+      if (pausedOnFail) resetEnv(false);
+      thetaDot += (Math.random() < 0.5 ? -1 : 1) * 0.65;
+    }
+
+    function resetPoleOnly() {
+      x = 0;
+      xDot = 0;
+      theta = (Math.random() - 0.5) * 0.08;
+      thetaDot = (Math.random() - 0.5) * 0.05;
+    }
+
+    function resetEnv(fullReset = true) {
+      resetPoleOnly();
+      pausedOnFail = false;
+      if (fullReset) {
+        stepCount = 0;
+        returnG = 0;
+        discountPow = 1.0;
+        failures = 0;
+        angleHistory = [];
+      }
+      updateStatus("BALANCING", "#4ade80");
+    }
+
+    function updateStatus(text, color) {
+      const el = document.getElementById("statusBadge");
+      el.textContent = text;
+      el.style.color = color;
+    }
+
+    function chooseAction() {
+      if (policyMode === "manual") {
+        return manualForce; // -1, 0, or +1
+      }
+      if (policyMode === "random") {
+        return Math.random() < 0.5 ? -1 : 1;
+      }
+      // Simple linear PD state-feedback controller
+      const score = 0.25 * x + 0.55 * xDot + 3.2 * theta + 0.85 * thetaDot;
+      return score >= 0 ? 1 : -1;
+    }
+
+    function physicsStep() {
+      if (pausedOnFail) return;
+
+      const action = chooseAction();
+      lastAction = action;
+      const force = action * FORCE_MAG;
+
+      const cosTheta = Math.cos(theta);
+      const sinTheta = Math.sin(theta);
+
+      const temp = (force + POLE_MASS_LENGTH * thetaDot * thetaDot * sinTheta) / TOTAL_MASS;
+      const thetaAcc =
+        (GRAVITY * sinTheta - cosTheta * temp) /
+        (LENGTH * (4.0 / 3.0 - (MASS_POLE * cosTheta * cosTheta) / TOTAL_MASS));
+      const xAcc = temp - (POLE_MASS_LENGTH * thetaAcc * cosTheta) / TOTAL_MASS;
+
+      x += TAU * xDot;
+      xDot += TAU * xAcc;
+      theta += TAU * thetaDot;
+      thetaDot += TAU * thetaAcc;
+
+      stepCount++;
+      angleHistory.push((theta * 180) / Math.PI);
+      if (angleHistory.length > 220) angleHistory.shift();
+
+      const failed = Math.abs(x) > X_LIMIT || Math.abs(theta) > THETA_LIMIT;
+
+      if (taskMode === "episodic") {
+        if (failed) {
+          failures++;
+          pausedOnFail = true;
+          updateStatus("EPISODE FAILED (Click Reset)", "#f87171");
+        } else {
+          returnG += discountPow * 1.0;
+          discountPow *= gamma;
+        }
+      } else {
+        // Continuing formulation: 0 while balanced, -1 on failure, then reset & continue
+        if (failed) {
+          failures++;
+          returnG += discountPow * -1.0;
+          discountPow *= gamma;
+          updateStatus("FAILURE (−1) → CONTINUING", "#fbbf24");
+          resetPoleOnly();
+        } else {
+          discountPow *= gamma;
+          if (stepCount % 25 === 0) updateStatus("BALANCING", "#4ade80");
+        }
+      }
+    }
+
+    function drawCartPole() {
+      const canvas = document.getElementById("cartCanvas");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const trackY = H * 0.76;
+      const scale = (W * 0.8) / (2 * X_LIMIT); // pixels per meter
+      const cx = W / 2 + x * scale;
+
+      // Track limits
+      const leftBound = W / 2 - X_LIMIT * scale;
+      const rightBound = W / 2 + X_LIMIT * scale;
+
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(leftBound, trackY + 18);
+      ctx.lineTo(rightBound, trackY + 18);
+      ctx.stroke();
+
+      // Limit markers
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(leftBound, trackY - 30);
+      ctx.lineTo(leftBound, trackY + 26);
+      ctx.moveTo(rightBound, trackY - 30);
+      ctx.lineTo(rightBound, trackY + 26);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 12-degree safe cone around cart
+      const poleLenPx = 125;
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, trackY - 12);
+      ctx.lineTo(cx + Math.sin(THETA_LIMIT) * poleLenPx, trackY - 12 - Math.cos(THETA_LIMIT) * poleLenPx);
+      ctx.moveTo(cx, trackY - 12);
+      ctx.lineTo(cx - Math.sin(THETA_LIMIT) * poleLenPx, trackY - 12 - Math.cos(THETA_LIMIT) * poleLenPx);
+      ctx.stroke();
+
+      // Cart body
+      ctx.fillStyle = "#2563eb";
+      ctx.beginPath();
+      ctx.roundRect(cx - 34, trackY - 14, 68, 28, 6);
+      ctx.fill();
+
+      // Force arrow indicator
+      if (lastAction !== 0) {
+        ctx.fillStyle = "#38bdf8";
+        ctx.font = "bold 16px system-ui";
+        ctx.textAlign = "center";
+        ctx.fillText(lastAction > 0 ? "→" : "←", cx + lastAction * 48, trackY + 5);
+      }
+
+      // Wheels
+      ctx.fillStyle = "#94a3b8";
+      ctx.beginPath();
+      ctx.arc(cx - 20, trackY + 16, 6, 0, Math.PI * 2);
+      ctx.arc(cx + 20, trackY + 16, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Pole
+      const tipX = cx + Math.sin(theta) * poleLenPx;
+      const tipY = trackY - 12 - Math.cos(theta) * poleLenPx;
+      ctx.strokeStyle = Math.abs(theta) > THETA_LIMIT * 0.8 ? "#f87171" : "#fbbf24";
+      ctx.lineWidth = 8;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx, trackY - 12);
+      ctx.lineTo(tipX, tipY);
+      ctx.stroke();
+
+      // Pivot joint
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath();
+      ctx.arc(cx, trackY - 12, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawChart() {
+      const canvas = document.getElementById("chartCanvas");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const midY = H / 2;
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, midY);
+      ctx.lineTo(W, midY);
+      ctx.stroke();
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "11px system-ui";
+      ctx.fillText("Pole Angle θ History (±12° Bounds)", 10, 15);
+
+      if (angleHistory.length < 2) return;
+      const dx = (W - 20) / 219;
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      angleHistory.forEach((deg, i) => {
+        const px = 10 + i * dx;
+        const py = midY - (deg / 14) * (H * 0.42);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+    }
+
+    function updateTelemetry() {
+      document.getElementById("statStep").textContent = stepCount;
+      document.getElementById("statAngle").textContent = `${((theta * 180) / Math.PI).toFixed(1)}°`;
+      document.getElementById("statPos").textContent = `${x.toFixed(2)} m`;
+      document.getElementById("statReturn").textContent = returnG.toFixed(2);
+      document.getElementById("statReturn").style.color = returnG >= 0 ? "#16a34a" : "#dc2626";
+      document.getElementById("statFails").textContent = failures;
+    }
+
+    // Keyboard controls for Manual Mode
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a") {
+        manualForce = -1;
+        document.getElementById("btnLeft").classList.add("active");
+      } else if (e.key === "ArrowRight" || e.key === "d") {
+        manualForce = 1;
+        document.getElementById("btnRight").classList.add("active");
+      }
+    });
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a") {
+        if (manualForce === -1) manualForce = 0;
+        document.getElementById("btnLeft").classList.remove("active");
+      } else if (e.key === "ArrowRight" || e.key === "d") {
+        if (manualForce === 1) manualForce = 0;
+        document.getElementById("btnRight").classList.remove("active");
+      }
+    });
+
+    function loop() {
+      physicsStep();
+      drawCartPole();
+      drawChart();
+      updateTelemetry();
+      requestAnimationFrame(loop);
+    }
+
+    resetEnv(true);
+    loop();
+  </script>
+</body>
+</html>

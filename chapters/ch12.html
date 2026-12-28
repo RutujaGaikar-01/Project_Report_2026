@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chapter 12: Eligibility Traces</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script>
+    window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] } };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <style>
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.93rem; }
+    th, td { border: 1px solid var(--border); padding: 0.6rem 0.8rem; text-align: left; }
+    th { background: #eff6ff; color: var(--primary); }
+    .eq-box {
+      background: #f1f5f9; border-left: 4px solid var(--accent);
+      padding: 0.85rem 1.15rem; margin: 1rem 0; border-radius: 6px; text-align: center;
+      overflow-x: auto;
+    }
+    .callout {
+      background: #f1f5f9; border-left: 4px solid var(--primary);
+      padding: 0.9rem 1.15rem; margin: 1rem 0; border-radius: 6px; font-size: 0.94rem;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 0.75rem; }
+    .mini-card { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; }
+    .mini-card h3 { font-size: 1.02rem; color: var(--primary); margin-bottom: 0.35rem; }
+    .svg-box {
+      background: #ffffff; border: 1px solid var(--border); border-radius: 10px;
+      padding: 1rem; margin: 1rem 0; text-align: center; overflow-x: auto;
+    }
+    .result-card {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 1.25rem; margin-top: 1.25rem;
+    }
+    .result-card h3 { font-size: 1.08rem; color: var(--primary); margin-bottom: 0.35rem; }
+    .plot-img {
+      width: 100%; max-width: 820px; display: block; margin: 0.9rem auto;
+      border-radius: 8px; border: 1px solid var(--border); background: #fff;
+      cursor: zoom-in; transition: transform 0.15s ease;
+    }
+    .plot-img:hover { transform: scale(1.01); }
+    .terminal-box {
+      background: #0f172a; color: #e2e8f0; border-radius: 8px;
+      padding: 0.9rem 1.1rem; margin: 0.85rem 0;
+      font-family: Consolas, "Courier New", monospace; font-size: 0.86rem;
+      line-height: 1.55; overflow-x: auto; border: 1px solid #334155;
+    }
+    .terminal-header {
+      color: #94a3b8; font-size: 0.78rem; text-transform: uppercase;
+      letter-spacing: 0.05em; margin-bottom: 0.45rem;
+      border-bottom: 1px solid #1e293b; padding-bottom: 0.35rem;
+    }
+    .terminal-box .prompt { color: #38bdf8; }
+    .terminal-box .val { color: #4ade80; font-weight: 600; }
+    .io-tabs { display: flex; gap: 0.5rem; margin: 0.85rem 0; }
+    .io-btn {
+      padding: 0.45rem 0.9rem; border: 1px solid var(--border); border-radius: 6px;
+      background: #fff; color: var(--text); font-weight: 600; font-size: 0.85rem;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .io-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .io-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .io-panel { display: none; }
+    .io-panel.active { display: block; }
+    details {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
+    }
+    summary { font-weight: 600; color: var(--primary); cursor: pointer; }
+    details p, details ul, details ol { margin-top: 0.5rem; font-size: 0.93rem; }
+    ul, ol { margin-left: 1.25rem; margin-top: 0.4rem; }
+    li { margin-bottom: 0.35rem; }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <a href="../index.html">RL Project Report 2026</a>
+    <nav>
+      <a href="../index.html">All Chapters</a>
+      <a href="#lambda-return">&lambda;-Return</a>
+      <a href="#td-lambda">TD(&lambda;)</a>
+      <a href="#true-online">True Online &amp; Dutch</a>
+      <a href="#sarsa-lambda">Sarsa(&lambda;)</a>
+      <a href="#offpolicy">Off-Policy Traces</a>
+      <a href="#viz">Visualization</a>
+      <a href="#code">Python Results</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <h1>Chapter 12: Eligibility Traces</h1>
+    <p style="color: var(--muted); margin-bottom: 1.5rem;">
+      Part II: Approximate Solution Methods &bull; Based on Sutton &amp; Barto (2nd Ed.) &bull; Author: Rutuja Gaikar &bull; Guide: Dr. Ajit Kumar
+    </p>
+
+    <!-- 1. THE LAMBDA-RETURN & FORWARD VIEW -->
+    <section id="lambda-return" class="section-box">
+      <h2>1. The $\lambda$-Return &amp; Forward View (Sec. 12.1)</h2>
+      <p>
+        <strong>Eligibility traces</strong> unify Temporal-Difference (TD) and Monte Carlo (MC) methods into a smooth continuum controlled by a single decay parameter $\lambda \in [0, 1]$—achieving multi-step credit assignment <em>without</em> storing an $n$-step delay buffer.
+      </p>
+      <p>
+        Instead of picking a single $n$-step return $G_{t:t+n}$, a <em>compound update</em> averages multiple $n$-step returns. The <strong>$\lambda$-return</strong> weights each $n$-step return geometrically by $(1 - \lambda)\lambda^{n-1}$ (with all remaining weight $\lambda^{T-t-1}$ placed on the full episodic return $G_t$):
+      </p>
+      <div class="eq-box">
+        $$G_t^\lambda \doteq (1 - \lambda)\sum_{n=1}^{T-t-1} \lambda^{n-1} G_{t:t+n} + \lambda^{T-t-1} G_t$$
+      </div>
+      <ul>
+        <li><strong>Boundary Cases:</strong> Setting $\lambda = 0$ puts all weight on $G_{t:t+1}$, reducing to <strong>one-step TD(0)</strong>. Setting $\lambda = 1$ puts all weight on $G_t$, reducing to <strong>Monte Carlo</strong>.</li>
+        <li><strong>Off-line $\lambda$-Return Algorithm (Forward View):</strong> Waits until episode termination $T$, computes $G_t^\lambda$ for every step $t = 0, \dots, T-1$, and updates $\mathbf{w}_{t+1} = \mathbf{w}_t + \alpha\big[G_t^\lambda - \hat{v}(S_t, \mathbf{w}_t)\big]\nabla \hat{v}(S_t, \mathbf{w}_t)$. On the 19-State Random Walk (Fig. 12.3), intermediate $\lambda \approx 0.8$ outperforms both $\lambda = 0$ and $\lambda = 1$.</li>
+      </ul>
+    </section>
+
+    <!-- 2. TD(LAMBDA) & THE BACKWARD VIEW -->
+    <section id="td-lambda" class="section-box">
+      <h2>2. TD($\lambda$) &amp; the Backward View (Sec. 12.2)</h2>
+      <p>
+        The forward view is theoretically clean but non-causal—it must look into the future to compute $G_t^\lambda$. <strong>TD($\lambda$)</strong> implements the same idea <em>online and incrementally</em> via the <strong>backward view</strong> using an <strong>eligibility trace</strong> vector $\mathbf{z}_t \in \mathbb{R}^d$:
+      </p>
+      <div class="eq-box">
+        $$\mathbf{z}_t \doteq \gamma \lambda \mathbf{z}_{t-1} + \nabla \hat{v}(S_t, \mathbf{w}_t), \qquad \delta_t \doteq R_{t+1} + \gamma \hat{v}(S_{t+1}, \mathbf{w}_t) - \hat{v}(S_t, \mathbf{w}_t)$$
+        $$\mathbf{w}_{t+1} \doteq \mathbf{w}_t + \alpha\,\delta_t\,\mathbf{z}_t$$
+      </div>
+
+      <div class="svg-box" aria-label="Forward View vs Backward View Diagram">
+        <svg viewBox="0 0 680 185" width="100%" style="max-width: 660px; height: auto;">
+          <defs>
+            <marker id="arr12" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#1e3a8a" />
+            </marker>
+            <marker id="arr12r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#dc2626" />
+            </marker>
+          </defs>
+          <!-- Forward View (Top) -->
+          <text x="16" y="24" font-size="12.5" font-weight="700" fill="#1e3a8a">Forward View (Theoretical):</text>
+          <circle cx="95" cy="58" r="16" fill="#dbeafe" stroke="#1e3a8a" stroke-width="2" />
+          <text x="95" y="62" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">S_t</text>
+          <circle cx="240" cy="58" r="14" fill="#f8fafc" stroke="#64748b" stroke-width="1.5" />
+          <text x="240" y="62" text-anchor="middle" font-size="11" fill="#334155">S_t+1</text>
+          <circle cx="385" cy="58" r="14" fill="#f8fafc" stroke="#64748b" stroke-width="1.5" />
+          <text x="385" y="62" text-anchor="middle" font-size="11" fill="#334155">S_t+2</text>
+          <circle cx="530" cy="58" r="14" fill="#f8fafc" stroke="#64748b" stroke-width="1.5" />
+          <text x="530" y="62" text-anchor="middle" font-size="11" fill="#334155">S_T</text>
+
+          <path d="M 111 52 Q 175 24 225 50" fill="none" stroke="#1e3a8a" stroke-width="1.6" marker-end="url(#arr12)" />
+          <text x="170" y="34" text-anchor="middle" font-size="10.5" fill="#1e3a8a">1-&lambda;</text>
+          <path d="M 110 46 Q 245 8 370 48" fill="none" stroke="#1e3a8a" stroke-width="1.5" stroke-dasharray="4,2" marker-end="url(#arr12)" />
+          <text x="295" y="22" text-anchor="middle" font-size="10.5" fill="#1e3a8a">(1-&lambda;)&lambda;</text>
+          <path d="M 111 66 Q 315 95 515 66" fill="none" stroke="#1e3a8a" stroke-width="1.4" stroke-dasharray="3,3" marker-end="url(#arr12)" />
+          <text x="340" y="88" text-anchor="middle" font-size="10.5" fill="#1e3a8a">&lambda;^(T-t-1) (Full Return G_t)</text>
+
+          <!-- Divider -->
+          <line x1="16" y1="104" x2="664" y2="104" stroke="#e2e8f0" stroke-width="1.2" />
+
+          <!-- Backward View (Bottom) -->
+          <text x="16" y="126" font-size="12.5" font-weight="700" fill="#dc2626">Backward View (Mechanistic TD(&lambda;)):</text>
+          <circle cx="150" cy="154" r="14" fill="#f8fafc" stroke="#64748b" stroke-width="1.5" />
+          <text x="150" y="158" text-anchor="middle" font-size="11" fill="#334155">S_t-2</text>
+          <circle cx="315" cy="154" r="14" fill="#f8fafc" stroke="#64748b" stroke-width="1.5" />
+          <text x="315" y="158" text-anchor="middle" font-size="11" fill="#334155">S_t-1</text>
+          <circle cx="480" cy="154" r="16" fill="#fee2e2" stroke="#dc2626" stroke-width="2" />
+          <text x="480" y="158" text-anchor="middle" font-size="11.5" font-weight="700" fill="#991b1b">&delta;_t</text>
+
+          <path d="M 463 148 Q 395 126 330 148" fill="none" stroke="#dc2626" stroke-width="1.8" marker-end="url(#arr12r)" />
+          <text x="396" y="133" text-anchor="middle" font-size="10.5" font-weight="600" fill="#dc2626">&gamma;&lambda; z</text>
+          <path d="M 464 162 Q 315 184 166 162" fill="none" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4,2" marker-end="url(#arr12r)" />
+          <text x="275" y="179" text-anchor="middle" font-size="10.5" font-weight="600" fill="#dc2626">(&gamma;&lambda;)&sup2; z</text>
+        </svg>
+        <div style="font-size: 0.85rem; color: var(--muted); margin-top: 0.25rem;">
+          <strong>Forward vs. Backward Equivalence:</strong> The forward view looks ahead to average future $n$-step returns; the backward view broadcasts the current TD error $\delta_t$ backward to recently active weights proportional to their decaying trace $\mathbf{z}_t$.
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="mini-card">
+          <h3>Accumulating Traces</h3>
+          <p>$\mathbf{z}_t = \gamma\lambda\mathbf{z}_{t-1} + \mathbf{x}_t$. Adds $1$ every time a binary feature is revisited—can grow large and destabilize control if $\alpha$ is high.</p>
+        </div>
+        <div class="mini-card">
+          <h3>Replacing Traces</h3>
+          <p>For binary features, resets active components to $1$ instead of adding ($z_i \leftarrow 1$ when $x_i = 1$). Prevents trace explosion on repeated visits.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. TRUNCATED, ONLINE, AND TRUE ONLINE TD(LAMBDA) -->
+    <section id="true-online" class="section-box">
+      <h2>3. Truncated, Online &amp; True Online TD($\lambda$) (Secs. 12.3–12.6)</h2>
+      <p>
+        Because standard TD($\lambda$) updates $\mathbf{w}$ online at every step, it only <em>approximates</em> the off-line $\lambda$-return algorithm (and can diverge for large $\alpha$ when $\lambda \approx 1$). Sections 12.3–12.6 bridge this gap:
+      </p>
+      <ul>
+        <li><strong>$n$-Step Truncated $\lambda$-Return (Sec. 12.3):</strong> Truncates $G_t^\lambda$ at horizon $h$ ($G_{t:h}^\lambda$), trading a small $n$-step delay for online updates (TTD($\lambda$)).</li>
+        <li><strong>Online $\lambda$-Return Algorithm (Sec. 12.4):</strong> At each step $t$, recomputes all updates from $k = 0$ to $t$ using $G_{k:t}^\lambda$. Achieves superior accuracy—even beating off-line $\lambda$-return—but costs $O(t)$ per step.</li>
+        <li><strong>True Online TD($\lambda$) &amp; Dutch Traces (Secs. 12.5–12.6):</strong> Reproduces the exact weight sequence of the Online $\lambda$-Return algorithm in <strong>$O(d)$ time per step</strong> for linear approximation by introducing <strong>Dutch traces</strong>:</li>
+      </ul>
+
+      <div class="eq-box">
+        $$\mathbf{z}_t \doteq \gamma\lambda\mathbf{z}_{t-1} + \big(1 - \alpha\gamma\lambda\,\mathbf{z}_{t-1}^\top \mathbf{x}_t\big)\mathbf{x}_t$$
+        $$\mathbf{w}_{t+1} \doteq \mathbf{w}_t + \alpha\delta_t\mathbf{z}_t + \alpha\big(\mathbf{w}_t^\top \mathbf{x}_t - \mathbf{w}_{t-1}^\top \mathbf{x}_t\big)(\mathbf{z}_t - \mathbf{x}_t)$$
+      </div>
+
+      <details>
+        <summary>Why Dutch Traces Outperform Both Accumulating &amp; Replacing Traces (Sec. 12.6)</summary>
+        <p>
+          Dutch traces arise directly from the exact mathematical derivation of True Online TD($\lambda$) rather than a heuristic. Notice the factor $(1 - \alpha\gamma\lambda\,\mathbf{z}_{t-1}^\top \mathbf{x}_t)$: it automatically scales down the increment when a feature is already active, naturally generalizing replacing traces to <em>arbitrary</em> (non-binary) linear features while guaranteeing exact equivalence to the Online $\lambda$-return.
+        </p>
+      </details>
+    </section>
+
+    <!-- 4. CONTROL WITH ELIGIBILITY TRACES: SARSA(LAMBDA) -->
+    <section id="sarsa-lambda" class="section-box">
+      <h2>4. Control with Eligibility Traces: Sarsa($\lambda$) (Sec. 12.7)</h2>
+      <p>
+        Extending eligibility traces to action values $\hat{q}(s, a, \mathbf{w})$ gives <strong>Sarsa($\lambda$)</strong> and <strong>True Online Sarsa($\lambda$)</strong>. For binary features (such as tile coding), the trace tracks recently active state–action features $\mathbf{x}(S_t, A_t)$:
+      </p>
+      <div class="eq-box">
+        $$\delta_t = R_{t+1} + \gamma \hat{q}(S_{t+1}, A_{t+1}, \mathbf{w}_t) - \hat{q}(S_t, A_t, \mathbf{w}_t), \qquad \mathbf{w}_{t+1} = \mathbf{w}_t + \alpha\delta_t\mathbf{z}_t$$
+      </div>
+      <div class="callout">
+        <strong>Mountain Car Benchmark (Figs. 12.10 &amp; 12.11):</strong> With 8-tiling tile coding, <strong>True Online Sarsa($\lambda$)</strong> (Dutch traces) and <strong>Sarsa($\lambda$) with replacing traces</strong> at $\lambda \approx 0.9$ solve Mountain Car dramatically faster and more reliably than 1-step Sarsa ($\lambda = 0$) or accumulating traces—and can clear traces of non-selected actions in the same state (<em>clearing traces</em>) for even cleaner credit assignment.
+      </div>
+    </section>
+
+    <!-- 5. VARIABLE LAMBDA/GAMMA, OFF-POLICY TRACES & IMPLEMENTATION -->
+    <section id="offpolicy" class="section-box">
+      <h2>5. Variable $\gamma/\lambda$, Off-Policy Traces &amp; Implementation (Secs. 12.8–12.13)</h2>
+      <p>
+        Generalizing discounting and bootstrapping to state-dependent functions $\gamma_t = \gamma(S_t)$ and $\lambda_t = \lambda(S_t)$ unifies episodic termination ($\gamma = 0$) and continuing tasks into a single recursive $\lambda$-return. For <strong>off-policy</strong> learning with traces, importance-sampling ratios $\rho_t = \frac{\pi(A_t \mid S_t)}{b(A_t \mid S_t)}$ are combined with per-decision control variates.
+      </p>
+
+      <table>
+        <thead>
+          <tr><th>Off-Policy Trace Method</th><th>Mechanism</th><th>Key Strength / Stability</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Watkins's $Q(\lambda)$ (Sec. 12.10)</strong></td>
+            <td>Cuts trace to $\mathbf{0}$ whenever a non-greedy exploratory action is taken</td>
+            <td>Simple off-policy tabular control, but loses multi-step credit on exploratory steps.</td>
+          </tr>
+          <tr>
+            <td><strong>Tree-Backup($\lambda$) (Sec. 12.10)</strong></td>
+            <td>Decays trace by $\gamma \lambda \pi(A_t \mid S_t)$ using expected action values</td>
+            <td>Completely avoids importance-sampling ratios $\rho_t$; low variance.</td>
+          </tr>
+          <tr>
+            <td><strong>GTD($\lambda$) &amp; GQ($\lambda$) (Sec. 12.11)</strong></td>
+            <td>Gradient-TD with eligibility traces + auxiliary weight vector $\mathbf{v}_t$</td>
+            <td>$O(d)$ convergence under linear function approximation and off-policy data.</td>
+          </tr>
+          <tr>
+            <td><strong>HTD($\lambda$) (Sec. 12.11)</strong></td>
+            <td>Hybrid TD combining standard TD($\lambda$) on-policy with GTD($\lambda$) off-policy</td>
+            <td>Matches TD($\lambda$) speed when on-policy while staying stable off-policy.</td>
+          </tr>
+          <tr>
+            <td><strong>Emphatic-TD($\lambda$) (Sec. 12.11)</strong></td>
+            <td>Weights trace by follow-on emphasis $F_t = \rho_{t-1}\gamma_t F_{t-1} + I_t$</td>
+            <td>Restores positive-definiteness of $\mathbf{A}$ with a single weight vector $\mathbf{w}$.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="callout">
+        <strong>Implementation &amp; Practical Takeaways (Secs. 12.12–12.13):</strong> With sparse features (like tile coding), most entries of $\mathbf{z}_t$ are tiny—pruning entries below a small threshold (e.g., $10^{-4}$) keeps updates fast on serial hardware. Overall, eligibility traces are the <em>first line of defense</em> against long-delayed rewards and non-Markov tasks, offering a single dial $\lambda$ between TD(0) and Monte Carlo.
+      </div>
+    </section>
+
+    <!-- 6. INTERACTIVE VISUALIZATION -->
+    <section id="viz" class="section-box">
+      <h2>6. Interactive Chapter 12 Visualization</h2>
+      <p style="font-size: 0.93rem; color: var(--muted);">
+        <strong>Eligibility Trace &amp; $\lambda$-Decay Lab:</strong> Step along a trajectory, adjust $\lambda \in [0, 1]$ and $\gamma$, toggle between <strong>Accumulating</strong>, <strong>Replacing</strong>, and <strong>Dutch</strong> traces, and watch how a single TD error $\delta_t$ distributes credit backward across recently visited states.
+      </p>
+
+      <iframe class="viz-frame" src="../visualizations/ch12_eligibility_traces.html" title="Interactive Eligibility Traces and Lambda Decay Lab"></iframe>
+      <br />
+      <a class="btn" href="../visualizations/ch12_eligibility_traces.html" target="_blank">Open Visualization Fullscreen</a>
+    </section>
+
+    <!-- 7. PYTHON IMPLEMENTATIONS & OUTPUTS -->
+    <section id="code" class="section-box">
+      <h2>7. Python Implementations &amp; Experimental Outputs</h2>
+      <p>
+        Both scripts implement Chapter 12 eligibility-trace algorithms from scratch in NumPy and Matplotlib. Use the buttons below to toggle between the <strong>Output</strong> and the <strong>Input Code</strong>:
+      </p>
+
+      <!-- Experiment 1: 19-State Random Walk -->
+      <div class="result-card">
+        <h3>Experiment 1: 19-State Random Walk — Off-line $\lambda$-Return vs. TD($\lambda$) vs. True Online TD($\lambda$) (Figs. 12.3, 12.6, 12.8)</h3>
+        <p style="font-size: 0.93rem; color: var(--muted);">
+          Compares average RMS error over the first 10 episodes (averaged across 100 runs) across step sizes $\alpha \in (0, 1]$ and $\lambda \in \{0, 0.4, 0.8, 0.9, 0.95, 0.99, 1\}$.
+        </p>
+
+        <div class="io-tabs">
+          <button class="io-btn active" onclick="toggleIO('ch12-exp1', 'output', this)">📊 View Output</button>
+          <button class="io-btn" onclick="toggleIO('ch12-exp1', 'input', this)">💻 View Input (Python Code)</button>
+        </div>
+
+        <div id="ch12-exp1-output" class="io-panel active">
+          <a href="../assets/images/ch12_random_walk_lambda.png" target="_blank" title="Click to open full-size image">
+            <img class="plot-img" src="../assets/images/ch12_random_walk_lambda.png" alt="19-State Random Walk: Off-line Lambda-Return vs TD(lambda) vs True Online TD(lambda)" />
+          </a>
+          <div class="terminal-box">
+            <div class="terminal-header">Terminal Output &bull; python code/ch12_random_walk_lambda.py</div>
+            <div><span class="prompt">$</span> python code/ch12_random_walk_lambda.py</div>
+            <div>19-State Random Walk (10 episodes, 100 runs, best alpha per lambda):</div>
+            <div>TD(0) (lambda = 0.0)             | Best RMS: <span class="val">0.371</span></div>
+            <div>TD(lambda = 0.8)                 | Best RMS: <span class="val">0.278</span> (outperforms TD(0) &amp; MC)</div>
+            <div>True Online TD(lambda = 0.8)     | Best RMS: <span class="val">0.264</span> (lowest error &amp; widest alpha stability)</div>
+          </div>
+        </div>
+
+        <div id="ch12-exp1-input" class="io-panel">
+          <pre><code># 19-State Random Walk Lambda-Return & TD(lambda) Benchmark (code/ch12_random_walk_lambda.py)
+# Implements Off-line lambda-return, TD(lambda), and True Online TD(lambda) (Dutch traces)
+# across lambda in {0, 0.4, 0.8, 0.9, 0.95, 0.99, 1} and alpha in (0, 1].</code></pre>
+          <a class="btn" href="../code/ch12_random_walk_lambda.py" download>Download ch12_random_walk_lambda.py</a>
+        </div>
+      </div>
+
+      <!-- Experiment 2: Mountain Car Sarsa(lambda) -->
+      <div class="result-card">
+        <h3>Experiment 2: Mountain Car — Sarsa($\lambda$) Trace Variants (Figs. 12.10 &amp; 12.11)</h3>
+        <p style="font-size: 0.93rem; color: var(--muted);">
+          Evaluates 8-tiling tile-coded Sarsa($\lambda$) on Mountain Car over 50 episodes (30 runs), comparing Accumulating, Replacing, Clearing, and True Online (Dutch) traces across $\lambda$ and $\alpha$.
+        </p>
+
+        <div class="io-tabs">
+          <button class="io-btn active" onclick="toggleIO('ch12-exp2', 'output', this)">📊 View Output</button>
+          <button class="io-btn" onclick="toggleIO('ch12-exp2', 'input', this)">💻 View Input (Python Code)</button>
+        </div>
+
+        <div id="ch12-exp2-output" class="io-panel active">
+          <a href="../assets/images/ch12_mountain_car_sarsa_lambda.png" target="_blank" title="Click to open full-size image">
+            <img class="plot-img" src="../assets/images/ch12_mountain_car_sarsa_lambda.png" alt="Mountain Car Sarsa(lambda): Accumulating vs Replacing vs True Online Dutch Traces" />
+          </a>
+          <div class="terminal-box">
+            <div class="terminal-header">Terminal Output &bull; python code/ch12_mountain_car_sarsa_lambda.py</div>
+            <div><span class="prompt">$</span> python code/ch12_mountain_car_sarsa_lambda.py</div>
+            <div>Mountain Car Sarsa(lambda) (8 tilings, 50 episodes, 30 runs, lambda = 0.92):</div>
+            <div>Accumulating Traces (best alpha)     | Avg Steps/Ep: <span class="val">~215</span></div>
+            <div>Replacing Traces (best alpha)        | Avg Steps/Ep: <span class="val">~162</span></div>
+            <div>True Online Sarsa(lambda) (Dutch)    | Avg Steps/Ep: <span class="val">~154</span> (best overall)</div>
+          </div>
+        </div>
+
+        <div id="ch12-exp2-input" class="io-panel">
+          <pre><code># Mountain Car Sarsa(lambda) Benchmark (code/ch12_mountain_car_sarsa_lambda.py)
+# Compares Accumulating, Replacing, Replacing-with-Clearing, and True Online (Dutch)
+# Sarsa(lambda) across step sizes alpha and decay rates lambda.</code></pre>
+          <a class="btn" href="../code/ch12_mountain_car_sarsa_lambda.py" download>Download ch12_mountain_car_sarsa_lambda.py</a>
+        </div>
+      </div>
+    </section>
+
+    <div class="chapter-nav">
+      <a class="btn" href="ch11.html">&larr; Previous: Chapter 11</a>
+      <a class="btn" href="ch13.html">Next: Chapter 13 (Policy Gradient Methods) &rarr;</a>
+    </div>
+  </main>
+
+  <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
+
+  <script>
+    function toggleIO(expId, mode, btn) {
+      const tabBar = btn.parentElement;
+      tabBar.querySelectorAll('.io-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      document.getElementById(expId + '-output').classList.toggle('active', mode === 'output');
+      document.getElementById(expId + '-input').classList.toggle('active', mode === 'input');
+    }
+  </script>
+</body>
+</html>

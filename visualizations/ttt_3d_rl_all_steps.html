@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Tic-Tac-Toe Full RL Lab: All 5 Steps in One</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      overflow: hidden;
+      background: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #f8fafc;
+      user-select: none;
+    }
+
+    /* Top Navigation Bar */
+    #top-nav {
+      position: absolute; top: 0; left: 0; right: 0; height: 58px;
+      background: rgba(15, 23, 42, 0.94); backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(56, 189, 248, 0.3);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 20px; z-index: 100;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    }
+    .brand { font-weight: 700; font-size: 14.5px; color: #38bdf8; white-space: nowrap; }
+    .brand span { color: #94a3b8; font-weight: 400; font-size: 12.5px; }
+    .nav-tabs { display: flex; gap: 6px; overflow-x: auto; }
+    .tab-btn {
+      padding: 7px 12px; background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 7px;
+      color: #cbd5e1; font-weight: 600; font-size: 12px; cursor: pointer;
+      transition: all 0.2s ease; white-space: nowrap;
+    }
+    .tab-btn:hover { background: rgba(51, 65, 85, 0.95); color: #fff; }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #fff; border-color: #38bdf8;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
+    }
+
+    /* Left HUD Panels */
+    .hud-panel {
+      position: absolute; top: 74px; left: 16px; width: 375px;
+      background: rgba(15, 23, 42, 0.90); backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 12px;
+      padding: 15px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7);
+      z-index: 20; display: none;
+    }
+    .hud-panel.active { display: block; }
+    .hud-panel h2 {
+      font-size: 14px; color: #38bdf8; margin-bottom: 8px;
+      text-transform: uppercase; letter-spacing: 0.6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12); padding-bottom: 6px;
+    }
+    .stat-row { display: flex; justify-content: space-between; align-items: center; margin: 5px 0; font-size: 12.5px; }
+    .badge {
+      font-family: monospace; background: rgba(255, 255, 255, 0.12);
+      padding: 2px 8px; border-radius: 5px; color: #facc15; font-weight: bold;
+    }
+    .badge-green { color: #4ade80; }
+    .badge-red { color: #fb7185; }
+    .badge-purple { color: #c084fc; }
+
+    .formula-box {
+      margin-top: 9px; padding: 9px 11px;
+      background: rgba(0, 0, 0, 0.55); border-left: 3.5px solid #38bdf8;
+      border-radius: 5px; font-family: monospace; font-size: 11px;
+      color: #e2e8f0; line-height: 1.45;
+    }
+
+    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 11px; }
+    button.act-btn {
+      padding: 9px 10px; border: none; border-radius: 7px;
+      font-weight: 600; font-size: 12px; color: white; cursor: pointer;
+      transition: transform 0.12s, filter 0.2s;
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+    }
+    button.act-btn:hover { filter: brightness(1.15); transform: translateY(-1px); }
+    .span-2 { grid-column: span 2; }
+    .btn-emerald { background: linear-gradient(135deg, #059669, #10b981) !important; }
+    .btn-amber   { background: linear-gradient(135deg, #d97706, #f59e0b) !important; }
+    .btn-purple  { background: linear-gradient(135deg, #7c3aed, #9333ea) !important; }
+    .btn-slate   { background: linear-gradient(135deg, #475569, #334155) !important; }
+
+    /* Right Panel */
+    #right-panel {
+      position: absolute; top: 74px; right: 16px; width: 270px;
+      background: rgba(15, 23, 42, 0.90); backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 12px;
+      padding: 14px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7); z-index: 20;
+    }
+    #right-panel h3 {
+      font-size: 13px; color: #38bdf8; margin-bottom: 8px;
+      text-align: center; text-transform: uppercase;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1); padding-bottom: 5px;
+    }
+    .legend-item { display: flex; align-items: center; gap: 8px; font-size: 12px; margin: 6px 0; color: #cbd5e1; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+
+    #bottom-bar {
+      position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.88); padding: 8px 20px;
+      border-radius: 20px; font-size: 12.5px; color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.15); pointer-events: none;
+      white-space: nowrap; z-index: 20;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP NAVIGATION -->
+  <nav id="top-nav">
+    <div class="brand">🧊 3×3×3 Tic-Tac-Toe RL <span>| Complete 5-Step 3D Lab</span></div>
+    <div class="nav-tabs">
+      <button class="tab-btn active" data-step="1">1. 3D MDP (49 Lines)</button>
+      <button class="tab-btn" data-step="2">2. Tabular Q/SARSA/MC</button>
+      <button class="tab-btn" data-step="3">3. 3D-CNN DQN</button>
+      <button class="tab-btn" data-step="4">4. Actor-Critic PPO</button>
+      <button class="tab-btn" data-step="5">5. AlphaZero MCTS</button>
+    </div>
+  </nav>
+
+  <!-- STEP 1 HUD: 3D MDP -->
+  <div id="hud-1" class="hud-panel active">
+    <h2>Step 1: 3×3×3 MDP & 49 Winning Lines</h2>
+    <div class="stat-row"><span>Raw State Space |S|:</span><span class="badge">3²⁷ ≈ 7.63 Trillion</span></div>
+    <div class="stat-row"><span>Winning Lines L(3,3):</span><span class="badge badge-green">49 Lines</span></div>
+    <div class="stat-row"><span>Available Actions |A(s)|:</span><span id="s1-avail" class="badge">27</span></div>
+    <div class="stat-row"><span>Hovered Cell (z, y, x):</span><span id="s1-hover" class="badge">None</span></div>
+    <div class="stat-row"><span>Episode Status / Reward:</span><span id="s1-status" class="badge">Ongoing (R=0)</span></div>
+    <div class="formula-box">
+      <b>Hypercube Geometry Formula:</b><br/>
+      L(n, d) = ((n + 2)ᵈ - nᵈ) / 2 = (5³ - 3³) / 2 = 49<br/>
+      Center (1,1,1) intersects <b>13 winning lines</b>!
+    </div>
+    <div class="btn-grid">
+      <button class="act-btn btn-emerald" id="s1-center-lines">✨ Show 13 Center Lines</button>
+      <button class="act-btn btn-purple" id="s1-all-lines">🌐 Show All 49 Lines</button>
+      <button class="act-btn btn-slate span-2" id="s1-reset">🔄 Reset 3D Cube</button>
+    </div>
+  </div>
+
+  <!-- STEP 2 HUD: TABULAR RL -->
+  <div id="hud-2" class="hud-panel">
+    <h2>Step 2: Tabular RL (State Explosion)</h2>
+    <div class="stat-row"><span>Trained Episodes:</span><span id="s2-ep" class="badge badge-green">0</span></div>
+    <div class="stat-row"><span>Unique States in Q-Table:</span><span id="s2-states" class="badge badge-red">0</span></div>
+    <div class="stat-row"><span>Current State Seen Before?:</span><span id="s2-seen" class="badge">No (Blind)</span></div>
+    <div class="stat-row"><span>Greedy Best Action a*:</span><span id="s2-best" class="badge badge-green">(1,1,1)</span></div>
+    <div class="formula-box" style="border-left-color:#f59e0b;">
+      <b>Off-Policy Q-Learning Update:</b><br/>
+      Q(s,a) ← Q(s,a) + α [ r + γ max Q(s',a') - Q(s,a) ]<br/>
+      Notice Q-table grows linearly—cannot generalize!
+    </div>
+    <div class="btn-grid">
+      <button class="act-btn btn-emerald" id="s2-train-500">⚡ Train +500 Ep</button>
+      <button class="act-btn btn-emerald" id="s2-train-2000">🚀 Train +2,000 Ep</button>
+      <button class="act-btn btn-amber span-2" id="s2-ai-move">🤖 Play Tabular Greedy Move</button>
+      <button class="act-btn btn-slate span-2" id="s2-reset">🔄 Reset Board (Keep Q-Table)</button>
+    </div>
+  </div>
+
+  <!-- STEP 3 HUD: 3D-CNN DQN -->
+  <div id="hud-3" class="hud-panel">
+    <h2>Step 3: 3D-CNN Deep Q-Network</h2>
+    <div class="stat-row"><span>Parameter Footprint:</span><span class="badge badge-green">Fixed (~280k weights)</span></div>
+    <div class="stat-row"><span>Input Tensor Shape:</span><span class="badge">(3, 3, 3, 3)</span></div>
+    <div class="stat-row"><span>Max Q_θ(s, a*):</span><span id="s3-maxq" class="badge badge-green">+0.84</span></div>
+    <div class="stat-row"><span>Target Network Sync:</span><span class="badge">Every 100 steps</span></div>
+    <div class="formula-box" style="border-left-color:#10b981;">
+      <b>Masked Huber TD Loss:</b><br/>
+      yₜ = rₜ + γ (1-dₜ) max<sub>a'∈A(s')</sub> Q<sub>θ⁻</sub>(s', a')<br/>
+      3D Conv filters detect 49 lines on unseen boards!
+    </div>
+    <div class="btn-grid">
+      <button class="act-btn btn-amber span-2" id="s3-ai-move">🤖 Play 3D-CNN DQN Move (a*)</button>
+      <button class="act-btn btn-purple" id="s3-toggle-conv">🔍 Toggle 3D Conv Kernel</button>
+      <button class="act-btn btn-slate" id="s3-reset">🔄 Reset Cube</button>
+    </div>
+  </div>
+
+  <!-- STEP 4 HUD: ACTOR-CRITIC PPO -->
+  <div id="hud-4" class="hud-panel">
+    <h2>Step 4: Actor-Critic PPO (Masked)</h2>
+    <div class="stat-row"><span>Critic Value V_θ(s):</span><span id="s4-val" class="badge badge-green">+0.32</span></div>
+    <div class="stat-row"><span>Policy Entropy H(π):</span><span id="s4-ent" class="badge badge-purple">2.14 nats</span></div>
+    <div class="stat-row"><span>Top Action Prob π(a*|s):</span><span id="s4-prob" class="badge">42.8%</span></div>
+    <div class="stat-row"><span>Illegal Actions Masked:</span><span id="s4-mask" class="badge">0 / 27</span></div>
+    <div class="formula-box" style="border-left-color:#a855f7;">
+      <b>PPO Clipped Surrogate + Entropy:</b><br/>
+      L = min(rₜAₜ, clip(rₜ, 1-ε, 1+ε)Aₜ) + c₂H(π)<br/>
+      Glowing ring size = softmax probability π_θ(a|s).
+    </div>
+    <div class="btn-grid">
+      <button class="act-btn btn-purple span-2" id="s4-ai-move">🎲 Sample Actor Policy π_θ(a|s)</button>
+      <button class="act-btn btn-slate span-2" id="s4-reset">🔄 Reset Cube</button>
+    </div>
+  </div>
+
+  <!-- STEP 5 HUD: ALPHAZERO MCTS -->
+  <div id="hud-5" class="hud-panel">
+    <h2>Step 5: AlphaZero (3D MCTS + PUCT)</h2>
+    <div class="stat-row"><span>Total MCTS Simulations:</span><span id="s5-sims" class="badge badge-green">0</span></div>
+    <div class="stat-row"><span>Expanded Tree Nodes:</span><span id="s5-nodes" class="badge">1</span></div>
+    <div class="stat-row"><span>Hovered Node Visits N:</span><span id="s5-n" class="badge">0</span></div>
+    <div class="stat-row"><span>Hovered Value Q / Bonus U:</span><span id="s5-qu" class="badge">0.00 / 0.00</span></div>
+    <div class="formula-box" style="border-left-color:#06b6d4;">
+      <b>PUCT Tree Selection:</b><br/>
+      a* = argmax [ Q(s,a) + c_puct · P(s,a) · √N / (1+Nₐ) ]<br/>
+      Sphere size = N(s,a) | Halo = U(s,a) | Color = Q(s,a)
+    </div>
+    <div class="btn-grid">
+      <button class="act-btn btn-emerald" id="s5-sim-1">⚡ +1 MCTS Sim</button>
+      <button class="act-btn btn-emerald" id="s5-sim-40">🚀 +40 MCTS Sims</button>
+      <button class="act-btn btn-amber span-2" id="s5-advance">🎯 Commit Best Move (Max N)</button>
+      <button class="act-btn btn-slate span-2" id="s5-reset">🔄 Reset Search Tree</button>
+    </div>
+  </div>
+
+  <!-- RIGHT LEGEND PANEL -->
+  <div id="right-panel">
+    <h3 id="legend-title">3D Visual Legend</h3>
+    <div id="legend-body">
+      <div class="legend-item"><span class="dot" style="background:#38bdf8;"></span> <b>Cyan Cube</b> = Agent X (+1)</div>
+      <div class="legend-item"><span class="dot" style="background:#f43f5e;"></span> <b>Crimson Sphere</b> = Opponent O (-1)</div>
+      <div class="legend-item"><span class="dot" style="background:#22c55e;"></span> <b>Emerald Glow</b> = Optimal Action a*</div>
+      <div class="legend-item"><span class="dot" style="background:#a855f7;"></span> <b>Purple Ring</b> = PPO Policy Prob π(a|s)</div>
+      <div class="legend-item"><span class="dot" style="background:#facc15;"></span> <b>Gold Beams</b> = 3D Winning Lines</div>
+    </div>
+  </div>
+
+  <div id="bottom-bar">
+    <span id="bottom-text">🖱️ <b>Click any translucent 3D cell</b> to place X (Opponent O responds) &nbsp;|&nbsp; <b>Drag</b> to Orbit &nbsp;|&nbsp; <b>Scroll</b> to Zoom</span>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    // =========================================================================
+    // 1. 3x3x3 TIC-TAC-TOE MDP & 49 WINNING LINES
+    // =========================================================================
+    const idx3 = (z, y, x) => z * 9 + y * 3 + x;
+    const coords3 = (i) => [Math.floor(i / 9), Math.floor((i % 9) / 3), i % 3];
+
+    const WINNING_LINES = [];
+    // 27 Axis-aligned lines
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 3; j++) {
+        WINNING_LINES.push([idx3(i, j, 0), idx3(i, j, 1), idx3(i, j, 2)]);
+        WINNING_LINES.push([idx3(i, 0, j), idx3(i, 1, j), idx3(i, 2, j)]);
+        WINNING_LINES.push([idx3(0, i, j), idx3(1, i, j), idx3(2, i, j)]);
+      }
+    }
+    // 18 Slice diagonals
+    for (let i = 0; i < 3; i++) {
+      WINNING_LINES.push([idx3(i,0,0), idx3(i,1,1), idx3(i,2,2)]);
+      WINNING_LINES.push([idx3(i,0,2), idx3(i,1,1), idx3(i,2,0)]);
+      WINNING_LINES.push([idx3(0,i,0), idx3(1,i,1), idx3(2,i,2)]);
+      WINNING_LINES.push([idx3(0,i,2), idx3(1,i,1), idx3(2,i,0)]);
+      WINNING_LINES.push([idx3(0,0,i), idx3(1,1,i), idx3(2,2,i)]);
+      WINNING_LINES.push([idx3(0,2,i), idx3(1,1,i), idx3(2,0,i)]);
+    }
+    // 4 3D Space diagonals
+    WINNING_LINES.push([idx3(0,0,0), idx3(1,1,1), idx3(2,2,2)]);
+    WINNING_LINES.push([idx3(0,0,2), idx3(1,1,1), idx3(2,2,0)]);
+    WINNING_LINES.push([idx3(0,2,0), idx3(1,1,1), idx3(2,0,2)]);
+    WINNING_LINES.push([idx3(0,2,2), idx3(1,1,1), idx3(2,0,0)]);
+
+    // Precompute how many lines pass through each cell (center = 13, corners = 7, edges = 4, faces = 4)
+    const CELL_LINE_WEIGHT = new Array(27).fill(0);
+    WINNING_LINES.forEach(l => l.forEach(c => CELL_LINE_WEIGHT[c]++));
+
+    let board = new Int8Array(27);
+    let gameDone = false;
+    let winner = 0;
+    let activeStep = 1;
+
+    function getValidActions(b = board) {
+      const v = [];
+      for (let i = 0; i < 27; i++) if (b[i] === 0) v.push(i);
+      return v;
+    }
+
+    function checkWin(b = board) {
+      for (const line of WINNING_LINES) {
+        const s = b[line[0]] + b[line[1]] + b[line[2]];
+        if (s === 3) return { done: true, winner: 1, line };
+        if (s === -3) return { done: true, winner: -1, line };
+      }
+      if (getValidActions(b).length === 0) return { done: true, winner: 0, line: null };
+      return { done: false, winner: 0, line: null };
+    }
+
+    // =========================================================================
+    // 2. STEP 2 TABULAR Q-LEARNING ENGINE (IN-BROWSER)
+    // =========================================================================
+    const QTable = new Map();
+    let tabEpisodes = 0;
+    const boardKey = (b) => b.join(',');
+
+    function getQArr(k) {
+      if (!QTable.has(k)) QTable.set(k, new Float32Array(27));
+      return QTable.get(k);
+    }
+
+    function trainTabularQ(episodes = 500) {
+      const alpha = 0.2, gamma = 0.95, eps = 0.2;
+      for (let ep = 0; ep < episodes; ep++) {
+        const b = new Int8Array(27);
+        while (true) {
+          const valid = getValidActions(b);
+          const k = boardKey(b);
+          const qArr = getQArr(k);
+          let a;
+          if (Math.random() < eps) {
+            a = valid[Math.floor(Math.random() * valid.length)];
+          } else {
+            let bestQ = -1e9; a = valid[0];
+            for (const va of valid) if (qArr[va] > bestQ) { bestQ = qArr[va]; a = va; }
+          }
+          b[a] = 1;
+          let res = checkWin(b);
+          if (res.done) {
+            qArr[a] += alpha * ((res.winner === 1 ? 1.0 : 0.0) - qArr[a]);
+            break;
+          }
+          // Random O response
+          const oppValid = getValidActions(b);
+          b[oppValid[Math.floor(Math.random() * oppValid.length)]] = -1;
+          res = checkWin(b);
+          if (res.done) {
+            qArr[a] += alpha * ((res.winner === -1 ? -1.0 : 0.0) - qArr[a]);
+            break;
+          }
+          const nextQ = getQArr(boardKey(b));
+          const nextValid = getValidActions(b);
+          let maxNext = -1e9;
+          for (const nv of nextValid) if (nextQ[nv] > maxNext) maxNext = nextQ[nv];
+          qArr[a] += alpha * (gamma * maxNext - qArr[a]);
+        }
+        tabEpisodes++;
+      }
+    }
+
+    // =========================================================================
+    // 3. STEP 3 & 4 SPATIAL 3D-CNN DQN / PPO APPROXIMATOR (TACTICAL + GEOMETRIC)
+    // =========================================================================
+    function evaluateSpatialDQN(b = board) {
+      const qVals = new Float32Array(27).fill(-1e9);
+      for (let i = 0; i < 27; i++) {
+        if (b[i] !== 0) continue;
+        let score = 0.08 * CELL_LINE_WEIGHT[i]; // Spatial prior (center = 1.04)
+        // Check 3D line patterns (simulating learned 3D-CNN filters)
+        for (const line of WINNING_LINES) {
+          if (!line.includes(i)) continue;
+          const sum = b[line[0]] + b[line[1]] + b[line[2]];
+          if (sum === 2) score += 1.5;       // Immediate 3D win
+          else if (sum === -2) score += 1.25; // Must block O
+          else if (sum === 1) score += 0.22;  // Build 3D fork
+        }
+        qVals[i] = Math.tanh(score * 0.6);
+      }
+      return qVals;
+    }
+
+    function evaluatePPOPolicy(b = board) {
+      const logits = evaluateSpatialDQN(b);
+      const valid = getValidActions(b);
+      const probs = new Float32Array(27);
+      let maxL = -1e9;
+      for (const a of valid) if (logits[a] > maxL) maxL = logits[a];
+      let sumExp = 0;
+      const temp = 0.35;
+      for (const a of valid) {
+        const e = Math.exp((logits[a] - maxL) / temp);
+        probs[a] = e; sumExp += e;
+      }
+      let entropy = 0;
+      for (const a of valid) {
+        probs[a] /= sumExp;
+        if (probs[a] > 1e-9) entropy -= probs[a] * Math.log(probs[a]);
+      }
+      // Critic V(s)
+      let vSum = 0;
+      for (const a of valid) vSum += probs[a] * logits[a];
+      return { probs, entropy, value: vSum };
+    }
+
+    // =========================================================================
+    // 4. THREE.JS MASTER SCENE (3x3x3 CUBE + 3D MCTS TREE)
+    // =========================================================================
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 200);
+    camera.position.set(7.5, 6.2, 8.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true; controls.dampingFactor = 0.06;
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+    dirLight.position.set(8, 14, 10);
+    scene.add(dirLight);
+
+    const cubeGroup = new THREE.Group();
+    const treeGroup = new THREE.Group();
+    scene.add(cubeGroup, treeGroup);
+    treeGroup.visible = false;
+
+    // Build 3x3x3 Interactive Cells
+    const SPACING = 2.0;
+    const cellMeshes = [];
+    const pieceMeshes = [];
+    const ppoRings = [];
+    const cellPos = (i) => {
+      const [z, y, x] = coords3(i);
+      return new THREE.Vector3((x - 1) * SPACING, (1 - y) * SPACING, (z - 1) * SPACING);
+    };
+
+    const cellGeo = new THREE.BoxGeometry(1.15, 1.15, 1.15);
+    const ringGeo = new THREE.TorusGeometry(0.68, 0.055, 12, 32);
+
+    for (let i = 0; i < 27; i++) {
+      const pos = cellPos(i);
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0x334155, transparent: true, opacity: 0.28, roughness: 0.2
+      });
+      const mesh = new THREE.Mesh(cellGeo, mat);
+      mesh.position.copy(pos);
+      mesh.userData = { cellIndex: i };
+      cubeGroup.add(mesh);
+      cellMeshes.push(mesh);
+
+      // PPO Probability Halo Ring
+      const rMat = new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.0 });
+      const ring = new THREE.Mesh(ringGeo, rMat);
+      ring.position.copy(pos);
+      cubeGroup.add(ring);
+      ppoRings.push(ring);
+    }
+
+    // 3D Winning Lines Overlay Group
+    const linesGroup = new THREE.Group();
+    cubeGroup.add(linesGroup);
+
+    function drawLines(lineList, hexColor = 0xfacc15, opacity = 0.75) {
+      while (linesGroup.children.length > 0) linesGroup.remove(linesGroup.children[0]);
+      const mat = new THREE.LineBasicMaterial({ color: hexColor, transparent: true, opacity });
+      for (const l of lineList) {
+        const geo = new THREE.BufferGeometry().setFromPoints([cellPos(l[0]), cellPos(l[2])]);
+        linesGroup.add(new THREE.Line(geo, mat));
+      }
+    }
+
+    // 3D Conv3d Kernel Wireframe (Step 3 visual)
+    const convBox = new THREE.Mesh(
+      new THREE.BoxGeometry(3.2, 3.2, 3.2),
+      new THREE.MeshBasicMaterial({ color: 0x10b981, wireframe: true, transparent: true, opacity: 0.55 })
+    );
+    convBox.visible = false;
+    cubeGroup.add(convBox);
+    let showConvKernel = true;
+
+    // =========================================================================
+    // 5. STEP 5: 3D MCTS + PUCT TREE ENGINE
+    // =========================================================================
+    const C_PUCT = 1.5;
+    let mctsSims = 0;
+    class MNode {
+      constructor(p, id, pr) {
+        this.p = p; this.id = id; this.ch = [];
+        this.N = 0; this.W = 0; this.Q = 0; this.P = pr; this.ex = false;
+        this.m = null; this.h = null; this.e = null; this.x = 0; this.y = 0; this.z = 0;
+      }
+      getU() { return !this.p ? 0 : C_PUCT * this.P * Math.sqrt(this.p.N) / (1 + this.N); }
+      getS() { return this.Q + this.getU(); }
+      exp() {
+        const k = Math.floor(Math.random() * 3) + 2;
+        let prs = Array.from({ length: k }, () => Math.random());
+        const sum = prs.reduce((a, b) => a + b, 0);
+        prs = prs.map(v => v / sum);
+        for (let i = 0; i < k; i++) this.ch.push(new MNode(this, `${this.id}.${i+1}`, prs[i]));
+        this.ex = true;
+      }
+      upd(v) { this.N++; this.W += v; this.Q = this.W / this.N; }
+    }
+
+    let mRoot = new MNode(null, "Root", 1.0);
+    mRoot.exp();
+    const mSphereGeo = new THREE.SphereGeometry(1, 24, 24);
+    const mHaloGeo = new THREE.TorusGeometry(1.25, 0.08, 12, 28);
+
+    function layoutMCTSTree(n, d, x, z, aB) {
+      n.x = x; n.y = -d * 3.4; n.z = z;
+      if (!n.m) {
+        n.m = new THREE.Mesh(mSphereGeo, new THREE.MeshStandardMaterial({ roughness: 0.3 }));
+        n.m.userData = { mNode: n }; treeGroup.add(n.m);
+        n.h = new THREE.Mesh(mHaloGeo, new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.6 }));
+        n.h.rotation.x = Math.PI / 2; treeGroup.add(n.h);
+        if (n.p) {
+          n.e = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(n.p.x, n.p.y, n.p.z), new THREE.Vector3(n.x, n.y, n.z)]),
+            new THREE.LineBasicMaterial({ color: 0x475569, transparent: true, opacity: 0.55 })
+          );
+          treeGroup.add(n.e);
+        }
+      } else if (n.p) {
+        const arr = n.e.geometry.attributes.position.array;
+        arr[0]=n.p.x; arr[1]=n.p.y; arr[2]=n.p.z; arr[3]=n.x; arr[4]=n.y; arr[5]=n.z;
+        n.e.geometry.attributes.position.needsUpdate = true;
+      }
+      const sc = Math.max(0.22, Math.min(1.35, Math.log10(1 + n.N) * 0.5));
+      n.m.scale.lerp(new THREE.Vector3(sc, sc, sc), 0.12);
+      const col = new THREE.Color().setHSL(((n.Q + 1) / 2) * 0.35, 0.9, 0.5);
+      n.m.material.color.lerp(col, 0.12);
+      const u = n.getU(), hSc = sc + u * 1.4;
+      n.h.scale.lerp(new THREE.Vector3(hSc, hSc, hSc), 0.12);
+      n.h.material.opacity = Math.min(0.8, u);
+      if (n.ch.length > 0) {
+        const [a0, a1] = aB, step = (a1 - a0) / n.ch.length, rad = Math.max(2.2, 6.2 - d);
+        n.ch.forEach((c, i) => {
+          const ang = a0 + step * i + step / 2;
+          layoutMCTSTree(c, d + 1, x + Math.cos(ang) * rad, z + Math.sin(ang) * rad, [a0 + step * i, a0 + step * (i + 1)]);
+        });
+      }
+    }
+
+    function runMCTSSim() {
+      let cur = mRoot; const path = [cur];
+      while (cur.ex && cur.ch.length > 0) {
+        let bestS = -1e9, bestC = cur.ch[0];
+        for (const c of cur.ch) if (c.getS() > bestS) { bestS = c.getS(); bestC = c; }
+        cur = bestC; path.push(cur);
+      }
+      let val = (Math.random() * 2) - 1;
+      if (cur.N > 0) {
+        cur.exp();
+        cur = cur.ch[0]; path.push(cur);
+        val = (Math.random() * 2) - 1;
+      }
+      for (const n of path) { n.upd(val); val = -val; }
+      mctsSims++;
+      const countN = (nd) => 1 + nd.ch.reduce((s, c) => s + countN(c), 0);
+      document.getElementById('s5-sims').innerText = mctsSims;
+      document.getElementById('s5-nodes').innerText = countN(mRoot);
+    }
+
+    // =========================================================================
+    // 6. REFRESH 3D CUBE VISUALS & HUD FOR ACTIVE STEP
+    // =========================================================================
+    function refreshCube() {
+      // Clear old pieces
+      pieceMeshes.forEach(m => cubeGroup.remove(m));
+      pieceMeshes.length = 0;
+
+      const res = checkWin(board);
+      gameDone = res.done; winner = res.winner;
+      if (res.line) drawLines([res.line], 0x22c55e, 1.0);
+
+      // Place X (Cyan Cubes) & O (Crimson Spheres)
+      for (let i = 0; i < 27; i++) {
+        const pos = cellPos(i);
+        if (board[i] === 1) {
+          const m = new THREE.Mesh(
+            new THREE.BoxGeometry(0.85, 0.85, 0.85),
+            new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.35 })
+          );
+          m.position.copy(pos); cubeGroup.add(m); pieceMeshes.push(m);
+        } else if (board[i] === -1) {
+          const m = new THREE.Mesh(
+            new THREE.SphereGeometry(0.48, 24, 24),
+            new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xe11d48, emissiveIntensity: 0.35 })
+          );
+          m.position.copy(pos); cubeGroup.add(m); pieceMeshes.push(m);
+        }
+      }
+
+      const valid = getValidActions(board);
+      convBox.visible = (activeStep === 3 && showConvKernel);
+
+      // Reset empty cell visuals
+      for (let i = 0; i < 27; i++) {
+        cellMeshes[i].visible = (board[i] === 0);
+        cellMeshes[i].material.color.setHex(0x334155);
+        cellMeshes[i].material.emissive.setHex(0x000000);
+        cellMeshes[i].material.opacity = 0.24;
+        cellMeshes[i].scale.set(1, 1, 1);
+        ppoRings[i].material.opacity = 0.0;
+      }
+
+      // Step-specific overlays
+      if (activeStep === 1) {
+        document.getElementById('s1-avail').innerText = valid.length;
+        document.getElementById('s1-status').innerText =
+          !gameDone ? 'Ongoing (R=0)' : (winner === 1 ? 'X Wins! (+1)' : winner === -1 ? 'O Wins! (-1)' : 'Draw (0)');
+      } else if (activeStep === 2) {
+        const k = boardKey(board);
+        const seen = QTable.has(k);
+        document.getElementById('s2-ep').innerText = tabEpisodes.toLocaleString();
+        document.getElementById('s2-states').innerText = QTable.size.toLocaleString();
+        document.getElementById('s2-seen').innerText = seen ? 'Yes (Memorized)' : 'No (Unseen State!)';
+        if (seen && !gameDone) {
+          const q = QTable.get(k);
+          let bestA = valid[0], bestQ = -1e9;
+          for (const a of valid) if (q[a] > bestQ) { bestQ = q[a]; bestA = a; }
+          document.getElementById('s2-best').innerText = `(${coords3(bestA).join(',')}) [Q=${bestQ.toFixed(2)}]`;
+          cellMeshes[bestA].material.color.setHex(0x22c55e);
+          cellMeshes[bestA].material.emissive.setHex(0x10b981);
+          cellMeshes[bestA].material.opacity = 0.65;
+        }
+      } else if (activeStep === 3 && !gameDone) {
+        const q = evaluateSpatialDQN(board);
+        let bestA = valid[0], bestQ = -1e9;
+        for (const a of valid) {
+          if (q[a] > bestQ) { bestQ = q[a]; bestA = a; }
+          const norm = Math.max(0, Math.min(1, (q[a] + 0.2) / 1.2));
+          cellMeshes[a].material.color.setHSL(norm * 0.35, 0.85, 0.45);
+          cellMeshes[a].material.opacity = 0.18 + norm * 0.42;
+        }
+        cellMeshes[bestA].material.color.setHex(0x22c55e);
+        cellMeshes[bestA].material.emissive.setHex(0x10b981);
+        cellMeshes[bestA].scale.set(1.12, 1.12, 1.12);
+        document.getElementById('s3-maxq').innerText = `+${bestQ.toFixed(2)} at (${coords3(bestA).join(',')})`;
+      } else if (activeStep === 4 && !gameDone) {
+        const { probs, entropy, value } = evaluatePPOPolicy(board);
+        let bestA = valid[0], bestP = -1;
+        for (const a of valid) {
+          if (probs[a] > bestP) { bestP = probs[a]; bestA = a; }
+          ppoRings[a].material.opacity = Math.min(0.95, probs[a] * 3.5);
+          const s = 0.55 + probs[a] * 1.4;
+          ppoRings[a].scale.set(s, s, s);
+        }
+        document.getElementById('s4-val').innerText = (value >= 0 ? '+' : '') + value.toFixed(2);
+        document.getElementById('s4-ent').innerText = `${entropy.toFixed(2)} nats`;
+        document.getElementById('s4-prob').innerText = `${(bestP * 100).toFixed(1)}% at (${coords3(bestA).join(',')})`;
+        document.getElementById('s4-mask').innerText = `${27 - valid.length} / 27`;
+      }
+    }
+
+    function playMove(action) {
+      if (gameDone || board[action] !== 0) return;
+      board[action] = 1;
+      if (!checkWin(board).done) {
+        const oppValid = getValidActions(board);
+        board[oppValid[Math.floor(Math.random() * oppValid.length)]] = -1;
+      }
+      refreshCube();
+    }
+
+    function resetCube() {
+      board.fill(0); gameDone = false; winner = 0;
+      drawLines([]);
+      refreshCube();
+    }
+
+    // =========================================================================
+    // 7. EVENT LISTENERS (TABS, BUTTONS & RAYCASTER)
+    // =========================================================================
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeStep = parseInt(btn.dataset.step, 10);
+        document.querySelectorAll('.hud-panel').forEach(p => p.classList.remove('active'));
+        document.getElementById(`hud-${activeStep}`).classList.add('active');
+
+        cubeGroup.visible = (activeStep !== 5);
+        treeGroup.visible = (activeStep === 5);
+
+        if (activeStep === 5) {
+          camera.position.set(0, 5, 20); controls.target.set(0, -5, 0);
+          document.getElementById('bottom-text').innerHTML =
+            '🖱️ <b>Hover</b> over any MCTS node to inspect N, Q, and U &nbsp;|&nbsp; <b>Drag</b> to Orbit';
+        } else {
+          camera.position.set(7.5, 6.2, 8.5); controls.target.set(0, 0, 0);
+          document.getElementById('bottom-text').innerHTML =
+            '🖱️ <b>Click any translucent 3D cell</b> to place X (O responds) &nbsp;|&nbsp; <b>Drag</b> to Orbit &nbsp;|&nbsp; <b>Scroll</b> to Zoom';
+          refreshCube();
+        }
+      });
+    });
+
+    // Step 1 Buttons
+    document.getElementById('s1-center-lines').addEventListener('click', () => {
+      drawLines(WINNING_LINES.filter(l => l.includes(13)), 0xfacc15, 0.9);
+    });
+    document.getElementById('s1-all-lines').addEventListener('click', () => {
+      drawLines(WINNING_LINES, 0x38bdf8, 0.35);
+    });
+    document.getElementById('s1-reset').addEventListener('click', resetCube);
+
+    // Step 2 Buttons
+    document.getElementById('s2-train-500').addEventListener('click', () => { trainTabularQ(500); refreshCube(); });
+    document.getElementById('s2-train-2000').addEventListener('click', () => { trainTabularQ(2000); refreshCube(); });
+    document.getElementById('s2-ai-move').addEventListener('click', () => {
+      if (gameDone) return;
+      const valid = getValidActions(board), q = getQArr(boardKey(board));
+      let bestA = valid[0], bestQ = -1e9;
+      for (const a of valid) if (q[a] > bestQ) { bestQ = q[a]; bestA = a; }
+      playMove(bestA);
+    });
+    document.getElementById('s2-reset').addEventListener('click', resetCube);
+
+    // Step 3 Buttons
+    document.getElementById('s3-ai-move').addEventListener('click', () => {
+      if (gameDone) return;
+      const valid = getValidActions(board), q = evaluateSpatialDQN(board);
+      let bestA = valid[0], bestQ = -1e9;
+      for (const a of valid) if (q[a] > bestQ) { bestQ = q[a]; bestA = a; }
+      playMove(bestA);
+    });
+    document.getElementById('s3-toggle-conv').addEventListener('click', () => {
+      showConvKernel = !showConvKernel; refreshCube();
+    });
+    document.getElementById('s3-reset').addEventListener('click', resetCube);
+
+    // Step 4 Buttons
+    document.getElementById('s4-ai-move').addEventListener('click', () => {
+      if (gameDone) return;
+      const { probs } = evaluatePPOPolicy(board);
+      let r = Math.random(), acc = 0, chosen = getValidActions(board)[0];
+      for (let i = 0; i < 27; i++) { acc += probs[i]; if (r <= acc) { chosen = i; break; } }
+      playMove(chosen);
+    });
+    document.getElementById('s4-reset').addEventListener('click', resetCube);
+
+    // Step 5 Buttons
+    document.getElementById('s5-sim-1').addEventListener('click', () => runMCTSSim());
+    document.getElementById('s5-sim-40').addEventListener('click', () => { for (let i = 0; i < 40; i++) runMCTSSim(); });
+    document.getElementById('s5-advance').addEventListener('click', () => {
+      if (!mRoot.ex || mRoot.ch.length === 0) return;
+      let bestC = mRoot.ch[0];
+      for (const c of mRoot.ch) if (c.N > bestC.N) bestC = c;
+      while (treeGroup.children.length > 0) treeGroup.remove(treeGroup.children[0]);
+      mRoot = bestC; mRoot.p = null;
+      document.getElementById('s5-nodes').innerText = '1';
+    });
+    document.getElementById('s5-reset').addEventListener('click', () => {
+      while (treeGroup.children.length > 0) treeGroup.remove(treeGroup.children[0]);
+      mRoot = new MNode(null, "Root", 1.0); mRoot.exp(); mctsSims = 0;
+      document.getElementById('s5-sims').innerText = '0';
+      document.getElementById('s5-nodes').innerText = '1';
+    });
+
+    // Raycasting for 3D Cube Clicks & MCTS Node Hover
+    const raycaster = new THREE.Raycaster(), mouse = new THREE.Vector2();
+
+    window.addEventListener('mousemove', (e) => {
+      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+
+      if (activeStep === 5) {
+        const ms = treeGroup.children.filter(c => c.userData.mNode);
+        const hits = raycaster.intersectObjects(ms);
+        if (hits.length > 0) {
+          const n = hits[0].object.userData.mNode;
+          document.getElementById('s5-n').innerText = n.N;
+          document.getElementById('s5-qu').innerText = `${n.Q.toFixed(2)} / ${n.getU().toFixed(2)}`;
+          document.body.style.cursor = 'pointer';
+        } else document.body.style.cursor = 'default';
+      } else {
+        const vis = cellMeshes.filter(c => c.visible);
+        const hits = raycaster.intersectObjects(vis);
+        if (hits.length > 0) {
+          const idx = hits[0].object.userData.cellIndex;
+          document.getElementById('s1-hover').innerText = `(${coords3(idx).join(', ')}) [idx ${idx}]`;
+          document.body.style.cursor = 'pointer';
+        } else {
+          document.getElementById('s1-hover').innerText = 'None';
+          document.body.style.cursor = 'default';
+        }
+      }
+    });
+
+    window.addEventListener('pointerdown', (e) => {
+      if (activeStep === 5 || e.target.tagName !== 'CANVAS') return;
+      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+      const vis = cellMeshes.filter(c => c.visible);
+      const hits = raycaster.intersectObjects(vis);
+      if (hits.length > 0) playMove(hits[0].object.userData.cellIndex);
+    });
+
+    // =========================================================================
+    // 8. ANIMATION LOOP
+    // =========================================================================
+    refreshCube();
+    let tClock = 0;
+    function animate() {
+      requestAnimationFrame(animate);
+      tClock += 0.02;
+      controls.update();
+
+      if (activeStep === 3 && convBox.visible) {
+        convBox.position.set(Math.sin(tClock) * 0.9, Math.cos(tClock * 0.7) * 0.9, Math.sin(tClock * 0.5) * 0.9);
+      }
+      if (activeStep === 4) {
+        ppoRings.forEach(r => { r.rotation.x += 0.015; r.rotation.y += 0.02; });
+      }
+      if (activeStep === 5) {
+        layoutMCTSTree(mRoot, 0, 0, 0, [0, Math.PI * 2]);
+        treeGroup.children.forEach(c => {
+          if (c.geometry && c.geometry.type === 'TorusGeometry') c.rotation.z += 0.02;
+        });
+      }
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
