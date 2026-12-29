@@ -6,28 +6,109 @@
   <title>Reinforcement Learning Project Report 2026</title>
   <link rel="stylesheet" href="assets/style.css" />
   <style>
-    .hero {
-      background: linear-gradient(135deg, #0f172a, #1e3a8a 60%, #4c1d95);
-      color: #ffffff;
-      border-radius: 12px;
-      padding: 2rem 1.75rem;
-      margin-bottom: 2rem;
+    html {
+      scroll-behavior: smooth;
     }
-    .hero h1 {
-      color: #ffffff;
-      margin-bottom: 0.6rem;
-      font-size: 1.9rem;
+    .cover-page {
+      min-height: 86vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      background: linear-gradient(145deg, #ffffff 0%, #f8fafc 60%, #eff6ff 100%);
+      border: 2px solid #cbd5e1;
+      border-top: 8px solid #1e3a8a;
+      border-radius: 14px;
+      padding: 2.5rem 2rem;
+      margin-bottom: 2.5rem;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
     }
-    .hero p {
-      color: #cbd5e1;
+    .cover-logo {
+      width: 110px;
+      height: auto;
+      margin-bottom: 1rem;
+      border-radius: 8px;
+    }
+    .cover-college {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: #1e3a8a;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+    .cover-dept {
       font-size: 0.98rem;
+      font-weight: 600;
+      color: #475569;
+      margin-top: 0.25rem;
+      margin-bottom: 1.5rem;
+    }
+    .cover-badge {
+      display: inline-block;
+      background: #eff6ff;
+      color: #1e3a8a;
+      border: 1px solid #bfdbfe;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 0.3rem 0.9rem;
+      border-radius: 999px;
+      margin-bottom: 1rem;
+    }
+    .cover-title {
+      font-size: 2.05rem;
+      line-height: 1.25;
+      color: #0f172a;
       max-width: 780px;
       margin-bottom: 0.75rem;
     }
-    .hero-meta {
-      font-size: 0.88rem;
-      color: #c4b5fd;
-      margin-top: 0.75rem;
+    .cover-sub {
+      font-size: 0.98rem;
+      color: #475569;
+      max-width: 680px;
+      margin-bottom: 2rem;
+    }
+    .cover-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+      width: 100%;
+      max-width: 620px;
+      margin-bottom: 2rem;
+    }
+    .cover-meta-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 0.9rem 1.1rem;
+    }
+    .cover-meta-card span {
+      display: block;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #64748b;
+      margin-bottom: 0.25rem;
+    }
+    .cover-meta-card strong {
+      font-size: 1.05rem;
+      color: #0f172a;
+    }
+    .cover-btn {
+      display: inline-block;
+      background: #1e3a8a;
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 700;
+      padding: 0.8rem 1.6rem;
+      border-radius: 8px;
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+    .cover-btn:hover {
+      background: #1d4ed8;
+      transform: translateY(-2px);
     }
     .part-header {
       display: flex;
@@ -111,14 +192,33 @@
   </header>
 
   <main class="container">
-    <section class="hero">
-      <h1>Reinforcement Learning: Theory, Algorithms &amp; Interactive Labs</h1>
-      <p>
-        A complete 17-chapter project report following <em>Reinforcement Learning: An Introduction</em> (2nd Ed.) by Richard S. Sutton and Andrew G. Barto—combining rigorous mathematical theory, from-scratch NumPy implementations, interactive browser labs, and real-world scientific connections.
+    <!-- FORMAL ICT MUMBAI TITLE PAGE -->
+    <section class="cover-page">
+      <img src="assets/images/ict_logo.jpg" alt="ICT Mumbai Logo" class="cover-logo" />
+      <div class="cover-college">Institute of Chemical Technology (ICT), Mumbai</div>
+      <div class="cover-dept">Department of Mathematics &bull; M.Sc. Engineering Mathematics</div>
+
+      <span class="cover-badge">Research Project Report &bull; 2026</span>
+
+      <h1 class="cover-title">
+        Reinforcement Learning: Theory, Algorithms, and Applications for Sequential Decision Making
+      </h1>
+      <p class="cover-sub">
+        A complete 17-chapter interactive study based on <em>Reinforcement Learning: An Introduction</em> (2nd Ed.) by Richard S. Sutton &amp; Andrew G. Barto—combining mathematical theory, from-scratch NumPy implementations, interactive browser labs, and real-world scientific connections.
       </p>
-      <div class="hero-meta">
-        Author: Rutuja Gaikar &bull; Guide: Dr. Ajit Kumar &bull; Department of Mathematics, ICT Mumbai
+
+      <div class="cover-meta-grid">
+        <div class="cover-meta-card">
+          <span>Submitted By</span>
+          <strong>Rutuja Shivaji Gaikar</strong>
+        </div>
+        <div class="cover-meta-card">
+          <span>Under the Guidance of</span>
+          <strong>Dr. Ajit Kumar</strong>
+        </div>
       </div>
+
+      <a href="#part1" class="cover-btn">Explore All 17 Chapters &darr;</a>
     </section>
 
     <!-- PART I: TABULAR SOLUTION METHODS -->
