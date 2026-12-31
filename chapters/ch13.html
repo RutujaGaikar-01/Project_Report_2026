@@ -63,6 +63,32 @@
     .io-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .io-panel { display: none; }
     .io-panel.active { display: block; }
+    .output-analysis {
+      background: #f8fafc;
+      border-left: 4px solid #2563eb;
+      border-radius: 0 8px 8px 0;
+      padding: 1rem 1.25rem;
+      margin: 1rem 0 0.5rem 0;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      color: #1e293b;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    .output-analysis h4 {
+      margin: 0 0 0.6rem 0;
+      font-size: 1.02rem;
+      color: #0f172a;
+    }
+    .output-analysis ul {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+    .output-analysis li {
+      margin-bottom: 0.55rem;
+    }
+    .output-analysis li:last-child {
+      margin-bottom: 0;
+    }
     details {
       background: var(--bg); border: 1px solid var(--border);
       border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
@@ -244,12 +270,22 @@
     <section id="viz" class="section-box">
       <h2>6. Interactive Chapter 13 Visualization</h2>
       <p style="font-size: 0.93rem; color: var(--muted);">
-        <strong>Example 13.1 (Short Corridor Policy Gradient Lab):</strong> Compare <strong>REINFORCE</strong>, <strong>REINFORCE with Baseline</strong>, and <strong>One-Step Actor–Critic</strong> live in the browser as $p(\text{Right})$ converges toward the stochastic optimum $p^* \approx 0.59$.
+        <strong>Example 13.1 (Short Corridor Policy Gradient Lab):</strong> Compare <strong>REINFORCE</strong>, <strong>REINFORCE with Baseline</strong>, and <strong>One-Step Actor–Critic</strong> live in the browser as $p(\text{Right})$ converges toward the stochastic optimum $p^* \approx 0.59$:
       </p>
 
       <iframe class="viz-frame" src="../visualizations/ch13_short_corridor.html" title="Interactive Short Corridor Policy Gradient Lab"></iframe>
       <br />
       <a class="btn" href="../visualizations/ch13_short_corridor.html" target="_blank">Open Visualization Fullscreen</a>
+
+      <div class="output-analysis">
+        <h4>Detailed Analysis — Interactive Short Corridor Policy Gradient Lab (Example 13.1)</h4>
+        <ul>
+          <li><strong>What the Visualization Shows:</strong> The 3-state Short Corridor with switched actions in the middle state (where all states look identical to the agent), paired with the exact analytical value curve $v_\pi(s_0)$ vs. $p(\text{Right})$ peaking at $p^* = 2 - \sqrt{2} \approx 0.586$ ($v^*(s_0) \approx -11.66$), plus live learning curves tracking episodic return and $p(\text{Right})$ over training.</li>
+          <li><strong>How It Works &amp; What Happens When You Click:</strong> Selecting an algorithm button (<em>REINFORCE</em>, <em>REINFORCE with Baseline</em>, or <em>One-Step Actor–Critic</em>) switches the policy-gradient update rule. Clicking <em>Play / Train</em> (or batch episode buttons) runs episodes from State 0 to the Goal and animates the policy dot climbing up the analytical bell curve toward the $p^* \approx 0.586$ peak. Adjusting the policy step-size ($\alpha^{\boldsymbol{\theta}}$) and value step-size ($\alpha^{\mathbf{w}}$) sliders demonstrates variance sensitivity live: plain REINFORCE bounces noisily or collapses toward $0$ or $1$ if $\alpha^{\boldsymbol{\theta}}$ is too high, whereas adding a learned baseline lets you use a much larger $\alpha^{\boldsymbol{\theta}}$ for fast, smooth convergence. Clicking <em>Reset</em> returns the policy near the suboptimal left-heavy starting point so you can compare runs fairly.</li>
+          <li><strong>Observed Behavior:</strong> Because all states are aliased, any deterministic or near-deterministic policy ($p \approx 0$ or $p \approx 1$) gets trapped oscillating back and forth with terrible returns ($-44$ to $-82$). Policy gradient methods smoothly adjust the soft-max preference $\boldsymbol{\theta}$ until the agent intentionally randomizes at $p(\text{Right}) \approx 59\%$, escaping the reversed middle state reliably.</li>
+          <li><strong>Theoretical Link:</strong> Directly brings <strong>Example 13.1 (Sections 13.1–13.5)</strong> to life: proving why parameterized policies outperform value-based $\varepsilon$-greedy methods when the optimal policy is inherently stochastic, and why subtracting a state-value baseline $\hat{v}(S_t, \mathbf{w})$ slashes variance without introducing bias.</li>
+        </ul>
+      </div>
     </section>
 
     <!-- 7. PYTHON IMPLEMENTATION & OUTPUT -->
@@ -280,6 +316,15 @@
             <div>Analytical Optimum: p*(Right) = <span class="val">0.5858</span> | v*(s_0) = <span class="val">-11.66</span></div>
             <div>REINFORCE (alpha=2^-13, 100 runs)               | Final Return: <span class="val">~-14.2</span></div>
             <div>REINFORCE + Baseline (alpha_th=2^-9, alpha_w=2^-6) | Final Return: <span class="val">~-11.9</span> (faster &amp; lower variance)</div>
+          </div>
+
+          <div class="output-analysis">
+            <h4>Detailed Analysis — Python Output (Short Corridor Benchmark, Figures 13.1 &amp; 13.2)</h4>
+            <ul>
+              <li><strong>What the Output Shows:</strong> Two benchmark panels: (1) the exact analytical expected return $v_\pi(s_0)$ as a function of $p(\text{Right}) \in (0, 1)$, peaking sharply at <strong>$p^* = 0.5858$</strong> with <strong>$v^*(s_0) = -11.66$</strong>, and (2) learning curves plotting average total reward per episode over 1,000 episodes (averaged across 100 independent runs) comparing plain <strong>REINFORCE</strong> against <strong>REINFORCE with a learned baseline</strong>. Clicking the plot opens it full size; clicking <em>View Input</em> displays the NumPy code.</li>
+              <li><strong>Observed Behavior:</strong> Plain <strong>REINFORCE ($\alpha = 2^{-13}$)</strong> climbs slowly due to high Monte Carlo return variance and only reaches <strong>$-14.2$</strong> after 1,000 episodes (using larger step sizes causes noisy overshooting). Adding a learned state-value baseline allows a $16\times$ larger policy step-size ($\alpha^{\boldsymbol{\theta}} = 2^{-9}, \alpha^{\mathbf{w}} = 2^{-6}$), driving <strong>REINFORCE + Baseline</strong> rapidly up to <strong>$-11.9$</strong>—nearly matching the theoretical optimum of <strong>$-11.66$</strong>.</li>
+              <li><strong>Theoretical Link:</strong> Reproduces <strong>Figures 13.1 &amp; 13.2 (Sections 13.3–13.4)</strong> and empirically confirms the <strong>Policy Gradient Theorem with Baseline</strong>: subtracting $\hat{v}(S_t, \mathbf{w})$ leaves the expected gradient strictly unchanged ($\sum_a b(s)\nabla \pi(a \mid s, \boldsymbol{\theta}) = 0$) while dramatically reducing variance so the actor can take larger, faster, and more reliable gradient steps.</li>
+            </ul>
           </div>
         </div>
 

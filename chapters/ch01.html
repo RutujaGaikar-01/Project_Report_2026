@@ -28,6 +28,32 @@
     }
     .sim-tab:hover { border-color: var(--accent); color: var(--accent); }
     .sim-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .output-analysis {
+      background: #f8fafc;
+      border-left: 4px solid #2563eb;
+      border-radius: 0 8px 8px 0;
+      padding: 1rem 1.25rem;
+      margin: 1rem 0 0.5rem 0;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      color: #1e293b;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    .output-analysis h4 {
+      margin: 0 0 0.6rem 0;
+      font-size: 1.02rem;
+      color: #0f172a;
+    }
+    .output-analysis ul {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+    .output-analysis li {
+      margin-bottom: 0.55rem;
+    }
+    .output-analysis li:last-child {
+      margin-bottom: 0;
+    }
     details {
       background: var(--bg); border: 1px solid var(--border);
       border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
@@ -134,23 +160,23 @@
     <section id="examples" class="section-box">
       <h2>3. Real-World Examples &amp; Interactive Simulations</h2>
       <p>
-        Across robotics, industrial control, games, biology, and logistics, RL problems share the same core loop: an active agent sensing its state, taking actions that alter future states, and learning from experience toward an explicit goal. Select any example below to run its interactive simulation:
+        Across robotics, industrial control, games, biology, and logistics, RL problems share the same core loop: an active agent sensing its state, taking actions that alter future states, and learning from experience toward an explicit goal. Select any example below to run its interactive simulation and read how it works directly underneath:
       </p>
 
       <div class="sim-tabs">
-        <button class="sim-tab active" onclick="loadSim(this, '../visualizations/trash_robot.html', 'Weighs collecting more trash against navigating back to its charging station before the battery dies.')">
+        <button class="sim-tab active" onclick="loadSim(this, 'trash_robot')">
           1. Mobile Trash Robot
         </button>
-        <button class="sim-tab" onclick="loadSim(this, '../visualizations/refinery_controller.html', 'Adjusts operating parameters in real time to optimize the yield, quality, and marginal cost trade-off.')">
+        <button class="sim-tab" onclick="loadSim(this, 'refinery_controller')">
           2. Refinery Controller
         </button>
-        <button class="sim-tab" onclick="loadSim(this, '../visualizations/master_chess.html', 'Combines long-term planning with immediate position intuition, where win/loss rewards are delayed.')">
+        <button class="sim-tab" onclick="loadSim(this, 'master_chess')">
           3. Master Chess Player
         </button>
-        <button class="sim-tab" onclick="loadSim(this, '../visualizations/gazelle_calf.html', 'Learns complex motor control via trial-and-error, progressing from standing to running at 20 mph.')">
+        <button class="sim-tab" onclick="loadSim(this, 'gazelle_calf')">
           4. Newborn Gazelle Calf
         </button>
-        <button class="sim-tab" onclick="loadSim(this, '../visualizations/delivery_drone.html', 'Plans delivery routes under shifting wind and battery constraints to maximize completed deliveries.')">
+        <button class="sim-tab" onclick="loadSim(this, 'delivery_drone')">
           5. Autonomous Delivery Drone
         </button>
       </div>
@@ -159,9 +185,20 @@
         Weighs collecting more trash against navigating back to its charging station before the battery dies.
       </p>
 
-      <iframe id="sim-frame" class="viz-frame" src="../visualizations/trash_robot.html" title="Interactive RL Example Simulation"></iframe>
+      <iframe id="sim-frame" class="viz-frame" src="../visualizations/ch01_trash_robot.html" title="Interactive RL Example Simulation"></iframe>
       <br />
-      <a id="sim-full-btn" class="btn" href="../visualizations/trash_robot.html" target="_blank">Open Simulation Fullscreen</a>
+      <a id="sim-full-btn" class="btn" href="../visualizations/ch01_trash_robot.html" target="_blank">Open Simulation Fullscreen</a>
+
+      <!-- Dynamic Detailed Analysis Box (Updates for each of the 5 simulations) -->
+      <div id="sim-analysis" class="output-analysis">
+        <h4>Detailed Analysis — 1. Mobile Trash Robot (Trash Collection &amp; Recharging)</h4>
+        <ul>
+          <li><strong>What the Visualization Shows:</strong> A mobile robot moving through rooms to collect empty cans while tracking its remaining battery level. At every step, it must decide whether to keep searching for more cans (earning immediate positive reward) or return to its charging dock before its battery runs out.</li>
+          <li><strong>How It Works &amp; What Happens When You Click:</strong> Clicking <em>Step</em> or <em>Play/Run</em> advances the agent–environment loop one decision at a time: the robot reads its current state (position + battery bar), picks an action (<em>Search</em>, <em>Wait</em>, or <em>Recharge</em>), moves on the screen, and updates the live reward and battery meters. If you manually choose <em>Search</em> or run a greedy mode on low battery, you will see the battery drop to zero and trigger a negative rescue penalty; choosing <em>Recharge</em> (or enabling the learned policy) routes the robot back to the dock to restore power. Clicking <em>Reset</em> restores the battery and score to start a fresh run.</li>
+          <li><strong>Observed Behavior:</strong> If the robot acts greedily and keeps chasing cans on a low battery, it eventually dies mid-room and suffers a heavy penalty (requiring human rescue). When it learns to factor in both its battery level and how quickly it was able to find the charger in the past, it returns early enough to stay alive and collects far more cans over the long run.</li>
+          <li><strong>Theoretical Link:</strong> This illustrates <strong>sequential decision-making under uncertainty</strong> and <strong>delayed consequences</strong>. The robot's battery charge is part of its <em>state</em> (outside its direct control, so it belongs to the environment), searching vs. recharging is its <em>action</em>, and balancing immediate cans against long-term survival is governed by a <em>value function</em> (formalized mathematically as the Recycling Robot MDP in Chapter 3).</li>
+        </ul>
+      </div>
     </section>
 
     <!-- 4. TIC-TAC-TOE CONCEPTUAL EXAMPLE + LAB -->
@@ -179,6 +216,20 @@
       <iframe class="viz-frame" src="../visualizations/ch01_ttt_lab.html" title="Interactive Tic-Tac-Toe RL Lab" style="margin-top: 1.25rem;"></iframe>
       <br />
       <a class="btn" href="../visualizations/ch01_ttt_lab.html" target="_blank">Open Tic-Tac-Toe Lab Fullscreen</a>
+
+      <div class="output-analysis">
+        <h4>Detailed Analysis — Interactive Tic-Tac-Toe RL Lab (Value-Function Learning)</h4>
+        <ul>
+          <li><strong>What the Visualization Shows:</strong> A live 3&times;3 Tic-Tac-Toe environment where every reachable board state $s$ stores an estimated probability of winning, $V(s)$. Terminal winning boards are fixed at $1.0$, losing or drawn boards at $0.0$, and all unexplored intermediate boards start at $0.5$ (complete uncertainty).</li>
+          <li><strong>How It Works &amp; What Happens When You Click:</strong>
+            Clicking a <em>Train</em> button runs rapid simulated games in the background, updating the agent's value table $V(s)$ and plotting/counting its win, draw, and loss rates in real time. Clicking an empty square on the 3&times;3 board lets you play directly against the agent—watch the value numbers shown on candidate squares: the agent evaluates every legal next board and picks the square with the highest $V(s')$ (greedy) unless it takes a random exploratory step. Adjusting sliders like $\alpha$ (learning rate) or $\varepsilon$ (exploration rate) changes how fast values update and how often the agent experiments, while clicking <em>Reset</em> clears the board or wipes the learned table back to $0.5$ so you can compare an untrained vs. trained agent.
+          </li>
+          <li><strong>Observed Behavior:</strong> Early in training, almost every move looks equally promising ($0.5$), so the agent plays nearly at random and frequently loses. As games are played, terminal outcomes ($1.0$ or $0.0$) propagate backward from the end of each game to earlier board positions. Winning setups steadily rise toward $1.0$ while dangerous opponent threats fall toward $0.0$, enabling the agent to block forks and exploit an imperfect opponent's habits automatically—without ever being programmed with human Tic-Tac-Toe rules.</li>
+          <li><strong>Theoretical Link:</strong> This lab directly demonstrates Sutton &amp; Barto's foundational <strong>Temporal-Difference (TD)</strong> backup rule from Section 1.5:
+            $$V(S_t) \leftarrow V(S_t) + \alpha \big[ V(S_{t+1}) - V(S_t) \big]$$
+            where $\alpha \in (0, 1]$ is the step-size parameter controlling how fast estimates adapt. Crucially, updates are performed only after <em>greedy</em> moves (not exploratory moves), ensuring a deliberate random test move does not unfairly drag down the value of a strong preceding state.</li>
+        </ul>
+      </div>
     </section>
 
     <!-- 5. EXERCISES -->
@@ -220,14 +271,82 @@
   <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
 
   <script>
-    function loadSim(btn, url, desc) {
+    const SIM_DATA = {
+      trash_robot: {
+        url: '../visualizations/ch01_trash_robot.html',
+        desc: 'Weighs collecting more trash against navigating back to its charging station before the battery dies.',
+        analysis: `
+          <h4>Detailed Analysis — 1. Mobile Trash Robot (Trash Collection &amp; Recharging)</h4>
+          <ul>
+            <li><strong>What the Visualization Shows:</strong> A mobile robot moving through rooms to collect empty cans while tracking its remaining battery level. At every step, it must decide whether to keep searching for more cans (earning immediate positive reward) or return to its charging dock before its battery runs out.</li>
+            <li><strong>How It Works &amp; What Happens When You Click:</strong> Clicking <em>Step</em> or <em>Play/Run</em> advances the agent–environment loop one decision at a time: the robot reads its current state (position + battery bar), picks an action (<em>Search</em>, <em>Wait</em>, or <em>Recharge</em>), moves on the screen, and updates the live reward and battery meters. If you manually choose <em>Search</em> or run a greedy mode on low battery, you will see the battery drop to zero and trigger a negative rescue penalty; choosing <em>Recharge</em> (or enabling the learned policy) routes the robot back to the dock to restore power. Clicking <em>Reset</em> restores the battery and score to start a fresh run.</li>
+            <li><strong>Observed Behavior:</strong> If the robot acts greedily and keeps chasing cans on a low battery, it eventually dies mid-room and suffers a heavy penalty (requiring human rescue). When it learns to factor in both its battery level and how quickly it was able to find the charger in the past, it returns early enough to stay alive and collects far more cans over the long run.</li>
+            <li><strong>Theoretical Link:</strong> This illustrates <strong>sequential decision-making under uncertainty</strong> and <strong>delayed consequences</strong>. The robot's battery charge is part of its <em>state</em> (outside its direct control, so it belongs to the environment), searching vs. recharging is its <em>action</em>, and balancing immediate cans against long-term survival is governed by a <em>value function</em> (formalized mathematically as the Recycling Robot MDP in Chapter 3).</li>
+          </ul>`
+      },
+      refinery_controller: {
+        url: '../visualizations/ch01_refinery_controller.html',
+        desc: 'Adjusts operating parameters in real time to optimize the yield, quality, and marginal cost trade-off.',
+        analysis: `
+          <h4>Detailed Analysis — 2. Adaptive Petroleum Refinery Controller</h4>
+          <ul>
+            <li><strong>What the Visualization Shows:</strong> An industrial control system continuously tuning plant variables—such as temperature, pressure, and valve flow rates—to balance three competing objectives: maximizing fuel <strong>yield</strong>, maintaining strict product <strong>quality</strong>, and minimizing operating <strong>cost</strong>.</li>
+            <li><strong>How It Works &amp; What Happens When You Click:</strong> Clicking <em>Play/Step</em> runs the refinery cycle in real time, updating live gauges and profit curves as raw crude enters the system. Adjusting control sliders (like temperature/pressure) or triggering a disturbance/shift immediately changes yield, fuel quality, and energy cost—notice how pushing temperature too high boosts yield briefly but hurts quality or triggers safety/cost penalties. Toggling the <em>Adaptive RL Controller</em> lets the agent automatically re-tune valves after each shift to recover optimal profit, while <em>Reset</em> returns the plant to baseline settings.</li>
+            <li><strong>Observed Behavior:</strong> Static, pre-set engineer rules work well only under ideal conditions; whenever crude oil quality or market demand shifts, fixed settings waste energy or produce off-spec fuel. The adaptive controller reacts directly to live sensor readings and marginal costs, steering the plant smoothly into a higher-profit operating region without breaching safety limits.</li>
+            <li><strong>Theoretical Link:</strong> This demonstrates <strong>closed-loop optimal control in a nonstationary environment</strong>. Because today's adjustments change future tank levels and chemical states, the controller cannot optimize a single instant in isolation—it must maximize cumulative economic return over time while continually adapting to changing conditions.</li>
+          </ul>`
+      },
+      master_chess: {
+        url: '../visualizations/ch01_master_chess.html',
+        desc: 'Combines long-term planning with immediate position intuition, where win/loss rewards are delayed.',
+        analysis: `
+          <h4>Detailed Analysis — 3. Master Chess Player (Planning &amp; Positional Intuition)</h4>
+          <ul>
+            <li><strong>What the Visualization Shows:</strong> A chess player evaluating a board position by combining two processes: <strong>planning</strong> (looking several moves ahead to anticipate opponent replies) and <strong>intuition</strong> (an instant judgment of how strong or weak a board layout is).</li>
+            <li><strong>How It Works &amp; What Happens When You Click:</strong> Clicking <em>Step</em>, <em>Play</em>, or selecting a candidate move executes a turn on the board and reveals how the agent scores the resulting position. When you trigger <em>Lookahead / Planning</em> (or compare shallow vs. deep evaluation), the visualization expands future reply branches and updates the position's estimated value $V(s)$—showing why an apparently free capture can drop the evaluation score once the opponent's counter-move is factored in. Clicking <em>Reset</em> restores the starting position so you can test different lines.</li>
+            <li><strong>Observed Behavior:</strong> Exploring deeper move sequences shows why grabbing an immediate free piece can walk straight into a checkmate two turns later, whereas a quiet positional move with zero immediate capture can force a win several moves down the line.</li>
+            <li><strong>Theoretical Link:</strong> Chess highlights the synergy between a <strong>model</strong> (knowing the exact game rules to simulate future states) and a <strong>value function</strong> ($V(s)$, estimating win likelihood without searching all the way to the end of the game). Because rewards are completely delayed ($+1$ for win, $-1$ for loss, $0$ for every intermediate move), accurate long-term credit assignment is essential.</li>
+          </ul>`
+      },
+      gazelle_calf: {
+        url: '../visualizations/ch01_gazelle_calf.html',
+        desc: 'Learns complex motor control via trial-and-error, progressing from standing to running at 20 mph.',
+        analysis: `
+          <h4>Detailed Analysis — 4. Newborn Gazelle Calf (Rapid Trial-and-Error Motor Learning)</h4>
+          <ul>
+            <li><strong>What the Visualization Shows:</strong> A newborn gazelle calf struggling to stand on wobbly legs minutes after birth and rapidly coordinating its joints and muscles through trial and error until it can run at up to 20 mph within half an hour.</li>
+            <li><strong>How It Works &amp; What Happens When You Click:</strong> Clicking <em>Play / Train / Step</em> runs successive movement attempts (episodes). On each trial, the calf applies joint forces to stand and stride forward; if it loses balance and falls, the environment gives negative feedback, logs the attempt, and restarts a new trial with slightly improved motor coordination. Watching the trial counter and speed meter rise shows learning happening live without any teacher. Clicking <em>Reset</em> wipes the learned gait back to episode 1 so you can watch the full progression from stumbling to sprinting again.</li>
+            <li><strong>Observed Behavior:</strong> Early attempts result in stumbles and falls (negative physical feedback). Rather than receiving instructions from a teacher, the calf continuously refines its muscle commands based on balance and forward speed, quickly converging on a stable, efficient running stride.</li>
+            <li><strong>Theoretical Link:</strong> This is a vivid biological example of <strong>learning purely from evaluative interaction without a supervisor</strong>. There is no labeled dataset of "correct joint angles"—only continuous feedback from physics (staying upright vs. falling). It illustrates how RL learns complex continuous control directly from experience.</li>
+          </ul>`
+      },
+      delivery_drone: {
+        url: '../visualizations/ch01_delivery_drone.html',
+        desc: 'Plans delivery routes under shifting wind and battery constraints to maximize completed deliveries.',
+        analysis: `
+          <h4>Detailed Analysis — 5. Autonomous Delivery Drone (Stochastic Demand &amp; Routing)</h4>
+          <ul>
+            <li><strong>What the Visualization Shows:</strong> A delivery drone operating across a service grid under shifting wind resistance, finite battery capacity, and incoming customer requests. At each step, the drone chooses which order to fulfill, which flight path to take, or when to return to base to recharge.</li>
+            <li><strong>How It Works &amp; What Happens When You Click:</strong> Clicking <em>Play</em> or <em>Step</em> moves the drone across the map cell-by-cell: flying against a headwind drains extra battery, reaching a customer node completes the order and adds positive reward, and returning to the depot recharges the battery. If you toggle wind/storm conditions or switch between a naive greedy router and the RL policy, you can immediately see how the path and delivery count change—and if battery hits zero mid-flight, the drone fails the mission with a penalty. Clicking <em>Reset</em> starts a fresh delivery shift.</li>
+            <li><strong>Observed Behavior:</strong> Always flying straight to the nearest or highest-paying order without accounting for headwinds or remaining battery leaves the drone stranded or misses urgent future deliveries. A farsighted policy anticipates energy drain and stochastic weather, maximizing total completed deliveries over the entire shift.</li>
+            <li><strong>Theoretical Link:</strong> Drone delivery is a real-world <strong>stochastic sequential decision-making</strong> problem. The drone's coordinates, battery level, wind state, and active orders define the <em>state</em>; routing and dispatch choices are the <em>actions</em>; and successful on-time deliveries minus energy/delay penalties form the <em>reward signal</em>.</li>
+          </ul>`
+      }
+    };
+
+    function loadSim(btn, key) {
+      const sim = SIM_DATA[key];
       document.querySelectorAll('.sim-tab').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      document.getElementById('sim-frame').src = url;
-      document.getElementById('sim-full-btn').href = url;
-      document.getElementById('sim-desc').innerText = desc;
+      document.getElementById('sim-frame').src = sim.url;
+      document.getElementById('sim-full-btn').href = sim.url;
+      document.getElementById('sim-desc').innerText = sim.desc;
+      const box = document.getElementById('sim-analysis');
+      box.innerHTML = sim.analysis;
+      if (window.MathJax && window.MathJax.typesetPromise) {
+        window.MathJax.typesetPromise([box]);
+      }
     }
   </script>
 </body>
 </html>
-

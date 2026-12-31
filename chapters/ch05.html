@@ -67,6 +67,32 @@
     .io-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .io-panel { display: none; }
     .io-panel.active { display: block; }
+    .output-analysis {
+      background: #f8fafc;
+      border-left: 4px solid #2563eb;
+      border-radius: 0 8px 8px 0;
+      padding: 1rem 1.25rem;
+      margin: 1rem 0 0.5rem 0;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      color: #1e293b;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    .output-analysis h4 {
+      margin: 0 0 0.6rem 0;
+      font-size: 1.02rem;
+      color: #0f172a;
+    }
+    .output-analysis ul {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+    .output-analysis li {
+      margin-bottom: 0.55rem;
+    }
+    .output-analysis li:last-child {
+      margin-bottom: 0;
+    }
     details {
       background: var(--bg); border: 1px solid var(--border);
       border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
@@ -189,14 +215,14 @@
     <section id="viz" class="section-box">
       <h2>4. Interactive Chapter 5 Visualizations</h2>
       <p style="font-size: 0.93rem; color: var(--muted);">
-        Switch between the interactive Blackjack Monte Carlo Lab (Examples 5.1 &amp; 5.3) and the Ordinary vs. Weighted Importance Sampling Variance Lab (Examples 5.4 &amp; 5.5):
+        Switch between the interactive Blackjack Monte Carlo Lab (Examples 5.1 &amp; 5.3) and the Ordinary vs. Weighted Importance Sampling Variance Lab (Examples 5.4 &amp; 5.5), and read how each control works directly underneath:
       </p>
 
       <div class="sim-tabs">
-        <button class="sim-tab active" onclick="loadMcSim(this, '../visualizations/mc_blackjack.html', 'Examples 5.1 & 5.3 (Blackjack MC Lab): Play hands or train First-Visit MC / MC-ES in the browser to watch the Usable Ace and No Usable Ace optimal Hit/Stick policies emerge.')">
+        <button class="sim-tab active" onclick="loadMcSim(this, 'blackjack')">
           1. Blackjack Monte Carlo Lab (Figs. 5.1 &amp; 5.2)
         </button>
-        <button class="sim-tab" onclick="loadMcSim(this, '../visualizations/mc_importance_sampling.html', 'Examples 5.4 & 5.5 (Importance Sampling Lab): Compare Ordinary IS vs. Weighted IS on Blackjack and the 1-state infinite-variance MDP to watch variance spikes vs. smooth convergence.')">
+        <button class="sim-tab" onclick="loadMcSim(this, 'is_lab')">
           2. Ordinary vs. Weighted IS Variance Lab (Figs. 5.3 &amp; 5.4)
         </button>
       </div>
@@ -205,9 +231,20 @@
         Examples 5.1 &amp; 5.3 (Blackjack MC Lab): Play hands or train First-Visit MC / MC-ES in the browser to watch the Usable Ace and No Usable Ace optimal Hit/Stick policies emerge.
       </p>
 
-      <iframe id="mc-frame" class="viz-frame" src="../visualizations/mc_blackjack.html" title="Interactive Chapter 5 Monte Carlo Visualization"></iframe>
+      <iframe id="mc-frame" class="viz-frame" src="../visualizations/ch05_mc_blackjack.html" title="Interactive Chapter 5 Monte Carlo Visualization"></iframe>
       <br />
-      <a id="mc-full" class="btn" href="../visualizations/mc_blackjack.html" target="_blank">Open Visualization Fullscreen</a>
+      <a id="mc-full" class="btn" href="../visualizations/ch05_mc_blackjack.html" target="_blank">Open Visualization Fullscreen</a>
+
+      <!-- Dynamic Detailed Analysis Box (Updates for each of the 2 visualizations) -->
+      <div id="mc-analysis" class="output-analysis">
+        <h4>Detailed Analysis — 1. Blackjack Monte Carlo Lab (Figures 5.1 &amp; 5.2)</h4>
+        <ul>
+          <li><strong>What the Visualization Shows:</strong> An interactive Blackjack table paired with two 2D policy/value grids covering all 200 states: <strong>Usable Ace</strong> (top/left grid, where an Ace counts as 11 without busting) and <strong>No Usable Ace</strong> (bottom/right grid), indexed by Player Sum ($12\text{--}21$) vs. Dealer Showing ($A\text{--}10$).</li>
+          <li><strong>How It Works &amp; What Happens When You Click:</strong> Clicking <em>Deal / Hit / Stick</em> lets you play individual hands and watch how each episode ends with a terminal reward ($+1$ win, $-1$ loss, $0$ draw) before updating every visited state's return average. Clicking the batch <em>Train</em> buttons (e.g., $+1,000$ or $+50,000$ episodes) simulates thousands of games directly in your browser using <em>First-Visit MC</em> or <em>Monte Carlo ES (Exploring Starts)</em>, smoothing out noisy cells into a clean Hit/Stick decision boundary. Toggling between <em>Usable Ace</em> and <em>No Usable Ace</em> (or <em>Value vs. Policy</em> view) lets you inspect both $Q(s,a)$ and the greedy action $\pi(s)$, while <em>Reset</em> clears all learned tables back to zero.</li>
+          <li><strong>Observed Behavior:</strong> With only a few hundred episodes, the policy map looks patchy and noisy because rare states (especially Usable Ace hands) have high sample variance. After tens of thousands of simulated hands, the classic Blackjack strategy emerges automatically: with <em>No Usable Ace</em>, the agent sticks early (even on $12\text{--}16$) against a weak dealer upcard ($4\text{--}6$, hoping the dealer busts) and hits against strong upcards ($7\text{--}A$); with a <em>Usable Ace</em>, it hits aggressively up to $17\text{--}18$ because it cannot bust on the next card.</li>
+          <li><strong>Theoretical Link:</strong> Directly demonstrates <strong>Model-Free Monte Carlo Prediction and MC-ES Control (Sections 5.1–5.3)</strong>: without ever writing down the probability transition matrix of a card deck, averaging complete episode returns $G_t$ inside Generalized Policy Iteration converges to the exact optimal policy $\pi_*$.</li>
+        </ul>
+      </div>
     </section>
 
     <!-- 5. PYTHON IMPLEMENTATIONS & OUTPUTS -->
@@ -239,6 +276,15 @@
             <div>First-Visit MC Prediction complete (500,000 episodes)</div>
             <div>MC-ES Control complete (500,000 episodes, incremental O(1) memory)</div>
             <div>Sample Optimal Actions: (Sum=18, Dealer=10, UsableAce=True) -&gt; <span class="val">Hit</span> | (Sum=17, Dealer=6, NoAce) -&gt; <span class="val">Stick</span></div>
+          </div>
+
+          <div class="output-analysis">
+            <h4>Detailed Analysis — Experiment 1 Python Output (Blackjack MC Prediction &amp; MC-ES, Figs. 5.1 &amp; 5.2)</h4>
+            <ul>
+              <li><strong>What the Output Shows:</strong> Multi-panel value surfaces $v_\pi(s)$ / $v_*(s)$ and binary optimal policy maps $\pi_*(s)$ (Hit vs. Stick) separated into <strong>Usable Ace</strong> and <strong>No Usable Ace</strong> cases across all 200 Blackjack states, trained over 500,000 simulated episodes. Clicking the image opens it full size; clicking <em>View Input</em> displays the NumPy implementation.</li>
+              <li><strong>Observed Behavior:</strong> Comparing 10,000 vs. 500,000 episodes shows the value surface smoothing dramatically as Monte Carlo sample error shrinks at rate $O(1/\sqrt{n})$, especially in the rarer Usable Ace states. After 500,000 MC-ES episodes, the learned optimal policy reproduces Sutton &amp; Barto Figure 5.2—for example, choosing <strong>Hit</strong> at <code>(Sum=18, Dealer=10, UsableAce=True)</code> because the Ace protects against busting while the dealer's 10 is dangerous, and choosing <strong>Stick</strong> at <code>(Sum=17, Dealer=6, NoAce)</code> to avoid busting while forcing the dealer to draw.</li>
+              <li><strong>Theoretical Link:</strong> Confirms <strong>Monte Carlo ES (Section 5.3)</strong>: because every episode starts from a random $(S_0, A_0)$ pair, all $200 \times 2 = 400$ state–action pairs are explored infinitely often, and incremental averaging of complete returns $G_t$ in $O(1)$ memory per state recovers $(q_*, \pi_*)$ with zero environment model.</li>
+            </ul>
           </div>
         </div>
 
@@ -273,6 +319,15 @@
             <div>Final MSE (10,000 eps, 100 runs) | Ordinary IS: <span class="val">0.084</span> | Weighted IS: <span class="val">0.004</span></div>
             <div>1-State MDP (Ex. 5.5): Ordinary IS exhibited extreme variance spikes (&gt; <span class="val">10^3</span>)</div>
           </div>
+
+          <div class="output-analysis">
+            <h4>Detailed Analysis — Experiment 2 Python Output (Ordinary vs. Weighted IS, Figs. 5.3 &amp; 5.4)</h4>
+            <ul>
+              <li><strong>What the Output Shows:</strong> Two benchmark plots: (1) Mean Squared Error (MSE) vs. Episodes on a logarithmic x-axis (averaged over 100 runs of 10,000 episodes) estimating Blackjack state <code>(13, 2, UsableAce)</code> whose exact value is <strong>$-0.27726$</strong>, and (2) 10 independent runs of Ordinary IS on the 1-state infinite-variance MDP from Example 5.5.</li>
+              <li><strong>Observed Behavior:</strong> On Blackjack, <strong>Weighted IS</strong> achieves an order-of-magnitude lower error throughout training—finishing at <strong>MSE $= 0.004$</strong> compared to <strong>Ordinary IS's MSE $= 0.084$</strong> (21&times; higher error). On the 1-state MDP, Ordinary IS produces violent, sudden spikes exceeding <strong>$10^3$</strong> whenever a rare long trajectory accumulates a huge importance-sampling ratio $\rho = 2^k$, preventing the estimate from ever settling near the true value $1.0$.</li>
+              <li><strong>Theoretical Link:</strong> This empirically proves the <strong>Bias–Variance Trade-off in Off-Policy MC (Sections 5.5–5.6 &amp; Example 5.5)</strong>. Even though Ordinary IS is mathematically unbiased, dividing by the raw count $|\mathcal{T}(s)|$ allows rare large ratios $\rho_{t:T-1}$ to create infinite variance ($\sum 1.8^k = \infty$). Weighted IS normalizes by the cumulative weight $C_n = \sum W_i$, introducing a tiny vanishing bias in exchange for strictly bounded variance and vastly superior convergence.</li>
+            </ul>
+          </div>
         </div>
 
         <div id="ch5-exp2-input" class="io-panel">
@@ -293,12 +348,45 @@
   <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
 
   <script>
-    function loadMcSim(btn, url, desc) {
+    const MC_SIM_DATA = {
+      blackjack: {
+        url: '../visualizations/ch05_mc_blackjack.html',
+        desc: 'Examples 5.1 & 5.3 (Blackjack MC Lab): Play hands or train First-Visit MC / MC-ES in the browser to watch the Usable Ace and No Usable Ace optimal Hit/Stick policies emerge.',
+        analysis: `
+          <h4>Detailed Analysis — 1. Blackjack Monte Carlo Lab (Figures 5.1 &amp; 5.2)</h4>
+          <ul>
+            <li><strong>What the Visualization Shows:</strong> An interactive Blackjack table paired with two 2D policy/value grids covering all 200 states: <strong>Usable Ace</strong> (top/left grid, where an Ace counts as 11 without busting) and <strong>No Usable Ace</strong> (bottom/right grid), indexed by Player Sum ($12\\text{--}21$) vs. Dealer Showing ($A\\text{--}10$).</li>
+            <li><strong>How It Works &amp; What Happens When You Click:</strong> Clicking <em>Deal / Hit / Stick</em> lets you play individual hands and watch how each episode ends with a terminal reward ($+1$ win, $-1$ loss, $0$ draw) before updating every visited state's return average. Clicking the batch <em>Train</em> buttons (e.g., $+1,000$ or $+50,000$ episodes) simulates thousands of games directly in your browser using <em>First-Visit MC</em> or <em>Monte Carlo ES (Exploring Starts)</em>, smoothing out noisy cells into a clean Hit/Stick decision boundary. Toggling between <em>Usable Ace</em> and <em>No Usable Ace</em> (or <em>Value vs. Policy</em> view) lets you inspect both $Q(s,a)$ and the greedy action $\\pi(s)$, while <em>Reset</em> clears all learned tables back to zero.</li>
+            <li><strong>Observed Behavior:</strong> With only a few hundred episodes, the policy map looks patchy and noisy because rare states (especially Usable Ace hands) have high sample variance. After tens of thousands of simulated hands, the classic Blackjack strategy emerges automatically: with <em>No Usable Ace</em>, the agent sticks early (even on $12\\text{--}16$) against a weak dealer upcard ($4\\text{--}6$, hoping the dealer busts) and hits against strong upcards ($7\\text{--}A$); with a <em>Usable Ace</em>, it hits aggressively up to $17\\text{--}18$ because it cannot bust on the next card.</li>
+            <li><strong>Theoretical Link:</strong> Directly demonstrates <strong>Model-Free Monte Carlo Prediction and MC-ES Control (Sections 5.1–5.3)</strong>: without ever writing down the probability transition matrix of a card deck, averaging complete episode returns $G_t$ inside Generalized Policy Iteration converges to the exact optimal policy $\\pi_*$.</li>
+          </ul>`
+      },
+      is_lab: {
+        url: '../visualizations/ch05_mc_importance_sampling.html',
+        desc: 'Examples 5.4 & 5.5 (Importance Sampling Lab): Compare Ordinary IS vs. Weighted IS on Blackjack and the 1-state infinite-variance MDP to watch variance spikes vs. smooth convergence.',
+        analysis: `
+          <h4>Detailed Analysis — 2. Ordinary vs. Weighted Importance Sampling Lab (Figures 5.3 &amp; 5.4)</h4>
+          <ul>
+            <li><strong>What the Visualization Shows:</strong> A live off-policy estimation dashboard comparing <strong>Ordinary Importance Sampling</strong> and <strong>Weighted Importance Sampling</strong> as episodes accumulate—displaying the running value estimate $V(s)$ against the true target value $v_\\pi(s)$, the current importance-sampling ratio $\\rho_{t:T-1}$, and the variance/MSE curves.</li>
+            <li><strong>How It Works &amp; What Happens When You Click:</strong> Clicking <em>Step Episode</em> generates one trajectory under the exploratory behavior policy $b$, computes its ratio $\\rho = \\prod \\pi(A_k\\mid S_k)/b(A_k\\mid S_k)$, and updates both estimators side by side—notice that whenever $b$ picks an action where $\\pi = 0$, $\\rho$ drops to $0$ and the episode contributes nothing to the numerator. Clicking <em>Run / Simulate</em> runs hundreds or thousands of episodes continuously. Switching between the <em>Blackjack</em> scenario and the <em>1-State Infinite-Variance MDP</em> lets you trigger rare multi-step loops where $\\rho = 2^k$ explodes, causing Ordinary IS to jump wildly while Weighted IS stays tightly bounded. Clicking <em>Reset</em> starts fresh random runs.</li>
+            <li><strong>Observed Behavior:</strong> Weighted IS stays within the true return range ($[-1, 1]$ on Blackjack, $[0, 1]$ on the 1-state MDP) from the very first episode and converges smoothly, whereas Ordinary IS frequently overshoots the maximum possible reward by orders of magnitude whenever a lucky long trajectory occurs.</li>
+            <li><strong>Theoretical Link:</strong> Visualizes <strong>Off-Policy MC Prediction (Sections 5.5–5.6)</strong> and <strong>Example 5.5</strong>—showing in real time why Weighted IS ($V_n = V_{n-1} + \\frac{W_n}{C_n}[G_n - V_{n-1}]$) is strongly preferred in practice despite its small initial bias.</li>
+          </ul>`
+      }
+    };
+
+    function loadMcSim(btn, key) {
+      const sim = MC_SIM_DATA[key];
       document.querySelectorAll('.sim-tab').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      document.getElementById('mc-frame').src = url;
-      document.getElementById('mc-full').href = url;
-      document.getElementById('mc-desc').innerText = desc;
+      document.getElementById('mc-frame').src = sim.url;
+      document.getElementById('mc-full').href = sim.url;
+      document.getElementById('mc-desc').innerText = sim.desc;
+      const box = document.getElementById('mc-analysis');
+      box.innerHTML = sim.analysis;
+      if (window.MathJax && window.MathJax.typesetPromise) {
+        window.MathJax.typesetPromise([box]);
+      }
     }
 
     function toggleIO(expId, mode, btn) {

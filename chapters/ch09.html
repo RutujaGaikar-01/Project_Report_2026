@@ -67,6 +67,32 @@
     .io-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .io-panel { display: none; }
     .io-panel.active { display: block; }
+    .output-analysis {
+      background: #f8fafc;
+      border-left: 4px solid #2563eb;
+      border-radius: 0 8px 8px 0;
+      padding: 1rem 1.25rem;
+      margin: 1rem 0 0.5rem 0;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      color: #1e293b;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    .output-analysis h4 {
+      margin: 0 0 0.6rem 0;
+      font-size: 1.02rem;
+      color: #0f172a;
+    }
+    .output-analysis ul {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+    .output-analysis li {
+      margin-bottom: 0.55rem;
+    }
+    .output-analysis li:last-child {
+      margin-bottom: 0;
+    }
     details {
       background: var(--bg); border: 1px solid var(--border);
       border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
@@ -240,14 +266,14 @@
     <section id="viz" class="section-box">
       <h2>5. Interactive Chapter 9 Visualizations</h2>
       <p style="font-size: 0.93rem; color: var(--muted);">
-        Explore how overlapping tilings create sparse linear features and compare function approximators on the 1000-State Random Walk:
+        Explore how overlapping tilings create sparse linear features and compare function approximators on the 1000-State Random Walk, and read how each control works directly underneath:
       </p>
 
       <div class="sim-tabs">
-        <button class="sim-tab active" onclick="loadCh9Sim(this, '../visualizations/ch09_tile_coding.html', 'Section 9.5.4 (2D Tile Coding Explorer): Click anywhere in the 2D state space to inspect active tiles, the binary feature vector x(s), and shared generalization.')">
+        <button class="sim-tab active" onclick="loadCh9Sim(this, 'tile_coding')">
           1. 2D Tile Coding Explorer (Sec. 9.5.4)
         </button>
-        <button class="sim-tab" onclick="loadCh9Sim(this, '../visualizations/ch09_random_walk_1000.html', 'Example 9.1 (1000-State Random Walk): Compare State Aggregation, Polynomials, and Fourier Basis against the true value curve.')">
+        <button class="sim-tab" onclick="loadCh9Sim(this, 'walk1000')">
           2. 1000-State Random Walk Approximator (Ex. 9.1)
         </button>
       </div>
@@ -259,6 +285,17 @@
       <iframe id="ch9-frame" class="viz-frame" src="../visualizations/ch09_tile_coding.html" title="Interactive Chapter 9 Function Approximation Visualization"></iframe>
       <br />
       <a id="ch9-full" class="btn" href="../visualizations/ch09_tile_coding.html" target="_blank">Open Visualization Fullscreen</a>
+
+      <!-- Dynamic Detailed Analysis Box (Updates for each of the 2 visualizations) -->
+      <div id="ch9-analysis" class="output-analysis">
+        <h4>Detailed Analysis — 1. 2D Tile Coding Explorer (Section 9.5.4)</h4>
+        <ul>
+          <li><strong>What the Visualization Shows:</strong> A continuous 2D state space covered by multiple offset overlapping grids (<em>tilings</em>), paired with a live readout of the sparse binary feature vector $\mathbf{x}(s)$ and the shaded generalization footprint around any selected point $s$.</li>
+          <li><strong>How It Works &amp; What Happens When You Click:</strong> Clicking or dragging anywhere inside the 2D canvas places a query state $s$ and immediately highlights the single active tile in each tiling—notice that if there are $n$ tilings, <em>exactly $n$</em> entries of $\mathbf{x}(s)$ equal $1$ and all others equal $0$. Adjusting the <em>Number of Tilings ($n$)</em> or <em>Tile Width / Offset</em> sliders changes both resolution and generalization: adding more offset tilings creates finer discrimination while keeping each update $O(n)$. Clicking a second point nearby shows how many active tiles the two states share, directly illustrating how much an update at $s_1$ generalizes to $s_2$.</li>
+          <li><strong>Observed Behavior:</strong> Nearby points share most of their active tiles (strong positive generalization), while distant points share zero tiles (no interference). Because $\mathbf{x}(s)^\top \mathbf{x}(s) = n$ is constant everywhere, computing $\hat{v}(s, \mathbf{w}) = \mathbf{w}^\top \mathbf{x}(s)$ reduces to simply summing $n$ weights without any multiplications.</li>
+          <li><strong>Theoretical Link:</strong> Directly visualizes <strong>Tile Coding (Section 9.5.4)</strong> and the step-size rule $\alpha = (\tau n)^{-1}$ (Section 9.6), explaining why overlapping coarse grids combine high asymptotic accuracy with fast, localized linear updates.</li>
+        </ul>
+      </div>
     </section>
 
     <!-- 6. PYTHON IMPLEMENTATIONS & OUTPUTS -->
@@ -290,6 +327,15 @@
             <div>1000-State Random Walk (10 groups x 100 states, 100,000 episodes):</div>
             <div>Gradient MC (alpha=2e-5)      | Final VE_bar: <span class="val">0.0029</span></div>
             <div>Semi-Gradient TD(0) (alpha=2e-4) | Final VE_bar: <span class="val">0.0034</span> (faster early convergence)</div>
+          </div>
+
+          <div class="output-analysis">
+            <h4>Detailed Analysis — Experiment 1 Python Output (1000-State Random Walk, Figures 9.1 &amp; 9.2)</h4>
+            <ul>
+              <li><strong>What the Output Shows:</strong> The true DP value curve $v_\pi(s)$ across states $1\dots 1000$ overlaid with 10-step piecewise-constant approximations learned by <strong>Gradient MC</strong> and <strong>Semi-Gradient TD(0)</strong> (100,000 episodes), paired with the on-policy state visitation distribution $\mu(s)$ (peaking around the starting state $500$). Clicking the plot opens it full size; clicking <em>View Input</em> displays the NumPy implementation.</li>
+              <li><strong>Observed Behavior:</strong> Both algorithms compress 1,000 states into just 10 weights, producing a 10-step staircase that closely tracks the true diagonal. <strong>Gradient MC ($\alpha = 2 \times 10^{-5}$)</strong> achieves a slightly lower final $\overline{\text{VE}}$ of <strong>0.0029</strong>—each step height sits at the exact $\mu(s)$-weighted average of its 100 states (notice how the leftmost and rightmost steps shift slightly toward the center where $\mu(s)$ is higher). <strong>Semi-Gradient TD(0) ($\alpha = 2 \times 10^{-4}$)</strong> converges much faster in early episodes and settles at its TD fixed point with a slightly higher asymptotic $\overline{\text{VE}}$ of <strong>0.0034</strong>.</li>
+              <li><strong>Theoretical Link:</strong> Reproduces <strong>Example 9.1 (Figures 9.1 &amp; 9.2)</strong> and empirically verifies <strong>Sections 9.3–9.4</strong>: Gradient MC minimizes the true $\overline{\text{VE}}(\mathbf{w})$ objective directly, whereas linear Semi-Gradient TD(0) converges to the TD fixed point $\mathbf{w}_{\text{TD}} = \mathbf{A}^{-1}\mathbf{b}$, trading a tiny amount of asymptotic bias for faster online convergence and lower variance.</li>
+            </ul>
           </div>
         </div>
 
@@ -325,6 +371,15 @@
             <div>Fourier Basis (order 10)    | Final RMS VE: <span class="val">0.024</span> (fastest smooth fit)</div>
             <div>Tile Coding (50 tilings)    | Final RMS VE: <span class="val">0.029</span> (fast local generalization)</div>
           </div>
+
+          <div class="output-analysis">
+            <h4>Detailed Analysis — Experiment 2 Python Output (Feature Representations, Figures 9.5 &amp; 9.10)</h4>
+            <ul>
+              <li><strong>What the Output Shows:</strong> Learning curves plotting <strong>Root Mean Squared Value Error ($\sqrt{\overline{\text{VE}}}$)</strong> over 5,000 episodes (averaged across 30 runs) comparing three linear feature constructions on the 1000-State Random Walk: <strong>Polynomial Basis</strong>, <strong>Fourier Cosine Basis</strong>, and <strong>Tile Coding</strong>.</li>
+              <li><strong>Observed Behavior:</strong> <strong>Polynomial Basis (order 10)</strong> lags significantly, stalling at <strong>RMS $\overline{\text{VE}} = 0.088$</strong> because high-degree monomials $s^k$ are strongly correlated and ill-conditioned for online SGD. <strong>Fourier Basis (order 10)</strong> achieves the lowest final error at <strong>0.024</strong> by fitting the smooth ramp cleanly with orthogonal cosine harmonics. <strong>Tile Coding (50 overlapping tilings)</strong> drops nearly as fast and finishes at <strong>0.029</strong>—beating a single coarse tiling by a wide margin because overlapping offsets smooth out step boundaries while keeping updates strictly local.</li>
+              <li><strong>Theoretical Link:</strong> Directly confirms <strong>Section 9.5 (Figures 9.5 &amp; 9.10)</strong>: linear RL performance depends critically on feature design. Orthogonal global bases (Fourier) excel on smooth low-dimensional value functions, while sparse local bases (Tile Coding) avoid global interference and scale cleanly to multi-dimensional control problems like Mountain Car in Chapter 10.</li>
+            </ul>
+          </div>
         </div>
 
         <div id="ch9-exp2-input" class="io-panel">
@@ -345,12 +400,45 @@
   <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
 
   <script>
-    function loadCh9Sim(btn, url, desc) {
+    const CH9_SIM_DATA = {
+      tile_coding: {
+        url: '../visualizations/ch09_tile_coding.html',
+        desc: 'Section 9.5.4 (2D Tile Coding Explorer): Click anywhere in the 2D state space to inspect active tiles, the binary feature vector x(s), and shared generalization.',
+        analysis: `
+          <h4>Detailed Analysis — 1. 2D Tile Coding Explorer (Section 9.5.4)</h4>
+          <ul>
+            <li><strong>What the Visualization Shows:</strong> A continuous 2D state space covered by multiple offset overlapping grids (<em>tilings</em>), paired with a live readout of the sparse binary feature vector $\\mathbf{x}(s)$ and the shaded generalization footprint around any selected point $s$.</li>
+            <li><strong>How It Works &amp; What Happens When You Click:</strong> Clicking or dragging anywhere inside the 2D canvas places a query state $s$ and immediately highlights the single active tile in each tiling—notice that if there are $n$ tilings, <em>exactly $n$</em> entries of $\\mathbf{x}(s)$ equal $1$ and all others equal $0$. Adjusting the <em>Number of Tilings ($n$)</em> or <em>Tile Width / Offset</em> sliders changes both resolution and generalization: adding more offset tilings creates finer discrimination while keeping each update $O(n)$. Clicking a second point nearby shows how many active tiles the two states share, directly illustrating how much an update at $s_1$ generalizes to $s_2$.</li>
+            <li><strong>Observed Behavior:</strong> Nearby points share most of their active tiles (strong positive generalization), while distant points share zero tiles (no interference). Because $\\mathbf{x}(s)^\\top \\mathbf{x}(s) = n$ is constant everywhere, computing $\\hat{v}(s, \\mathbf{w}) = \\mathbf{w}^\\top \\mathbf{x}(s)$ reduces to simply summing $n$ weights without any multiplications.</li>
+            <li><strong>Theoretical Link:</strong> Directly visualizes <strong>Tile Coding (Section 9.5.4)</strong> and the step-size rule $\\alpha = (\\tau n)^{-1}$ (Section 9.6), explaining why overlapping coarse grids combine high asymptotic accuracy with fast, localized linear updates.</li>
+          </ul>`
+      },
+      walk1000: {
+        url: '../visualizations/ch09_random_walk_1000.html',
+        desc: 'Example 9.1 (1000-State Random Walk): Compare State Aggregation, Polynomials, and Fourier Basis against the true value curve.',
+        analysis: `
+          <h4>Detailed Analysis — 2. 1000-State Random Walk Approximator (Example 9.1)</h4>
+          <ul>
+            <li><strong>What the Visualization Shows:</strong> The 1,000-state random walk where the agent jumps up to $\\pm 100$ states per step toward terminal rewards $-1$ (left) and $+1$ (right). The chart overlays the learned linear approximation $\\hat{v}(s, \\mathbf{w})$ directly on top of the true value curve $v_\\pi(s)$ and tracks the live $\\overline{\\text{VE}}$ error.</li>
+            <li><strong>How It Works &amp; What Happens When You Click:</strong> Switching the <em>Basis / Feature Type</em> selector between <em>State Aggregation</em>, <em>Polynomials</em>, and <em>Fourier Basis</em> changes the feature mapping $\\mathbf{x}(s)$ used by SGD. Adjusting the <em>Order / Groups</em> and <em>Step-Size ($\\alpha$)</em> sliders and clicking <em>Train / +Episodes</em> runs live episodes and updates the fitted curve immediately—watch how State Aggregation produces a flat 10-step staircase, Polynomials struggle near the boundaries at higher orders, and the Fourier Basis smoothly hugs the true diagonal. Clicking <em>Reset</em> zeros the weight vector $\\mathbf{w}$ for a clean comparison.</li>
+            <li><strong>Observed Behavior:</strong> Because states near the middle ($s \\approx 500$) are visited far more often than extreme edge states, SGD prioritizes accuracy in the center where $\\mu(s)$ is largest. Increasing the Fourier order rapidly collapses error, whereas excessive polynomial order causes oscillation unless $\\alpha$ is kept very small.</li>
+            <li><strong>Theoretical Link:</strong> Directly demonstrates <strong>Example 9.1</strong> and <strong>Sections 9.2–9.5</strong>: function approximation minimizes the $\\mu(s)$-weighted error $\\overline{\\text{VE}}(\\mathbf{w})$ via $\\mathbf{w}_{t+1} = \\mathbf{w}_t + \\alpha[U_t - \\mathbf{w}_t^\\top \\mathbf{x}(S_t)]\\mathbf{x}(S_t)$, and orthogonal features dramatically accelerate convergence.</li>
+          </ul>`
+      }
+    };
+
+    function loadCh9Sim(btn, key) {
+      const sim = CH9_SIM_DATA[key];
       document.querySelectorAll('.sim-tab').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      document.getElementById('ch9-frame').src = url;
-      document.getElementById('ch9-full').href = url;
-      document.getElementById('ch9-desc').innerText = desc;
+      document.getElementById('ch9-frame').src = sim.url;
+      document.getElementById('ch9-full').href = sim.url;
+      document.getElementById('ch9-desc').innerText = sim.desc;
+      const box = document.getElementById('ch9-analysis');
+      box.innerHTML = sim.analysis;
+      if (window.MathJax && window.MathJax.typesetPromise) {
+        window.MathJax.typesetPromise([box]);
+      }
     }
 
     function toggleIO(expId, mode, btn) {

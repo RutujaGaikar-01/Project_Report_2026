@@ -67,6 +67,32 @@
     .io-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .io-panel { display: none; }
     .io-panel.active { display: block; }
+    .output-analysis {
+      background: #f8fafc;
+      border-left: 4px solid #2563eb;
+      border-radius: 0 8px 8px 0;
+      padding: 1rem 1.25rem;
+      margin: 1rem 0 0.5rem 0;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      color: #1e293b;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    .output-analysis h4 {
+      margin: 0 0 0.6rem 0;
+      font-size: 1.02rem;
+      color: #0f172a;
+    }
+    .output-analysis ul {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+    .output-analysis li {
+      margin-bottom: 0.55rem;
+    }
+    .output-analysis li:last-child {
+      margin-bottom: 0;
+    }
     details {
       background: var(--bg); border: 1px solid var(--border);
       border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
@@ -185,14 +211,14 @@
     <section id="viz" class="section-box">
       <h2>5. Interactive Chapter 7 Visualizations</h2>
       <p style="font-size: 0.93rem; color: var(--muted);">
-        Explore how the step horizon $n$ controls the bias–variance trade-off on the 19-State Random Walk and speeds up reward propagation in a Gridworld:
+        Explore how the step horizon $n$ controls the bias–variance trade-off on the 19-State Random Walk and speeds up reward propagation in a Gridworld, and read how each control works directly underneath:
       </p>
 
       <div class="sim-tabs">
-        <button class="sim-tab active" onclick="loadNstepSim(this, '../visualizations/nstep_random_walk.html', 'Example 7.1 (19-State Random Walk): Adjust n and α to watch value estimates converge and reproduce the U-shaped RMS Error vs. α curve.')">
+        <button class="sim-tab active" onclick="loadNstepSim(this, 'random_walk')">
           1. 19-State Random Walk: n-Step TD (Fig. 7.2)
         </button>
-        <button class="sim-tab" onclick="loadNstepSim(this, '../visualizations/nstep_gridworld_trace.html', 'Section 7.2 (n-Step Sarsa Propagation): Compare 1-step Sarsa vs. n-step Sarsa and watch how n steps of the trajectory update immediately on Episode 1.')">
+        <button class="sim-tab" onclick="loadNstepSim(this, 'gridworld')">
           2. n-Step Sarsa Gridworld Trace (Fig. 7.4)
         </button>
       </div>
@@ -201,9 +227,20 @@
         Example 7.1 (19-State Random Walk): Adjust n and α to watch value estimates converge and reproduce the U-shaped RMS Error vs. α curve.
       </p>
 
-      <iframe id="nstep-frame" class="viz-frame" src="../visualizations/nstep_random_walk.html" title="Interactive Chapter 7 n-Step Bootstrapping Visualization"></iframe>
+      <iframe id="nstep-frame" class="viz-frame" src="../visualizations/ch07_nstep_random_walk.html" title="Interactive Chapter 7 n-Step Bootstrapping Visualization"></iframe>
       <br />
-      <a id="nstep-full" class="btn" href="../visualizations/nstep_random_walk.html" target="_blank">Open Visualization Fullscreen</a>
+      <a id="nstep-full" class="btn" href="../visualizations/ch07_nstep_random_walk.html" target="_blank">Open Visualization Fullscreen</a>
+
+      <!-- Dynamic Detailed Analysis Box (Updates for each of the 2 visualizations) -->
+      <div id="nstep-analysis" class="output-analysis">
+        <h4>Detailed Analysis — 1. 19-State Random Walk: $n$-Step TD (Figure 7.2)</h4>
+        <ul>
+          <li><strong>What the Visualization Shows:</strong> A 19-state linear chain starting in the center (State 10) with terminal rewards $-1$ on the far left and $+1$ on the far right (true values ramp linearly from $-0.9$ to $+0.9$). It displays the learned state-value profile alongside the U-shaped <strong>RMS Error vs. Step-Size ($\alpha$)</strong> curves across multiple horizons $n$.</li>
+          <li><strong>How It Works &amp; What Happens When You Click:</strong> Adjusting the <em>Step Horizon ($n$)</em> and <em>Step-Size ($\alpha$)</em> sliders changes how many real rewards the agent accumulates before bootstrapping off $V(S_{t+n})$. Clicking <em>Step Episode</em> or <em>Run / Simulate</em> runs random walks using the $n$-step delay buffer ($\tau = t - n + 1$) and updates both the state-value line and the RMS error tracker live. Toggling or comparing curves for $n = 1$, $n = 4$, and large $n$ (MC) shows how increasing $n$ shifts the optimal $\alpha$ to the left while dropping the minimum error at intermediate $n$. Clicking <em>Reset</em> clears all estimates back to $0$.</li>
+          <li><strong>Observed Behavior:</strong> With $n = 1$ (TD(0)), terminal rewards creep inward only one state per episode, causing high early bias. With very large $n$ (approaching Monte Carlo), long random-walk variance makes the curve shoot upward unless $\alpha$ is kept tiny. Intermediate horizons (around <strong>$n = 4$</strong>) hit the deepest error trough, balancing fast credit assignment with low variance.</li>
+          <li><strong>Theoretical Link:</strong> Directly visualizes <strong>Example 7.1 (Figure 7.2)</strong> and the $n$-step return $G_{t:t+n} = \sum_{k=0}^{n-1}\gamma^k R_{t+k+1} + \gamma^n V_{t+n-1}(S_{t+n})$, confirming that the spectrum between TD(0) and Monte Carlo has an interior sweet spot.</li>
+        </ul>
+      </div>
     </section>
 
     <!-- 6. PYTHON IMPLEMENTATIONS & OUTPUTS -->
@@ -236,6 +273,19 @@
             <div>n = 1 (TD(0)) Best RMS : <span class="val">0.371</span> at alpha = 0.80</div>
             <div>n = 4 (Best)  Best RMS : <span class="val">0.292</span> at alpha = 0.40</div>
             <div>n = 512 (MC)  Best RMS : <span class="val">0.354</span> at alpha = 0.10</div>
+          </div>
+
+          <div class="output-analysis">
+            <h4>Detailed Analysis — Experiment 1 Python Output (19-State Random Walk, Figure 7.2)</h4>
+            <ul>
+              <li><strong>What the Output Shows:</strong> A family of U-shaped curves plotting average RMS error over the first 10 episodes (averaged across 100 independent runs) against step-size $\alpha \in [0, 1]$ for ten bootstrapping horizons from $n = 1$ up to $n = 512$. Clicking the plot opens it full size; clicking <em>View Input</em> displays the circular-buffer NumPy script.</li>
+              <li><strong>Observed Behavior:</strong>
+                <strong>$n = 1$ (TD(0))</strong> bottoms out at <strong>RMS $= 0.371$</strong> (requiring a large $\alpha = 0.80$) because one-step backups propagate terminal rewards too slowly across 19 states.
+                <strong>$n = 512$ (effectively Monte Carlo)</strong> improves slightly to <strong>RMS $= 0.354$</strong>, but only at a small step-size ($\alpha = 0.10$)—at larger $\alpha$, full-episode variance causes its error to spike sharply.
+                The intermediate horizon <strong>$n = 4$</strong> clearly wins with <strong>RMS $= 0.292$ at $\alpha = 0.40$</strong>, achieving both the lowest error and a wide, forgiving U-shaped basin.
+              </li>
+              <li><strong>Theoretical Link:</strong> Reproduces <strong>Figure 7.2 (Section 7.1)</strong> and empirically confirms the <strong>bias–variance trade-off of $n$-step bootstrapping</strong>: multi-step returns shrink bootstrapping bias at rate $\gamma^n$ (the Error Reduction Property), while truncating before episode end avoids Monte Carlo's variance explosion.</li>
+            </ul>
           </div>
         </div>
 
@@ -271,6 +321,15 @@
             <div>n-Step Tree Backup (sigma = 0.0) | Avg Return: <span class="val">-22.9</span></div>
             <div>n-Step Q(sigma = 0.5)            | Avg Return: <span class="val">-21.6</span></div>
           </div>
+
+          <div class="output-analysis">
+            <h4>Detailed Analysis — Experiment 2 Python Output ($n$-Step Sarsa vs. Tree Backup vs. $Q(\sigma)$)</h4>
+            <ul>
+              <li><strong>What the Output Shows:</strong> Learning curves (average return per episode over 200 episodes, averaged across 50 runs with $n = 4, \varepsilon = 0.1$) comparing three members of the $n$-step control family: pure sampling (<strong>$n$-Step Sarsa, $\sigma = 1.0$</strong>), pure expectation (<strong>$n$-Step Tree Backup, $\sigma = 0.0$</strong>), and their hybrid (<strong>$n$-Step $Q(\sigma = 0.5)$</strong>).</li>
+              <li><strong>Observed Behavior:</strong> All three multi-step methods accelerate early learning compared to $n = 1$, but their variance profiles separate cleanly: <strong>$n$-Step Sarsa ($\sigma = 1.0$)</strong> averages <strong>$-24.8$</strong> due to sampling noise across 4 exploratory steps; <strong>$n$-Step Tree Backup ($\sigma = 0.0$)</strong> improves to <strong>$-22.9$</strong> by taking expectations over untaken actions without importance sampling; and the hybrid <strong>$n$-Step $Q(\sigma = 0.5)$</strong> achieves the highest overall return at <strong>$-21.6$</strong>.</li>
+              <li><strong>Theoretical Link:</strong> Empirically validates <strong>Sections 7.5–7.6</strong>: blending sampling and expectation via $\sigma \in (0, 1)$ in $n$-step $Q(\sigma)$ captures the variance reduction of Tree Backup while preserving the deeper trajectory propagation of Sarsa—outperforming both extremes on the same gridworld task.</li>
+            </ul>
+          </div>
         </div>
 
         <div id="ch7-exp2-input" class="io-panel">
@@ -291,12 +350,45 @@
   <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
 
   <script>
-    function loadNstepSim(btn, url, desc) {
+    const NSTEP_SIM_DATA = {
+      random_walk: {
+        url: '../visualizations/ch07_nstep_random_walk.html',
+        desc: 'Example 7.1 (19-State Random Walk): Adjust n and α to watch value estimates converge and reproduce the U-shaped RMS Error vs. α curve.',
+        analysis: `
+          <h4>Detailed Analysis — 1. 19-State Random Walk: $n$-Step TD (Figure 7.2)</h4>
+          <ul>
+            <li><strong>What the Visualization Shows:</strong> A 19-state linear chain starting in the center (State 10) with terminal rewards $-1$ on the far left and $+1$ on the far right (true values ramp linearly from $-0.9$ to $+0.9$). It displays the learned state-value profile alongside the U-shaped <strong>RMS Error vs. Step-Size ($\\alpha$)</strong> curves across multiple horizons $n$.</li>
+            <li><strong>How It Works &amp; What Happens When You Click:</strong> Adjusting the <em>Step Horizon ($n$)</em> and <em>Step-Size ($\\alpha$)</em> sliders changes how many real rewards the agent accumulates before bootstrapping off $V(S_{t+n})$. Clicking <em>Step Episode</em> or <em>Run / Simulate</em> runs random walks using the $n$-step delay buffer ($\\tau = t - n + 1$) and updates both the state-value line and the RMS error tracker live. Toggling or comparing curves for $n = 1$, $n = 4$, and large $n$ (MC) shows how increasing $n$ shifts the optimal $\\alpha$ to the left while dropping the minimum error at intermediate $n$. Clicking <em>Reset</em> clears all estimates back to $0$.</li>
+            <li><strong>Observed Behavior:</strong> With $n = 1$ (TD(0)), terminal rewards creep inward only one state per episode, causing high early bias. With very large $n$ (approaching Monte Carlo), long random-walk variance makes the curve shoot upward unless $\\alpha$ is kept tiny. Intermediate horizons (around <strong>$n = 4$</strong>) hit the deepest error trough, balancing fast credit assignment with low variance.</li>
+            <li><strong>Theoretical Link:</strong> Directly visualizes <strong>Example 7.1 (Figure 7.2)</strong> and the $n$-step return $G_{t:t+n} = \\sum_{k=0}^{n-1}\\gamma^k R_{t+k+1} + \\gamma^n V_{t+n-1}(S_{t+n})$, confirming that the spectrum between TD(0) and Monte Carlo has an interior sweet spot.</li>
+          </ul>`
+      },
+      gridworld: {
+        url: '../visualizations/ch07_nstep_gridworld_trace.html',
+        desc: 'Section 7.2 (n-Step Sarsa Propagation): Compare 1-step Sarsa vs. n-step Sarsa and watch how n steps of the trajectory update immediately on Episode 1.',
+        analysis: `
+          <h4>Detailed Analysis — 2. $n$-Step Sarsa Gridworld Trace (Figure 7.4)</h4>
+          <ul>
+            <li><strong>What the Visualization Shows:</strong> A side-by-side (or toggleable) Gridworld comparing <strong>1-Step Sarsa</strong> against <strong>$n$-Step Sarsa</strong> on the exact same trajectory from Start to Goal, highlighting every state–action pair whose $Q(s, a)$ value changes when the agent reaches the goal.</li>
+            <li><strong>How It Works &amp; What Happens When You Click:</strong> Choosing a horizon slider or preset (e.g., $n = 1$, $n = 4$, $n = 10$) sets how many steps backward credit is assigned at once. Clicking <em>Run Episode 1</em> (or <em>Step</em>) traces the agent's path to the goal and immediately lights up the updated arrows along the path—watch how 1-step Sarsa updates only the single cell right next to the goal, whereas $n$-step Sarsa lights up an entire $n$-cell trail leading into the goal on the very first episode. Clicking <em>Next Episode</em> or <em>Reset</em> lets you compare how many fewer episodes $n$-step Sarsa needs to connect Start to Goal.</li>
+            <li><strong>Observed Behavior:</strong> Because all $Q$-values start at $0$, 1-step Sarsa requires at least $d$ episodes just for a goal $d$ steps away to send a single signal back to the start. Setting $n = 10$ propagates that reward 10 cells back in Episode 1 alone, cutting early training time dramatically.</li>
+            <li><strong>Theoretical Link:</strong> Directly reproduces the intuition of <strong>Figure 7.4 (Section 7.2)</strong>: $n$-step Sarsa ($Q_{t+n}(S_t, A_t) \\leftarrow Q_{t+n-1}(S_t, A_t) + \\alpha[G_{t:t+n} - Q_{t+n-1}(S_t, A_t)]$) dramatically accelerates credit assignment compared to one-step TD methods, setting the stage for Eligibility Traces in Chapter 12.</li>
+          </ul>`
+      }
+    };
+
+    function loadNstepSim(btn, key) {
+      const sim = NSTEP_SIM_DATA[key];
       document.querySelectorAll('.sim-tab').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      document.getElementById('nstep-frame').src = url;
-      document.getElementById('nstep-full').href = url;
-      document.getElementById('nstep-desc').innerText = desc;
+      document.getElementById('nstep-frame').src = sim.url;
+      document.getElementById('nstep-full').href = sim.url;
+      document.getElementById('nstep-desc').innerText = sim.desc;
+      const box = document.getElementById('nstep-analysis');
+      box.innerHTML = sim.analysis;
+      if (window.MathJax && window.MathJax.typesetPromise) {
+        window.MathJax.typesetPromise([box]);
+      }
     }
 
     function toggleIO(expId, mode, btn) {

@@ -71,6 +71,32 @@
     .io-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .io-panel { display: none; }
     .io-panel.active { display: block; }
+    .output-analysis {
+      background: #f8fafc;
+      border-left: 4px solid #2563eb;
+      border-radius: 0 8px 8px 0;
+      padding: 1rem 1.25rem;
+      margin: 1rem 0 0.5rem 0;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      color: #1e293b;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    .output-analysis h4 {
+      margin: 0 0 0.6rem 0;
+      font-size: 1.02rem;
+      color: #0f172a;
+    }
+    .output-analysis ul {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+    .output-analysis li {
+      margin-bottom: 0.55rem;
+    }
+    .output-analysis li:last-child {
+      margin-bottom: 0;
+    }
     details {
       background: var(--bg); border: 1px solid var(--border);
       border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
@@ -240,14 +266,14 @@
     <section id="viz" class="section-box">
       <h2>5. Interactive Chapter 8 Visualizations</h2>
       <p style="font-size: 0.93rem; color: var(--muted);">
-        Switch between the Dyna-Q / Dyna-Q+ Maze Lab and the step-by-step Monte Carlo Tree Search (MCTS) Explorer:
+        Switch between the Dyna-Q / Dyna-Q+ Maze Lab and the step-by-step Monte Carlo Tree Search (MCTS) Explorer, and read how each control works directly underneath:
       </p>
 
       <div class="sim-tabs">
-        <button class="sim-tab active" onclick="loadCh8Sim(this, '../visualizations/dyna_maze.html', 'Examples 8.1 & 8.2 (Dyna-Q / Dyna-Q+ Maze): Adjust planning steps n and toggle Standard, Blocking, and Shortcut mazes.')">
+        <button class="sim-tab active" onclick="loadCh8Sim(this, 'dyna_maze')">
           1. Dyna-Q / Dyna-Q+ Maze Lab (Figs. 8.2 &amp; 8.5)
         </button>
-        <button class="sim-tab" onclick="loadCh8Sim(this, '../visualizations/mcts_explorer.html', 'Section 8.11 (Interactive MCTS Tree): Step through Selection (UCB1), Expansion, Rollout Simulation, and Backpropagation live.')">
+        <button class="sim-tab" onclick="loadCh8Sim(this, 'mcts')">
           2. MCTS Tree Explorer (Sec. 8.11)
         </button>
       </div>
@@ -256,9 +282,20 @@
         Examples 8.1 &amp; 8.2 (Dyna-Q / Dyna-Q+ Maze): Adjust planning steps n and toggle Standard, Blocking, and Shortcut mazes.
       </p>
 
-      <iframe id="ch8-frame" class="viz-frame" src="../visualizations/dyna_maze.html" title="Interactive Chapter 8 Planning Visualization"></iframe>
+      <iframe id="ch8-frame" class="viz-frame" src="../visualizations/ch08_dyna_maze.html" title="Interactive Chapter 8 Planning Visualization"></iframe>
       <br />
-      <a id="ch8-full" class="btn" href="../visualizations/dyna_maze.html" target="_blank">Open Visualization Fullscreen</a>
+      <a id="ch8-full" class="btn" href="../visualizations/ch08_dyna_maze.html" target="_blank">Open Visualization Fullscreen</a>
+
+      <!-- Dynamic Detailed Analysis Box (Updates for each of the 2 visualizations) -->
+      <div id="ch8-analysis" class="output-analysis">
+        <h4>Detailed Analysis — 1. Dyna-Q / Dyna-Q+ Maze Lab (Figures 8.2 &amp; 8.5)</h4>
+        <ul>
+          <li><strong>What the Visualization Shows:</strong> A $6 \times 9$ grid maze displaying the agent's live position, wall obstacles, learned policy arrows, value shading, and a live learning curve tracking steps per episode (or cumulative reward) as real experience and simulated planning updates run together.</li>
+          <li><strong>How It Works &amp; What Happens When You Click:</strong> Dragging the <em>Planning Steps ($n$)</em> slider controls how many simulated model rollouts occur after every single real move—set $n = 0$ to watch slow model-free Q-learning, or raise it to $n = 50$ to watch policy arrows rapidly flood backward from the goal by Episode 2. Switching the <em>Maze Mode</em> between <em>Standard</em>, <em>Blocking</em>, and <em>Shortcut</em> alters the wall layout mid-run: in <em>Shortcut Maze</em>, toggling <em>Dyna-Q+</em> ($\kappa > 0$) adds the $\kappa\sqrt{\tau}$ exploration bonus to stale transitions so the agent actively re-tests old walls and discovers the newly opened shortcut. Clicking <em>Play / Step</em> runs the loop live, and <em>Reset</em> clears the Q-table and learned model.</li>
+          <li><strong>Observed Behavior:</strong> With $n = 0$, the agent needs dozens of real episodes to propagate the $+1$ goal reward back to the start. With $n = 50$, a single real visit to the goal lets the model replay transitions in memory and solve the entire maze in 2–3 episodes. When a shortcut opens mid-training, plain Dyna-Q stays stuck on the old long path, whereas Dyna-Q+ quickly switches to the shorter route.</li>
+          <li><strong>Theoretical Link:</strong> Directly illustrates <strong>Sections 8.2–8.3 (Figures 8.2 &amp; 8.5)</strong>: unifying direct RL and model-based background planning via Dyna-Q, and overcoming pessimistic model errors using Dyna-Q+'s planning bonus $r_{\text{plan}} = r + \kappa\sqrt{\tau}$.</li>
+        </ul>
+      </div>
     </section>
 
     <!-- 6. PYTHON IMPLEMENTATIONS & OUTPUTS -->
@@ -291,6 +328,15 @@
             <div>n = 0  (Q-Learning) | Ep 2 Steps: <span class="val">~750</span> | Reaches ~14 steps by Ep <span class="val">25</span></div>
             <div>n = 5  (Dyna-Q)     | Ep 2 Steps: <span class="val">~220</span> | Reaches ~14 steps by Ep <span class="val">5</span></div>
             <div>n = 50 (Dyna-Q)     | Ep 2 Steps: <span class="val">~42</span>  | Reaches ~14 steps by Ep <span class="val">3</span></div>
+          </div>
+
+          <div class="output-analysis">
+            <h4>Detailed Analysis — Experiment 1 Python Output (Dyna-Q on the $6 \times 9$ Maze, Figure 8.2)</h4>
+            <ul>
+              <li><strong>What the Output Shows:</strong> Learning curves plotting <strong>Steps per Episode</strong> over 50 episodes (averaged across 30 independent runs with $\alpha = 0.1, \gamma = 0.95, \varepsilon = 0.1$) for three planning budgets: pure model-free Q-learning ($n = 0$), modest planning ($n = 5$), and heavy planning ($n = 50$). Clicking the plot opens it full size; clicking <em>View Input</em> displays the NumPy implementation.</li>
+              <li><strong>Observed Behavior:</strong> All three agents perform identically on Episode 1 because the model is initially empty until the goal is found once. Starting on <strong>Episode 2</strong>, the planning advantage is dramatic: <strong>$n = 0$ (Q-Learning)</strong> still needs <strong>~750 steps</strong> and does not reach the optimal ~14-step path until <strong>Episode 25</strong>; <strong>$n = 5$</strong> slashes Episode 2 to <strong>~220 steps</strong> and converges by <strong>Episode 5</strong>; and <strong>$n = 50$</strong> drops Episode 2 all the way to <strong>~42 steps</strong>, hitting optimal ~14-step play by <strong>Episode 3</strong>.</li>
+              <li><strong>Theoretical Link:</strong> Reproduces <strong>Figure 8.2 (Section 8.2)</strong> and quantifies the core benefit of <strong>model-based sample efficiency</strong>: trading extra internal computation (replaying stored transitions $(S, A) \to (R, S')$) for drastically fewer real-world environment interactions.</li>
+            </ul>
           </div>
         </div>
 
@@ -325,6 +371,15 @@
             <div>1x (47 states)  | Dyna-Q: <span class="val">~1,200</span>  | Prioritized Sweeping: <span class="val">~310</span></div>
             <div>2x (188 states) | Dyna-Q: <span class="val">~7,800</span>  | Prioritized Sweeping: <span class="val">~1,150</span></div>
             <div>4x (752 states) | Dyna-Q: <span class="val">~48,500</span> | Prioritized Sweeping: <span class="val">~5,400</span></div>
+          </div>
+
+          <div class="output-analysis">
+            <h4>Detailed Analysis — Experiment 2 Python Output (Prioritized Sweeping vs. Dyna-Q, Example 8.4)</h4>
+            <ul>
+              <li><strong>What the Output Shows:</strong> A scaling comparison plotting the <strong>total number of backup updates required to find an optimal solution</strong> as the maze grid resolution grows from $1\times$ (47 states) to $2\times$ (188 states) and $4\times$ (752 states), contrasting uniform random planning (<strong>Dyna-Q</strong>) against TD-error-guided planning (<strong>Prioritized Sweeping</strong>).</li>
+              <li><strong>Observed Behavior:</strong> As the state space expands, the efficiency gap widens sharply: at <strong>$1\times$ (47 states)</strong>, Prioritized Sweeping needs <strong>~310 updates</strong> vs. Dyna-Q's <strong>~1,200</strong> (~3.9&times; faster); at <strong>$2\times$ (188 states)</strong>, it needs <strong>~1,150</strong> vs. <strong>~7,800</strong> (~6.8&times; faster); and at <strong>$4\times$ (752 states)</strong>, it solves the maze in <strong>~5,400 updates</strong> compared to Dyna-Q's <strong>~48,500</strong> (a <strong>~9&times; speedup</strong>).</li>
+              <li><strong>Theoretical Link:</strong> Directly confirms <strong>Section 8.4 (Example 8.4)</strong>: uniform Dyna-Q wastes the vast majority of its planning budget updating states whose TD error is still $0$. By maintaining a max-heap priority queue keyed by $P = |R + \gamma\max_a Q(S', a) - Q(S, A)|$ and working backward through predecessor states, Prioritized Sweeping focuses every single update along the expanding wavefront of meaningful value changes.</li>
+            </ul>
           </div>
         </div>
 
@@ -367,12 +422,45 @@
   <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
 
   <script>
-    function loadCh8Sim(btn, url, desc) {
+    const CH8_SIM_DATA = {
+      dyna_maze: {
+        url: '../visualizations/ch08_dyna_maze.html',
+        desc: 'Examples 8.1 & 8.2 (Dyna-Q / Dyna-Q+ Maze): Adjust planning steps n and toggle Standard, Blocking, and Shortcut mazes.',
+        analysis: `
+          <h4>Detailed Analysis — 1. Dyna-Q / Dyna-Q+ Maze Lab (Figures 8.2 &amp; 8.5)</h4>
+          <ul>
+            <li><strong>What the Visualization Shows:</strong> A $6 \\times 9$ grid maze displaying the agent's live position, wall obstacles, learned policy arrows, value shading, and a live learning curve tracking steps per episode (or cumulative reward) as real experience and simulated planning updates run together.</li>
+            <li><strong>How It Works &amp; What Happens When You Click:</strong> Dragging the <em>Planning Steps ($n$)</em> slider controls how many simulated model rollouts occur after every single real move—set $n = 0$ to watch slow model-free Q-learning, or raise it to $n = 50$ to watch policy arrows rapidly flood backward from the goal by Episode 2. Switching the <em>Maze Mode</em> between <em>Standard</em>, <em>Blocking</em>, and <em>Shortcut</em> alters the wall layout mid-run: in <em>Shortcut Maze</em>, toggling <em>Dyna-Q+</em> ($\\kappa > 0$) adds the $\\kappa\\sqrt{\\tau}$ exploration bonus to stale transitions so the agent actively re-tests old walls and discovers the newly opened shortcut. Clicking <em>Play / Step</em> runs the loop live, and <em>Reset</em> clears the Q-table and learned model.</li>
+            <li><strong>Observed Behavior:</strong> With $n = 0$, the agent needs dozens of real episodes to propagate the $+1$ goal reward back to the start. With $n = 50$, a single real visit to the goal lets the model replay transitions in memory and solve the entire maze in 2–3 episodes. When a shortcut opens mid-training, plain Dyna-Q stays stuck on the old long path, whereas Dyna-Q+ quickly switches to the shorter route.</li>
+            <li><strong>Theoretical Link:</strong> Directly illustrates <strong>Sections 8.2–8.3 (Figures 8.2 &amp; 8.5)</strong>: unifying direct RL and model-based background planning via Dyna-Q, and overcoming pessimistic model errors using Dyna-Q+'s planning bonus $r_{\\text{plan}} = r + \\kappa\\sqrt{\\tau}$.</li>
+          </ul>`
+      },
+      mcts: {
+        url: '../visualizations/ch08_mcts_explorer.html',
+        desc: 'Section 8.11 (Interactive MCTS Tree): Step through Selection (UCB1), Expansion, Rollout Simulation, and Backpropagation live.',
+        analysis: `
+          <h4>Detailed Analysis — 2. Interactive MCTS Tree Explorer (Section 8.11)</h4>
+          <ul>
+            <li><strong>What the Visualization Shows:</strong> A live, dynamically growing game/search tree rooted at the current state $S_t$, where each node displays its visit count $N(s)$, total or mean value $Q(s)$, and UCB1 selection score, along with phase indicators for <strong>Selection</strong>, <strong>Expansion</strong>, <strong>Simulation (Rollout)</strong>, and <strong>Backpropagation</strong>.</li>
+            <li><strong>How It Works &amp; What Happens When You Click:</strong> Clicking <em>Step Phase</em> (or <em>Next Iteration</em>) walks through one MCTS cycle in slow motion so you can watch the highlighted path descend via UCB1, sprout a new leaf node, run a random rollout to a terminal outcome, and propagate the updated win/return ratio back up to the root. Clicking <em>Run / +10 / +50 Iterations</em> rapidly expands the tree and shows how MCTS concentrates visits on high-value branches while pruning poor moves automatically. Adjusting the exploration constant $c$ (if provided) shifts the balance between exploring unvisited branches and deepening the best line, and <em>Reset</em> clears the tree back to the root node.</li>
+            <li><strong>Observed Behavior:</strong> Unlike breadth-first exhaustive search, the tree grows <em>asymmetrically</em>—promising lines get explored deeply while weak branches receive only a handful of visits. After dozens of iterations, the most-visited child of the root reliably identifies the strongest immediate action without ever needing to evaluate the entire state space.</li>
+            <li><strong>Theoretical Link:</strong> Directly visualizes <strong>Decision-Time Planning and Monte Carlo Tree Search (Sections 8.8 &amp; 8.11)</strong>: combining Upper-Confidence-Bound tree selection with Monte Carlo rollouts to focus compute solely on trajectories reachable from the current state $S_t$.</li>
+          </ul>`
+      }
+    };
+
+    function loadCh8Sim(btn, key) {
+      const sim = CH8_SIM_DATA[key];
       document.querySelectorAll('.sim-tab').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      document.getElementById('ch8-frame').src = url;
-      document.getElementById('ch8-full').href = url;
-      document.getElementById('ch8-desc').innerText = desc;
+      document.getElementById('ch8-frame').src = sim.url;
+      document.getElementById('ch8-full').href = sim.url;
+      document.getElementById('ch8-desc').innerText = sim.desc;
+      const box = document.getElementById('ch8-analysis');
+      box.innerHTML = sim.analysis;
+      if (window.MathJax && window.MathJax.typesetPromise) {
+        window.MathJax.typesetPromise([box]);
+      }
     }
 
     function toggleIO(expId, mode, btn) {

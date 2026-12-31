@@ -59,6 +59,32 @@
     .io-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .io-panel { display: none; }
     .io-panel.active { display: block; }
+    .output-analysis {
+      background: #f8fafc;
+      border-left: 4px solid #2563eb;
+      border-radius: 0 8px 8px 0;
+      padding: 1rem 1.25rem;
+      margin: 1rem 0 0.5rem 0;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      color: #1e293b;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    .output-analysis h4 {
+      margin: 0 0 0.6rem 0;
+      font-size: 1.02rem;
+      color: #0f172a;
+    }
+    .output-analysis ul {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+    .output-analysis li {
+      margin-bottom: 0.55rem;
+    }
+    .output-analysis li:last-child {
+      margin-bottom: 0;
+    }
     details {
       background: var(--bg); border: 1px solid var(--border);
       border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
@@ -195,12 +221,22 @@
     <section id="viz" class="section-box">
       <h2>5. Interactive Chapter 10 Visualization</h2>
       <p style="font-size: 0.93rem; color: var(--muted);">
-        <strong>Example 10.1 (Mountain Car):</strong> Watch tile-coded Episodic Semi-Gradient $n$-Step Sarsa learn to rock the underpowered car up the valley, adjust $n$ and $\alpha$, and inspect the live 2D cost-to-go heatmap $-\max_a \hat{q}(s, a, \mathbf{w})$.
+        <strong>Example 10.1 (Mountain Car):</strong> Watch tile-coded Episodic Semi-Gradient $n$-Step Sarsa learn to rock the underpowered car up the valley, adjust $n$ and $\alpha$, and inspect the live 2D cost-to-go heatmap $-\max_a \hat{q}(s, a, \mathbf{w})$:
       </p>
 
       <iframe class="viz-frame" src="../visualizations/ch10_mountain_car.html" title="Interactive Mountain Car Tile-Coded Sarsa Lab"></iframe>
       <br />
       <a class="btn" href="../visualizations/ch10_mountain_car.html" target="_blank">Open Visualization Fullscreen</a>
+
+      <div class="output-analysis">
+        <h4>Detailed Analysis — Interactive Mountain Car Tile-Coded Sarsa Lab (Example 10.1)</h4>
+        <ul>
+          <li><strong>What the Visualization Shows:</strong> A live physics simulation of the underpowered car in the sinusoidal valley ($x \in [-1.2, 0.5]$) paired with a real-time 2D <strong>cost-to-go heatmap</strong> ($-\max_a \hat{q}(x, \dot{x}, a, \mathbf{w})$) over continuous position $x$ and velocity $\dot{x}$, plus episode step counters showing how quickly the car reaches the flag at $x = 0.5$.</li>
+          <li><strong>How It Works &amp; What Happens When You Click:</strong> Clicking <em>Play / Train</em> (or batch buttons like <em>+10 / +50 Episodes</em>) runs Episodic Semi-Gradient $n$-Step Sarsa with Tile Coding directly in the browser—watch the car rock back and forth in the bottom of the valley early on, then suddenly discover the momentum swing needed to crest the right hill. Adjusting the <em>Step Horizon ($n$)</em> slider (e.g., comparing $n = 1$ vs. $n = 4$ or $n = 8$) and the <em>Step-Size ($\alpha$)</em> slider immediately changes how fast the cost-to-go spiral carves itself into the heatmap; setting $\alpha$ too large causes noisy value spikes, while larger $n$ propagates the goal back along the trajectory in far fewer episodes. Clicking <em>Reset</em> zeros all tile weights $\mathbf{w} = \mathbf{0}$ (which acts as optimistic initialization since all step rewards are $-1$) to watch learning from scratch.</li>
+          <li><strong>Observed Behavior:</strong> Because every step gives $-1$ reward and initial weights are $0$, the agent naturally explores unvisited $(x, \dot{x})$ regions without needing a high $\varepsilon$. Within a few dozen episodes, the heatmap forms a distinctive spiral valley: low cost-to-go along the momentum-building swing and high cost-to-go in the stalled center where the car must first reverse up the left slope.</li>
+          <li><strong>Theoretical Link:</strong> Directly visualizes <strong>Example 10.1 (Sections 10.1–10.2)</strong>: combining sparse linear <strong>Tile Coding</strong> with semi-gradient $n$-step Sarsa solves continuous-state control problems where tabular lookup tables cannot exist.</li>
+        </ul>
+      </div>
     </section>
 
     <!-- 6. PYTHON IMPLEMENTATIONS & OUTPUTS -->
@@ -232,6 +268,15 @@
             <div>Mountain Car (8 tilings, 500 episodes, 30 runs):</div>
             <div>n = 1 (1-Step Sarsa, alpha=0.5/8) | Final Avg Steps: <span class="val">~132</span></div>
             <div>n = 8 (8-Step Sarsa, alpha=0.3/8) | Final Avg Steps: <span class="val">~109</span> (faster convergence)</div>
+          </div>
+
+          <div class="output-analysis">
+            <h4>Detailed Analysis — Experiment 1 Python Output (Mountain Car, Figures 10.1–10.4)</h4>
+            <ul>
+              <li><strong>What the Output Shows:</strong> The learned 3D <strong>cost-to-go surface</strong> $-\max_a \hat{q}(x, \dot{x}, a, \mathbf{w})$ over continuous position and velocity, paired with learning curves plotting <strong>Steps per Episode</strong> over 500 episodes (averaged across 30 independent runs using 8 offset $8 \times 8$ tilings) for $n = 1$ vs. $n = 8$. Clicking the plot opens it full size; clicking <em>View Input</em> displays the NumPy code.</li>
+              <li><strong>Observed Behavior:</strong> Both agents drop rapidly from thousands of steps on Episode 1 to near-optimal momentum swings within the first 100 episodes. However, <strong>8-Step Sarsa ($\alpha = 0.3/8$)</strong> clearly dominates <strong>1-Step Sarsa ($\alpha = 0.5/8$)</strong>, converging faster early on and achieving a substantially shorter final path of <strong>~109 steps</strong> vs. <strong>~132 steps</strong>. In the 3D surface, the deep trough corresponds to high positive velocity near the right slope (short steps to goal), while the raised peak marks low-velocity states in the middle of the valley that require a full reverse-and-forward swing.</li>
+              <li><strong>Theoretical Link:</strong> Reproduces <strong>Figures 10.1–10.3 (Sections 10.1–10.2)</strong>: scaling the step-size inversely by the number of tilings ($\alpha / 8$) ensures stable linear SGD updates, and extending semi-gradient Sarsa to $n = 8$ steps propagates the goal signal across continuous state space much faster than single-step bootstrapping.</li>
+            </ul>
           </div>
         </div>
 
@@ -265,6 +310,15 @@
             <div>Access-Control Queuing (10 servers, 2,000,000 steps):</div>
             <div>Learned Average Reward Rate R_bar : <span class="val">~2.31</span></div>
             <div>Policy Thresholds: Priority 1 rejected when free servers &le; <span class="val">3</span> | Priority 8 always <span class="val">Accepted</span></div>
+          </div>
+
+          <div class="output-analysis">
+            <h4>Detailed Analysis — Experiment 2 Python Output (Access-Control Queuing, Figure 10.5)</h4>
+            <ul>
+              <li><strong>What the Output Shows:</strong> Two panels from a 2,000,000-step continuing run of Differential Semi-Gradient Sarsa ($\alpha = 0.01, \beta = 0.01, \varepsilon = 0.1$): (1) the learned binary <strong>Accept / Reject policy grid</strong> across number of free servers ($1\dots 10$) and incoming customer priority ($1, 2, 4, 8$), and (2) the learned <strong>differential value curves</strong> $\max_a \hat{q}(s, a, \mathbf{w})$ for each priority level.</li>
+              <li><strong>Observed Behavior:</strong> The agent converges to a steady average reward rate of <strong>$\bar{R} \approx 2.31$ per step</strong>. Rather than greedily accepting every paying customer, it discovers a smart capacity-reservation policy: <strong>Priority 1</strong> customers are <strong>rejected whenever $\le 3$ servers are free</strong> (and Priority 2 is rejected when only 1 server remains), saving scarce slots for lucrative arrivals, while <strong>Priority 8</strong> customers are <strong>always accepted</strong> whenever at least 1 server is free. Correspondingly, the differential value curves slope smoothly upward with free servers and sit near $0$ in the middle of the state space.</li>
+              <li><strong>Theoretical Link:</strong> Reproduces <strong>Figure 10.5 (Section 10.3)</strong> and demonstrates the power of the <strong>Average-Reward Setting</strong> without any discount factor $\gamma$: updating $\delta_t = R_{t+1} - \bar{R}_t + \hat{q}(S_{t+1}, A_{t+1}, \mathbf{w}) - \hat{q}(S_t, A_t, \mathbf{w})$ and $\bar{R} \leftarrow \bar{R} + \beta\delta_t$ directly optimizes long-run reward rate $r(\pi)$ in a true continuing MDP.</li>
+            </ul>
           </div>
         </div>
 

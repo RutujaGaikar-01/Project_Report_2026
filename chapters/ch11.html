@@ -67,6 +67,32 @@
     .io-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .io-panel { display: none; }
     .io-panel.active { display: block; }
+    .output-analysis {
+      background: #f8fafc;
+      border-left: 4px solid #2563eb;
+      border-radius: 0 8px 8px 0;
+      padding: 1rem 1.25rem;
+      margin: 1rem 0 0.5rem 0;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      color: #1e293b;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    .output-analysis h4 {
+      margin: 0 0 0.6rem 0;
+      font-size: 1.02rem;
+      color: #0f172a;
+    }
+    .output-analysis ul {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+    .output-analysis li {
+      margin-bottom: 0.55rem;
+    }
+    .output-analysis li:last-child {
+      margin-bottom: 0;
+    }
     details {
       background: var(--bg); border: 1px solid var(--border);
       border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
@@ -245,12 +271,22 @@
     <section id="viz" class="section-box">
       <h2>5. Interactive Chapter 11 Visualization</h2>
       <p style="font-size: 0.93rem; color: var(--muted);">
-        <strong>Baird's Counterexample Lab:</strong> Switch between <strong>Semi-Gradient TD(0)</strong>, <strong>Semi-Gradient DP</strong>, <strong>TDC (Gradient-TD)</strong>, and <strong>Emphatic-TD</strong> on the 7-state Star MDP to watch weights $w_1 \dots w_8$ diverge to $\infty$ or converge cleanly to $0$.
+        <strong>Baird's Counterexample Lab:</strong> Switch between <strong>Semi-Gradient TD(0)</strong>, <strong>Semi-Gradient DP</strong>, <strong>TDC (Gradient-TD)</strong>, and <strong>Emphatic-TD</strong> on the 7-state Star MDP to watch weights $w_1 \dots w_8$ diverge to $\infty$ or converge cleanly to $0$:
       </p>
 
       <iframe class="viz-frame" src="../visualizations/ch11_bairds_counterexample.html" title="Interactive Baird's Counterexample Lab"></iframe>
       <br />
       <a class="btn" href="../visualizations/ch11_bairds_counterexample.html" target="_blank">Open Visualization Fullscreen</a>
+
+      <div class="output-analysis">
+        <h4>Detailed Analysis — Interactive Baird's Counterexample Lab (Figures 11.2, 11.5 &amp; 11.6)</h4>
+        <ul>
+          <li><strong>What the Visualization Shows:</strong> The 7-state Star MDP (six upper states parameterized as $2w_i + w_8$ and one lower state parameterized as $w_7 + 2w_8$, all with $0$ rewards and $\gamma = 0.99$) paired with live trajectory plots of all 8 weights $w_1 \dots w_8$ and the error curves $\sqrt{\overline{\text{VE}}}$ and $\sqrt{\overline{\text{PBE}}}$ starting from $\mathbf{w}_0 = [1, 1, 1, 1, 1, 1, 10, 1]$.</li>
+          <li><strong>How It Works &amp; What Happens When You Click:</strong> Selecting an algorithm button (<em>Semi-Gradient TD(0)</em>, <em>Semi-Gradient DP</em>, <em>TDC / GTD(0)</em>, or <em>Emphatic-TD</em>) switches the weight-update rule running on the Star MDP. Clicking <em>Play / Step</em> advances the off-policy transitions (where behavior policy $b$ visits upper states $6/7$ of the time while target policy $\pi$ always goes to state 7) and plots every weight live. Adjusting the step-size sliders ($\alpha$, and $\beta$ for TDC) shows that even making $\alpha$ tiny cannot stop Semi-Gradient TD(0) or Semi-Gradient DP from exploding—it only slows the blow-up—whereas TDC and Emphatic-TD pull the errors steadily down toward $0$. Clicking <em>Reset</em> restores $\mathbf{w}_0 = [1,1,1,1,1,1,10,1]$ so you can compare methods side by side.</li>
+          <li><strong>Observed Behavior:</strong> Under <strong>Semi-Gradient TD(0)</strong> and <strong>Semi-Gradient DP</strong>, the shared weight $w_8$ (and consequently all upper-state weights $w_1 \dots w_6$) shoot exponentially upward toward $+\infty$, even though the exact solution $v_\pi(s) = 0$ is sitting right at $\mathbf{w} = \mathbf{0}$. Switching to <strong>TDC</strong> drives $\sqrt{\overline{\text{PBE}}}$ smoothly toward $0$ (with weights settling cleanly), and <strong>Emphatic-TD</strong> drives both $\sqrt{\overline{\text{VE}}}$ and the weight errors rapidly to $0$.</li>
+          <li><strong>Theoretical Link:</strong> Directly brings the <strong>Deadly Triad (Sections 11.2–11.3)</strong> to life: linear function approximation + bootstrapping + off-policy training breaks positive-definiteness of the TD update matrix $\mathbf{A}$, while true gradient descent on $\overline{\text{PBE}}$ (<strong>TDC</strong>, Sec. 11.7) and emphasis reweighting (<strong>Emphatic-TD</strong>, Sec. 11.8) restore guaranteed convergence.</li>
+        </ul>
+      </div>
     </section>
 
     <!-- 6. PYTHON IMPLEMENTATION & OUTPUT -->
@@ -282,6 +318,19 @@
             <div>Semi-Gradient TD(0) (alpha=0.01) | Max |w| at step 1000: <span class="val">&gt; 10^4 (DIVERGED)</span></div>
             <div>TDC / GTD(0) (alpha=0.005, beta=0.05) | sqrt(PBE): <span class="val">0.012 (CONVERGING)</span></div>
             <div>Expected Emphatic-TD (alpha=0.03)     | sqrt(VE) : <span class="val">0.008 (CONVERGED)</span></div>
+          </div>
+
+          <div class="output-analysis">
+            <h4>Detailed Analysis — Python Output (Baird's Counterexample, Figures 11.2, 11.5 &amp; 11.6)</h4>
+            <ul>
+              <li><strong>What the Output Shows:</strong> Multi-panel trajectories over 1,000 steps on Baird's 7-state Star MDP ($\gamma = 0.99$, initial weights $\mathbf{w}_0 = [1,1,1,1,1,1,10,1]$), comparing the 8 weight components $w_1 \dots w_8$ and the value/projected Bellman errors ($\sqrt{\overline{\text{VE}}}$, $\sqrt{\overline{\text{PBE}}}$) across <strong>Semi-Gradient TD(0)</strong>, <strong>TDC / GTD(0)</strong>, and <strong>Expected Emphatic-TD</strong>. Clicking the plot opens it full size; clicking <em>View Input</em> displays the NumPy code.</li>
+              <li><strong>Observed Behavior:</strong>
+                <strong>Semi-Gradient TD(0) ($\alpha = 0.01$)</strong> suffers catastrophic instability—its weights grow without bound to <strong>$\max |w| &gt; 10^4$</strong> by step 1,000 because every off-policy update pushes the shared weight $w_8$ upward and amplifies the bootstrapped target $w_7 + 2w_8$.
+                <strong>TDC / GTD(0) ($\alpha = 0.005, \beta = 0.05$)</strong> stays completely stable, driving <strong>$\sqrt{\overline{\text{PBE}}}$ down to $0.012$</strong> (with steady, slower asymptotic convergence to the exact zero-value manifold).
+                <strong>Expected Emphatic-TD ($\alpha = 0.03$)</strong> converges fastest and cleanest, collapsing <strong>$\sqrt{\overline{\text{VE}}}$ to $0.008$</strong> within 1,000 steps.
+              </li>
+              <li><strong>Theoretical Link:</strong> Directly reproduces <strong>Figures 11.2, 11.5, and 11.6 (Sections 11.2, 11.7 &amp; 11.8)</strong>. It proves empirically that divergence is not a bug of sampling noise (even exact Semi-Gradient DP diverges), and confirms the two mathematical remedies: minimizing the learnable <strong>Projected Bellman Error ($\overline{\text{PBE}}$)</strong> via two-timescale Gradient-TD, or reweighting updates with the emphasis recursion $M_t = \gamma \rho_{t-1} M_{t-1} + I_t$ to restore positive-definiteness of the key matrix $\mathbf{A}$.</li>
+            </ul>
           </div>
         </div>
 

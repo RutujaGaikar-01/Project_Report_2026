@@ -36,9 +36,35 @@
     .mini-card h3 { font-size: 1.02rem; color: var(--p3); margin-bottom: 0.35rem; }
     .svg-box {
       background: #ffffff; border: 1px solid var(--border); border-radius: 10px;
-      padding: 1.1rem; margin: 1.1rem 0; text-align: center; overflow-x: auto;
+      padding: 1.1rem; margin: 1.1rem 0 0.75rem 0; text-align: center; overflow-x: auto;
     }
     .svg-caption { font-size: 0.85rem; color: var(--muted); margin-top: 0.45rem; }
+    .output-analysis {
+      background: #f8fafc;
+      border-left: 4px solid var(--p3);
+      border-radius: 0 8px 8px 0;
+      padding: 1rem 1.25rem;
+      margin: 0.75rem 0 1.25rem 0;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      color: #1e293b;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    .output-analysis h4 {
+      margin: 0 0 0.6rem 0;
+      font-size: 1.02rem;
+      color: #0f172a;
+    }
+    .output-analysis ul {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+    .output-analysis li {
+      margin-bottom: 0.55rem;
+    }
+    .output-analysis li:last-child {
+      margin-bottom: 0;
+    }
     ul, ol { margin-left: 1.25rem; margin-top: 0.4rem; }
     li { margin-bottom: 0.35rem; }
   </style>
@@ -174,6 +200,15 @@
           <strong>Taming the Deadly Triad in Practice:</strong> DQN stabilized off-policy nonlinear Q-learning using <em>Experience Replay</em> (random mini-batches break temporal correlations) and a periodically frozen <em>Target Network</em> $\mathbf{w}^-$ (stops the TD target from moving every step).
         </div>
       </div>
+
+      <div class="output-analysis">
+        <h4>Detailed Analysis — DQN Architecture &amp; Stabilization Pipeline</h4>
+        <ul>
+          <li><strong>What the Diagram Shows:</strong> The end-to-end Deep Q-Network dataflow—from raw stacked Atari pixel frames ($4 \times 84 \times 84$, allowing the network to perceive velocity and direction) through the <strong>Online CNN</strong> $Q(s, a; \mathbf{w})$, splitting into two parallel stabilization mechanisms (<strong>Experience Replay</strong> and the frozen <strong>Target Network $\mathbf{w}^-$</strong>) before converging at the <strong>SGD Update</strong>.</li>
+          <li><strong>Step-by-Step Mechanism:</strong> Naive neural Q-learning diverges rapidly because consecutive game frames are tightly correlated and every weight update shifts the TD target $R + \gamma\max_{a'} Q(S', a'; \mathbf{w})$ at the same time. In DQN, transitions $(S_t, A_t, R_{t+1}, S_{t+1})$ are stored in the <em>Experience Replay</em> buffer and sampled as random mini-batches (restoring approximate i.i.d. supervised-learning data and reusing each transition multiple times). Simultaneously, the <em>Target Network</em> holds a frozen copy $\mathbf{w}^-$ updated only every $C$ steps so the TD target $R_{t+1} + \gamma \max_{a'} Q(S_{t+1}, a'; \mathbf{w}^-)$ stays stationary during SGD updates.</li>
+          <li><strong>Theoretical Link:</strong> Directly connects <strong>Section 16.5</strong> back to <strong>Chapter 11's Deadly Triad</strong> (nonlinear function approximation + bootstrapping + off-policy Q-learning) and <strong>Chapter 8's Dyna-Q replay</strong>: while DQN does not eliminate theoretical divergence guarantees completely, Experience Replay and Target Networks make deep off-policy TD stable enough to achieve human-level control directly from pixels.</li>
+        </ul>
+      </div>
     </section>
 
     <!-- 16.6 MASTERING THE GAME OF GO: ALPHAGO & ALPHAGO ZERO -->
@@ -219,6 +254,15 @@
           <path d="M 579 110 C 579 144, 102 144, 102 112" fill="none" stroke="#5b21b6" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#arr16b)" />
           <text x="342" y="136" text-anchor="middle" font-size="11" font-weight="700" fill="#5b21b6">Train f_&theta; to predict (&pi;, z) &rarr; Generalized Policy Iteration (GPI)</text>
         </svg>
+      </div>
+
+      <div class="output-analysis">
+        <h4>Detailed Analysis — AlphaGo Zero Self-Play MCTS Loop</h4>
+        <ul>
+          <li><strong>What the Diagram Shows:</strong> The closed self-improvement cycle of <strong>AlphaGo Zero</strong>, linking a single dual-headed residual neural network $f_{\boldsymbol{\theta}}(s) = (\mathbf{p}, v)$, a decision-time <strong>MCTS Search (PUCT)</strong> engine, and <strong>Self-Play Game</strong> generation—with a dashed feedback loop continuously retraining the network on its own improved search results.</li>
+          <li><strong>Step-by-Step Mechanism:</strong> At each board position $s$, the <em>Dual ResNet</em> predicts an intuitive prior move distribution $\mathbf{p}$ and a win-probability scalar $v$. <em>MCTS</em> uses $\mathbf{p}$ to focus tree exploration on promising moves and $v$ to evaluate leaf positions directly (eliminating noisy random rollouts), producing a much stronger improved policy $\boldsymbol{\pi}$ from the root visit counts. The agent plays moves sampled from $\boldsymbol{\pi}$ until the game ends with final outcome $z \in \{-1, +1\}$, storing training triples $(s, \boldsymbol{\pi}, z)$. Finally, the feedback loop trains $f_{\boldsymbol{\theta}}$ via gradient descent to minimize $(z - v)^2 - \boldsymbol{\pi}^\top \log \mathbf{p}$—making the raw network's intuition match the deeper MCTS lookahead.</li>
+          <li><strong>Theoretical Link:</strong> This is a textbook realization of <strong>Generalized Policy Iteration (Chapter 4, Section 4.6)</strong> fused with <strong>Monte Carlo Tree Search (Chapter 8, Section 8.11)</strong>: MCTS serves as the <em>Policy Improvement</em> operator ($\mathbf{p} \to \boldsymbol{\pi}$) and neural network training serves as the <em>Policy Evaluation &amp; Distillation</em> step, bootstrapping superhuman Go strategy from random weights with zero human games.</li>
+        </ul>
       </div>
     </section>
 

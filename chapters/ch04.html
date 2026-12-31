@@ -67,6 +67,32 @@
     .io-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .io-panel { display: none; }
     .io-panel.active { display: block; }
+    .output-analysis {
+      background: #f8fafc;
+      border-left: 4px solid #2563eb;
+      border-radius: 0 8px 8px 0;
+      padding: 1rem 1.25rem;
+      margin: 1rem 0 0.5rem 0;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      color: #1e293b;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    .output-analysis h4 {
+      margin: 0 0 0.6rem 0;
+      font-size: 1.02rem;
+      color: #0f172a;
+    }
+    .output-analysis ul {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+    .output-analysis li {
+      margin-bottom: 0.55rem;
+    }
+    .output-analysis li:last-child {
+      margin-bottom: 0;
+    }
     details {
       background: var(--bg); border: 1px solid var(--border);
       border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
@@ -176,14 +202,14 @@
     <section id="viz" class="section-box">
       <h2>4. Interactive Chapter 4 Visualizations</h2>
       <p style="font-size: 0.93rem; color: var(--muted);">
-        Switch between Iterative Policy Evaluation on the 4×4 Gridworld (Example 4.1) and Value Iteration on the Gambler's Problem (Example 4.3):
+        Switch between Iterative Policy Evaluation on the 4×4 Gridworld (Example 4.1) and Value Iteration on the Gambler's Problem (Example 4.3), and read how each control works directly underneath:
       </p>
 
       <div class="sim-tabs">
-        <button class="sim-tab active" onclick="loadDpSim(this, '../visualizations/dp_4x4_gridworld.html', 'Example 4.1 (4×4 Gridworld): Step sweep-by-sweep (k = 0, 1, 2, 3, ..., ∞) and watch the greedy policy lock onto the optimal path by k = 3.')">
+        <button class="sim-tab active" onclick="loadDpSim(this, 'grid4x4')">
           1. 4×4 Gridworld Policy Evaluation (Fig. 4.1)
         </button>
-        <button class="sim-tab" onclick="loadDpSim(this, '../visualizations/gambler.html', 'Example 4.3 (Gambler\'s Problem, p_h = 0.4): Run Value Iteration to watch the value curve converge and reveal the fractal optimal stake policy.')">
+        <button class="sim-tab" onclick="loadDpSim(this, 'gambler')">
           2. Gambler's Problem Value Iteration (Fig. 4.3)
         </button>
       </div>
@@ -192,9 +218,20 @@
         Example 4.1 (4×4 Gridworld): Step sweep-by-sweep (k = 0, 1, 2, 3, ..., ∞) and watch the greedy policy lock onto the optimal path by k = 3.
       </p>
 
-      <iframe id="dp-frame" class="viz-frame" src="../visualizations/dp_4x4_gridworld.html" title="Interactive Chapter 4 DP Visualization"></iframe>
+      <iframe id="dp-frame" class="viz-frame" src="../visualizations/ch04_dp_4x4_gridworld.html" title="Interactive Chapter 4 DP Visualization"></iframe>
       <br />
-      <a id="dp-full" class="btn" href="../visualizations/dp_4x4_gridworld.html" target="_blank">Open Visualization Fullscreen</a>
+      <a id="dp-full" class="btn" href="../visualizations/ch04_dp_4x4_gridworld.html" target="_blank">Open Visualization Fullscreen</a>
+
+      <!-- Dynamic Detailed Analysis Box (Updates for each of the 2 visualizations) -->
+      <div id="dp-analysis" class="output-analysis">
+        <h4>Detailed Analysis — 1. 4×4 Gridworld Iterative Policy Evaluation (Figure 4.1)</h4>
+        <ul>
+          <li><strong>What the Visualization Shows:</strong> The 16-cell undiscounted ($\gamma = 1$) Gridworld with shaded terminal corners at top-left and bottom-right ($V = 0$) and $-1$ reward on every step. Each cell displays its current estimated value $v_k(s)$ under the equiprobable random policy alongside the greedy policy arrows derived from $v_k$.</li>
+          <li><strong>How It Works &amp; What Happens When You Click:</strong> Clicking <em>Step / Next Sweep ($k+1$)</em> performs one full Bellman expectation sweep across all 14 non-terminal states, updating every cell from the average of its four neighbors and updating the max-change metric $\Delta$. Clicking <em>Run to Convergence ($k \to \infty$)</em> iterates automatically until $\Delta < \theta$, while toggling <em>In-Place vs. Two-Array</em> lets you compare how fast fresh updates propagate across the grid. Clicking <em>Reset</em> sets all values back to $v_0(s) = 0$.</li>
+          <li><strong>Observed Behavior:</strong> At $k = 1$, every non-terminal cell drops to $-1.0$; by $k = 2$, cells adjacent to a terminal stay at $-1.75$ while interior cells drop to $-2.0$. Crucially, by just <strong>$k = 3$</strong>, the greedy arrows already match the <em>globally optimal shortest-path policy</em>—even though the numerical values $v_k$ still need dozens more sweeps to converge to $-14, -20, -22$.</li>
+          <li><strong>Theoretical Link:</strong> This directly illustrates <strong>Example 4.1</strong> and the core insight behind <strong>Generalized Policy Iteration (Section 4.6)</strong> and <strong>Value Iteration (Section 4.4)</strong>: you do not need to wait for policy evaluation to fully converge before improving the policy—truncated sweeps yield optimal actions far sooner.</li>
+        </ul>
+      </div>
     </section>
 
     <!-- 5. PYTHON IMPLEMENTATIONS & OUTPUTS -->
@@ -226,6 +263,15 @@
             <div>Policy Iteration converged in <span class="val">4</span> iterations (theta = 1e-4, gamma = 0.9)</div>
             <div>Optimal Value Range: V(0,0) = <span class="val">421.3</span> | V(20,20) = <span class="val">612.5</span></div>
             <div>Max Overnight Transfer at (20, 0): <span class="val">+5 cars</span> (Loc 1 -&gt; Loc 2)</div>
+          </div>
+
+          <div class="output-analysis">
+            <h4>Detailed Analysis — Experiment 1 Python Output (Jack's Car Rental, Example 4.2 &amp; Ex. 4.7)</h4>
+            <ul>
+              <li><strong>What the Output Shows:</strong> Contour maps of the evolving overnight car-transfer policies $\pi_0 \to \pi_*$ across the $21 \times 21$ inventory grid (cars at Location 1 vs. Location 2, with positive numbers moving cars Loc 1 $\to$ Loc 2 and negative numbers moving Loc 2 $\to$ Loc 1) alongside the converged optimal value surface $v_*(s)$. Clicking the plot opens it full size; clicking <em>View Input</em> displays the NumPy implementation.</li>
+              <li><strong>Observed Behavior:</strong> Starting from the naive "never move cars" policy ($\pi_0 = 0$), Policy Iteration converges to the exact global optimum in just <strong>4 iterations</strong> ($\theta = 10^{-4}, \gamma = 0.9$). The optimal long-term expected profit rises smoothly from <strong>$V(0,0) = 421.3$</strong> (empty lots) to <strong>$V(20,20) = 612.5$</strong> (full lots), with a maximum transfer of <strong>$+5$ cars</strong> at state $(20, 0)$ to exploit Location 2's higher rental demand ($\lambda=4$) while avoiding the $\$4$ overflow parking penalty above 10 cars.</li>
+              <li><strong>Theoretical Link:</strong> This demonstrates <strong>Policy Iteration (Section 4.3)</strong> on a realistic stochastic MDP with $441$ states and Poisson transition probabilities. Even though there are $11^{441}$ possible deterministic policies, alternating Bellman policy evaluation with greedy improvement via the <strong>Policy Improvement Theorem</strong> finds the exact optimal policy in only 4 cycles—and handles non-linear business rules (free employee shuttle and parking fees) effortlessly.</li>
+            </ul>
           </div>
         </div>
 
@@ -260,6 +306,17 @@
             <div>Capital $25 -&gt; V*(25) = <span class="val">0.1600</span> | Optimal Stake = <span class="val">$25</span></div>
             <div>Capital $50 -&gt; V*(50) = <span class="val">0.4000</span> | Optimal Stake = <span class="val">$50</span></div>
             <div>Capital $75 -&gt; V*(75) = <span class="val">0.6400</span> | Optimal Stake = <span class="val">$25</span></div>
+          </div>
+
+          <div class="output-analysis">
+            <h4>Detailed Analysis — Experiment 2 Python Output (Gambler's Problem, Example 4.3 &amp; Ex. 4.9)</h4>
+            <ul>
+              <li><strong>What the Output Shows:</strong> Two stacked plots for the $\$100$-goal coin-flipping game with unfavorable odds ($p_h = 0.40$): the top panel shows how the estimated win probability $V_k(s)$ converges across Value Iteration sweeps ($V_1, V_2, V_3, \dots, V_{32}$), and the bottom panel plots the resulting optimal stake $\pi_*(s)$ for every capital level $s \in \{1, \dots, 99\}$.</li>
+              <li><strong>Observed Behavior:</strong> Value Iteration converges to $\theta = 10^{-9}$ in <strong>32 sweeps</strong>. Because the coin is biased against the gambler ($p_h < 0.5$), making many small bets guarantees slow ruin; instead, the optimal strategy is bold and self-similar (fractal). At <strong>$\$50$</strong>, the optimal stake is the full <strong>$\$50$</strong> (win probability <strong>$V^*(50) = 0.4000$</strong>); at <strong>$\$25$</strong>, bet <strong>$\$25$</strong> to reach $\$50$ (<strong>$V^*(25) = 0.4^2 = 0.1600$</strong>); at <strong>$\$75$</strong>, bet <strong>$\$25$</strong> to reach $\$100$ or fall back to $\$50$ (<strong>$V^*(75) = 0.4(1) + 0.6(0.4) = 0.6400$</strong>).</li>
+              <li><strong>Theoretical Link:</strong> This reproduces <strong>Figure 4.3</strong> via <strong>Value Iteration (Section 4.4)</strong>:
+                $$v_{k+1}(s) = \max_{a \in \{1,\dots,\min(s,100-s)\}} \big[p_h v_k(s+a) + (1-p_h) v_k(s-a)\big]$$
+                It also highlights a famous numerical detail: because multiple stakes tie for the exact same optimal value, tiny floating-point rounding differences create multiple valid optimal policies unless tie-breaking is rounded cleanly.</li>
+            </ul>
           </div>
         </div>
 
@@ -316,12 +373,45 @@
   <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
 
   <script>
-    function loadDpSim(btn, url, desc) {
+    const DP_SIM_DATA = {
+      grid4x4: {
+        url: '../visualizations/ch04_dp_4x4_gridworld.html',
+        desc: 'Example 4.1 (4×4 Gridworld): Step sweep-by-sweep (k = 0, 1, 2, 3, ..., ∞) and watch the greedy policy lock onto the optimal path by k = 3.',
+        analysis: `
+          <h4>Detailed Analysis — 1. 4×4 Gridworld Iterative Policy Evaluation (Figure 4.1)</h4>
+          <ul>
+            <li><strong>What the Visualization Shows:</strong> The 16-cell undiscounted ($\\gamma = 1$) Gridworld with shaded terminal corners at top-left and bottom-right ($V = 0$) and $-1$ reward on every step. Each cell displays its current estimated value $v_k(s)$ under the equiprobable random policy alongside the greedy policy arrows derived from $v_k$.</li>
+            <li><strong>How It Works &amp; What Happens When You Click:</strong> Clicking <em>Step / Next Sweep ($k+1$)</em> performs one full Bellman expectation sweep across all 14 non-terminal states, updating every cell from the average of its four neighbors and updating the max-change metric $\\Delta$. Clicking <em>Run to Convergence ($k \\to \\infty$)</em> iterates automatically until $\\Delta < \\theta$, while toggling <em>In-Place vs. Two-Array</em> lets you compare how fast fresh updates propagate across the grid. Clicking <em>Reset</em> sets all values back to $v_0(s) = 0$.</li>
+            <li><strong>Observed Behavior:</strong> At $k = 1$, every non-terminal cell drops to $-1.0$; by $k = 2$, cells adjacent to a terminal stay at $-1.75$ while interior cells drop to $-2.0$. Crucially, by just <strong>$k = 3$</strong>, the greedy arrows already match the <em>globally optimal shortest-path policy</em>—even though the numerical values $v_k$ still need dozens more sweeps to converge to $-14, -20, -22$.</li>
+            <li><strong>Theoretical Link:</strong> This directly illustrates <strong>Example 4.1</strong> and the core insight behind <strong>Generalized Policy Iteration (Section 4.6)</strong> and <strong>Value Iteration (Section 4.4)</strong>: you do not need to wait for policy evaluation to fully converge before improving the policy—truncated sweeps yield optimal actions far sooner.</li>
+          </ul>`
+      },
+      gambler: {
+        url: '../visualizations/ch04_gambler.html',
+        desc: "Example 4.3 (Gambler's Problem, p_h = 0.4): Run Value Iteration to watch the value curve converge and reveal the fractal optimal stake policy.",
+        analysis: `
+          <h4>Detailed Analysis — 2. Gambler's Problem Value Iteration (Figure 4.3)</h4>
+          <ul>
+            <li><strong>What the Visualization Shows:</strong> Two synchronized charts for capital levels $s \\in \\{1, \\dots, 99\\}$ toward a $\\$100$ goal: the <strong>Value Function $V(s)$</strong> (probability of reaching $\\$100$ before going broke) and the <strong>Optimal Stake Policy $\\pi_*(s)$</strong> (how much to bet at each capital level).</li>
+            <li><strong>How It Works &amp; What Happens When You Click:</strong> Clicking <em>Step Sweep</em> runs one Value Iteration backup across all 99 capital states so you can watch the sharp peaks emerge at $\\$50$, then $\\$25$ and $\\$75$, then $\\$12.5, \\$37.5$, etc. Clicking <em>Run / Converge</em> iterates until the value curve stabilizes. Dragging the <em>Heads Probability ($p_h$)</em> slider dramatically transforms the strategy: below $0.5$ (unfair coin), the policy becomes bold and fractal (betting everything at $\\$50$); above $0.5$ (favorable coin, e.g., $p_h = 0.55$), the optimal strategy flips completely to betting just $\\$1$ at a time to let the Law of Large Numbers guarantee a win.</li>
+            <li><strong>Observed Behavior:</strong> At $p_h = 0.4$, the optimal policy forms distinct triangular spikes peaking at $s = 50$ (stake $\\$50$), $s = 25, 75$ (stake $\\$25$), and $s = 12, 37, 62, 87$, because minimizing the number of coin flips maximizes the chance of beating rigged odds.</li>
+            <li><strong>Theoretical Link:</strong> Directly illustrates <strong>Example 4.3</strong> and <strong>Value Iteration (Section 4.4)</strong>—combining policy evaluation and greedy improvement into a single backup $v_{k+1}(s) = \\max_a [p_h v_k(s+a) + (1-p_h)v_k(s-a)]$.</li>
+          </ul>`
+      }
+    };
+
+    function loadDpSim(btn, key) {
+      const sim = DP_SIM_DATA[key];
       document.querySelectorAll('.sim-tab').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      document.getElementById('dp-frame').src = url;
-      document.getElementById('dp-full').href = url;
-      document.getElementById('dp-desc').innerText = desc;
+      document.getElementById('dp-frame').src = sim.url;
+      document.getElementById('dp-full').href = sim.url;
+      document.getElementById('dp-desc').innerText = sim.desc;
+      const box = document.getElementById('dp-analysis');
+      box.innerHTML = sim.analysis;
+      if (window.MathJax && window.MathJax.typesetPromise) {
+        window.MathJax.typesetPromise([box]);
+      }
     }
 
     function toggleIO(expId, mode, btn) {

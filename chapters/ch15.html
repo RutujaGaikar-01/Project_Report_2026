@@ -39,9 +39,35 @@
     .mini-card h3 { font-size: 1.03rem; color: var(--p3); margin-bottom: 0.35rem; }
     .svg-box {
       background: #ffffff; border: 1px solid var(--border); border-radius: 10px;
-      padding: 1.1rem; margin: 1.1rem 0; text-align: center; overflow-x: auto;
+      padding: 1.1rem; margin: 1.1rem 0 0.75rem 0; text-align: center; overflow-x: auto;
     }
     .svg-caption { font-size: 0.85rem; color: var(--muted); margin-top: 0.45rem; }
+    .output-analysis {
+      background: #f8fafc;
+      border-left: 4px solid var(--p3);
+      border-radius: 0 8px 8px 0;
+      padding: 1rem 1.25rem;
+      margin: 0.75rem 0 1.25rem 0;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      color: #1e293b;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    .output-analysis h4 {
+      margin: 0 0 0.6rem 0;
+      font-size: 1.02rem;
+      color: #0f172a;
+    }
+    .output-analysis ul {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+    .output-analysis li {
+      margin-bottom: 0.55rem;
+    }
+    .output-analysis li:last-child {
+      margin-bottom: 0;
+    }
     details {
       background: var(--bg); border: 1px solid var(--border);
       border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
@@ -140,6 +166,15 @@
         </div>
       </div>
 
+      <div class="output-analysis">
+        <h4>Detailed Analysis — Schultz Dopamine Firing Trace vs. TD Error ($\delta_t$)</h4>
+        <ul>
+          <li><strong>What the Diagram Shows:</strong> Three time-aligned neural firing traces of midbrain dopamine neurons across two critical timestamps—the predictive <strong>Cue (CS)</strong> and the expected <strong>Reward Time (US)</strong>—comparing baseline activity before learning, after learning, and when a predicted reward is withheld.</li>
+          <li><strong>Step-by-Step Mechanism:</strong> In <em>Panel 1 (Unexpected Reward)</em>, the animal has no prior expectation ($\hat{v}(S_t) = 0$), so receiving juice produces a sudden positive surprise ($\delta_t = R_{t+1} > 0$) and a sharp dopamine burst right at the US. In <em>Panel 2 (Predicted Reward)</em>, once the Cue (CS) reliably predicts the juice, the value jumps at the cue itself ($\gamma \hat{v}(S_{\text{CS}}) > 0$), shifting the burst backward to the CS; when the juice actually arrives, $R_{t+1} - \hat{v}(S_t) \approx 0$, so firing stays completely flat at baseline. In <em>Panel 3 (Reward Omitted)</em>, the CS still triggers a positive burst, but when the expected juice fails to appear at the US timestamp ($R_{t+1} = 0$ while $\hat{v}(S_t) > 0$), the TD error turns negative ($\delta_t < 0$) and dopamine firing visibly dips below baseline.</li>
+          <li><strong>Theoretical Link:</strong> This three-panel signature is the centerpiece evidence for the <strong>Reward Prediction Error Hypothesis (Sections 15.3–15.4)</strong>: midbrain dopamine neurons do not encode raw reward $R_t$—they encode the exact <strong>TD error</strong> $\delta_t = R_{t+1} + \gamma \hat{v}(S_{t+1}, \mathbf{w}) - \hat{v}(S_t, \mathbf{w})$ derived in Chapter 6.</li>
+        </ul>
+      </div>
+
       <ul>
         <li><strong>Causal Proof via Optogenetics (Sec. 15.5):</strong> Steinberg et al. (2013) used light-sensitive channels to artificially trigger dopamine bursts during a <em>blocking</em> experiment (where $\delta_t$ would normally be $0$). Artificially injecting $\delta_t > 0$ unblocked learning—proving dopamine <em>causally</em> drives reinforcement learning.</li>
         <li><strong>Biological Nuances (Sec. 15.6):</strong> Because firing rates cannot go below zero, negative TD errors ($\delta_t < 0$) have a smaller dynamic range than positive bursts (encoded via the <em>duration</em> of the pause rather than depth).</li>
@@ -220,6 +255,15 @@
         <div class="svg-caption">
           <strong>Basal Ganglia Actor–Critic Circuit (Sec. 15.7):</strong> Cortical state signals feed both the Ventral Striatum (Critic) and Dorsal Striatum (Actor); VTA/SNc dopamine neurons broadcast the TD error $\delta_t$ back to update both pathways simultaneously.
         </div>
+      </div>
+
+      <div class="output-analysis">
+        <h4>Detailed Analysis — Basal Ganglia Neural Actor–Critic Circuit</h4>
+        <ul>
+          <li><strong>What the Diagram Shows:</strong> An anatomical wiring map translating Chapter 13's mathematical Actor–Critic loop into five interacting brain regions: the <strong>Cerebral Cortex</strong> (state features $\mathbf{x}(S_t)$), <strong>Dorsal Striatum</strong> (Actor $\pi$), <strong>Ventral Striatum</strong> (Critic $\hat{v}$), <strong>Thalamus &amp; Motor</strong> output (action $A_t$), and <strong>Midbrain Dopamine VTA/SNc</strong> (TD error $\delta_t$).</li>
+          <li><strong>Step-by-Step Mechanism:</strong> Sensory and contextual features $\mathbf{x}(S_t)$ from the Cortex fan out simultaneously along two streams. On the upper stream, the <em>Dorsal Striatum (Actor)</em> weighs competing Go (direct) and NoGo (indirect) pathways to gate an action $A_t$ through the Thalamus and Motor cortex. On the lower stream, the <em>Ventral Striatum (Critic)</em> outputs the state-value prediction $\hat{v}(S_t, \mathbf{w})$ to the midbrain VTA/SNc, where it is combined with the incoming primary reward $R_{t+1}$ to compute the scalar TD error $\delta_t$. Finally, the dashed red arrows show VTA/SNc broadcasting that single $\delta_t$ signal back to <em>both</em> the Dorsal and Ventral Striatum to strengthen or weaken active synapses simultaneously.</li>
+          <li><strong>Theoretical Link:</strong> Directly mirrors the dual-update equations of <strong>One-Step Actor–Critic (Chapter 13, Section 13.5)</strong> and <strong>Three-Factor Synaptic Plasticity (Section 15.8)</strong>: a single global scalar TD error $\delta_t$ updates both the Critic weights $\mathbf{w}$ and the Actor weights $\boldsymbol{\theta}$ in parallel without requiring biologically implausible weight-transport backpropagation.</li>
+        </ul>
       </div>
 
       <table>

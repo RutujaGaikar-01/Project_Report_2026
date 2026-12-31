@@ -39,9 +39,35 @@
     .mini-card h3 { font-size: 1.03rem; color: var(--p3); margin-bottom: 0.35rem; }
     .svg-box {
       background: #ffffff; border: 1px solid var(--border); border-radius: 10px;
-      padding: 1.1rem; margin: 1.1rem 0; text-align: center; overflow-x: auto;
+      padding: 1.1rem; margin: 1.1rem 0 0.75rem 0; text-align: center; overflow-x: auto;
     }
     .svg-caption { font-size: 0.85rem; color: var(--muted); margin-top: 0.45rem; }
+    .output-analysis {
+      background: #f8fafc;
+      border-left: 4px solid var(--p3);
+      border-radius: 0 8px 8px 0;
+      padding: 1rem 1.25rem;
+      margin: 0.75rem 0 1.25rem 0;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      color: #1e293b;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    .output-analysis h4 {
+      margin: 0 0 0.6rem 0;
+      font-size: 1.02rem;
+      color: #0f172a;
+    }
+    .output-analysis ul {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+    .output-analysis li {
+      margin-bottom: 0.55rem;
+    }
+    .output-analysis li:last-child {
+      margin-bottom: 0;
+    }
     details {
       background: var(--bg); border: 1px solid var(--border);
       border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
@@ -148,6 +174,15 @@
         <div class="svg-caption">
           <strong>Hierarchical RL with Options (Sec. 17.2):</strong> Adding options turns an MDP into a <em>Semi-Markov Decision Process (SMDP)</em> where planning leaps across multi-step subgoals instead of single clock ticks.
         </div>
+      </div>
+
+      <div class="output-analysis">
+        <h4>Detailed Analysis — Hierarchical Options &amp; Semi-MDP (SMDP) Flowchart</h4>
+        <ul>
+          <li><strong>What the Diagram Shows:</strong> A three-tier hierarchical control stack connecting a <strong>High-Level Policy Over Options $\mu(\omega \mid s)$</strong> at the top, two temporally extended macro-skills (<strong>Option $\omega_1$: "Exit Room"</strong> and <strong>Option $\omega_2$: "Go to Charger"</strong>) in the middle, and the continuous timeline of low-level <strong>Primitive Actions</strong> ($a_1 \to a_2 \to \dots \to a_k$) at the bottom.</li>
+          <li><strong>Step-by-Step Mechanism:</strong> Rather than choosing every low-level step individually, the high-level policy $\mu$ selects Option $\omega_1$ whenever the current state lies in its initiation set $\mathcal{I}_{\omega_1}$. Once active, $\omega_1$'s internal policy $\pi_{\omega_1}$ executes primitive actions $a_1, a_2, \dots, a_k$ automatically until the robot reaches the doorway and the termination condition $\beta_{\omega_1}(s) = 1$ fires (dashed horizontal arrow). Control then returns to $\mu$, which immediately invokes Option $\omega_2$ to navigate to the charger—compressing a dozens-of-steps trajectory into just two high-level decisions.</li>
+          <li><strong>Theoretical Link:</strong> Directly illustrates <strong>Section 17.2 (Temporal Abstraction)</strong>: augmenting an MDP with variable-duration options $\omega = \langle \mathcal{I}_\omega, \pi_\omega, \beta_\omega \rangle$ forms a <strong>Semi-Markov Decision Process (SMDP)</strong>, allowing value backups and planning models (Chapter 8) to jump across subgoals in a single update and dramatically shortening the effective planning horizon.</li>
+        </ul>
       </div>
 
       <p>
@@ -289,6 +324,15 @@
         <div class="svg-caption">
           <strong>Complete Report Synthesis:</strong> From exact tabular foundations (Part I) to scalable function approximation (Part II) to biological, real-world, and frontier intelligence (Part III).
         </div>
+      </div>
+
+      <div class="output-analysis">
+        <h4>Detailed Analysis — Grand Unification Map of Sutton &amp; Barto (Parts I–III)</h4>
+        <ul>
+          <li><strong>What the Diagram Shows:</strong> A high-level architectural roadmap of all 17 chapters organized into three progressive pillars—<strong>Part I: Tabular Methods (Ch. 1–8)</strong>, <strong>Part II: Approximate Solution Methods (Ch. 9–13)</strong>, and <strong>Part III: Looking Deeper (Ch. 14–17)</strong>—anchored across the bottom by one shared foundation.</li>
+          <li><strong>How the Three Pillars Connect:</strong> <em>Part I</em> establishes exact mathematical guarantees when every state fits in a lookup table (Bandits, MDPs, DP, MC, TD, $n$-step, Dyna-Q, MCTS). <em>Part II</em> removes the tabular bottleneck by introducing parameterized weights $\mathbf{w}$ and $\boldsymbol{\theta}$—tackling continuous control, the Deadly Triad, eligibility traces, and direct policy gradients. <em>Part III</em> then links those algorithms to biological intelligence (conditioning, dopamine RPE, Basal Ganglia), landmark real-world systems (DQN, AlphaGo Zero, contextual web bandits), and open research frontiers (GVFs, Options, POMDPs, reward design).</li>
+          <li><strong>Theoretical Link:</strong> The dark base bar captures the overarching thesis of the entire report: despite enormous surface variety, virtually every method across Chapters 1–17 is an instance of <strong>Generalized Policy Iteration (GPI)</strong>—continually interacting value estimation and policy improvement driven by direct experience with an environment.</li>
+        </ul>
       </div>
     </section>
 

@@ -65,6 +65,32 @@
     .io-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .io-panel { display: none; }
     .io-panel.active { display: block; }
+    .output-analysis {
+      background: #f8fafc;
+      border-left: 4px solid #2563eb;
+      border-radius: 0 8px 8px 0;
+      padding: 1rem 1.25rem;
+      margin: 1rem 0 0.5rem 0;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      color: #1e293b;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    .output-analysis h4 {
+      margin: 0 0 0.6rem 0;
+      font-size: 1.02rem;
+      color: #0f172a;
+    }
+    .output-analysis ul {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+    .output-analysis li {
+      margin-bottom: 0.55rem;
+    }
+    .output-analysis li:last-child {
+      margin-bottom: 0;
+    }
     ul, ol { margin-left: 1.25rem; margin-top: 0.4rem; }
     li { margin-bottom: 0.35rem; }
   </style>
@@ -181,14 +207,14 @@
     <section id="viz" class="section-box">
       <h2>4. Interactive Multi-Armed Bandit Visualizations</h2>
       <p style="font-size: 0.93rem; color: var(--muted);">
-        Switch between the interactive live bandit dashboard and the Figure 2.6 hyperparameter study below:
+        Switch between the interactive live bandit dashboard and the Figure 2.6 hyperparameter study below, and read how each control works directly underneath:
       </p>
 
       <div class="sim-tabs">
-        <button class="sim-tab active" onclick="loadBanditSim(this, '../visualizations/bandit_dashboard.html', 'Live 10-Armed Bandit Dashboard: Compare ε-Greedy, UCB (c=2), and Gradient Bandit, and toggle Nonstationary Drift to contrast sample-average vs. constant α=0.1.')">
+        <button class="sim-tab active" onclick="loadBanditSim(this, 'dashboard')">
           1. Live Bandit Dashboard (ε-Greedy, UCB &amp; Gradient)
         </button>
-        <button class="sim-tab" onclick="loadBanditSim(this, '../visualizations/bandit_parameter_study.html', 'Figure 2.6 Parameter Study: Compare average reward over 1,000 steps across ε, α, c, and optimistic initial value Q₀ on a log scale.')">
+        <button class="sim-tab" onclick="loadBanditSim(this, 'param_study')">
           2. Figure 2.6 Parameter Study
         </button>
       </div>
@@ -197,9 +223,22 @@
         Live 10-Armed Bandit Dashboard: Compare ε-Greedy, UCB (c=2), and Gradient Bandit, and toggle Nonstationary Drift to contrast sample-average vs. constant α=0.1.
       </p>
 
-      <iframe id="b-frame" class="viz-frame" src="../visualizations/bandit_dashboard.html" title="Interactive Bandit Visualization"></iframe>
+      <iframe id="b-frame" class="viz-frame" src="../visualizations/ch02_bandit_dashboard.html" title="Interactive Bandit Visualization"></iframe>
       <br />
-      <a id="b-full" class="btn" href="../visualizations/bandit_dashboard.html" target="_blank">Open Visualization Fullscreen</a>
+      <a id="b-full" class="btn" href="../visualizations/ch02_bandit_dashboard.html" target="_blank">Open Visualization Fullscreen</a>
+
+      <!-- Dynamic Detailed Analysis Box (Updates for each of the 2 visualizations) -->
+      <div id="b-analysis" class="output-analysis">
+        <h4>Detailed Analysis — 1. Live 10-Armed Bandit Dashboard</h4>
+        <ul>
+          <li><strong>What the Visualization Shows:</strong> A live 10-armed slot-machine testbed displaying each arm's hidden true value $q_*(a)$, the agent's current estimated value $Q_t(a)$ (or preference $H_t(a)$), pull counts $N_t(a)$, and live curves of <strong>Average Reward</strong> and <strong>% Optimal Action</strong> over time.</li>
+          <li><strong>How It Works &amp; What Happens When You Click:</strong>
+            Clicking <em>Step</em> pulls one arm according to the selected algorithm and updates its estimate bar and live graph immediately; clicking <em>Play / Run</em> runs steps continuously so you can watch estimates converge toward the true arm means. Switching algorithm selectors (<em>$\varepsilon$-Greedy</em>, <em>UCB</em>, <em>Gradient Bandit</em>) changes how the agent decides which arm to pull next. Turning on the <em>Nonstationary Drift</em> toggle causes the true arm values $q_*(a)$ to wander randomly at every step—letting you compare how <em>Sample-Average ($1/n$)</em> falls behind while <em>Constant Step-Size ($\alpha=0.1$)</em> tracks the moving peak. Clicking <em>Reset</em> generates a brand-new 10-armed bandit problem from scratch.
+          </li>
+          <li><strong>Observed Behavior:</strong> In stationary mode, $\varepsilon$-Greedy quickly finds a good arm but still wastes $\varepsilon\%$ of pulls on random arms, whereas UCB focuses exploration on uncertain arms and settles onto the optimal arm faster. When Nonstationary Drift is enabled, sample-average weights early and late rewards equally and freezes, while constant $\alpha$ smoothly shifts pulls whenever a new arm becomes the best.</li>
+          <li><strong>Theoretical Link:</strong> This dashboard directly brings Sections 2.2–2.8 to life—contrasting sample-average incremental updates $Q_{n+1} = Q_n + \frac{1}{n}(R_n - Q_n)$, recency-weighted updates $Q_{n+1} = Q_n + \alpha(R_n - Q_n)$, UCB's uncertainty bonus $c\sqrt{\ln t / N_t(a)}$, and Softmax preference updates in one unified sandbox.</li>
+        </ul>
+      </div>
     </section>
 
     <!-- 5. PYTHON IMPLEMENTATIONS & OUTPUTS -->
@@ -237,6 +276,21 @@
             <div>UCB (c=2)                    | Avg Reward: <span class="val">1.48</span> | Optimal: <span class="val">89.3%</span></div>
             <div>Gradient (with baseline)     | Avg Reward: <span class="val">1.42</span> | Optimal: <span class="val">84.7%</span></div>
           </div>
+
+          <div class="output-analysis">
+            <h4>Detailed Analysis — Experiment 1 Python Output (Stationary 10-Armed Testbed)</h4>
+            <ul>
+              <li><strong>What the Output Shows:</strong> Two benchmark plots averaged over 2,000 independent 10-armed bandit tasks across 1,000 steps—tracking <strong>Average Reward</strong> (how much reward the agent earns per step) and <strong>% Optimal Action</strong> (how often the agent picks the true best arm $a^*$)—followed by the terminal summary of the final 100 steps. Clicking the plot opens the full-resolution PNG; clicking <em>View Input</em> reveals the Python script.</li>
+              <li><strong>Observed Behavior:</strong>
+                <strong>Greedy ($\varepsilon=0$)</strong> plateaus early at just <strong>1.05 reward (36.4% optimal)</strong> because it locks onto whichever arm looked lucky first and never checks the others.
+                <strong>$\varepsilon=0.10$</strong> climbs much faster than <strong>$\varepsilon=0.01$</strong> within 1,000 steps (<strong>1.40 / 82.5%</strong> vs. <strong>1.31 / 58.2%</strong>), though its ceiling is capped at ~91% optimal because it explores randomly 10% of the time.
+                <strong>Optimistic Greedy ($Q_1=5$)</strong> shows a brief early dip while trying every arm, then surges to <strong>1.43 (85.1% optimal)</strong> without random exploration.
+                <strong>Gradient Bandit</strong> reaches <strong>1.42 (84.7% optimal)</strong> smoothly using relative preferences.
+                <strong>UCB ($c=2$)</strong> wins overall at <strong>1.48 average reward (89.3% optimal)</strong>, with a characteristic sharp spike around step 11 right after every arm has been tried once.
+              </li>
+              <li><strong>Theoretical Link:</strong> These results empirically validate Sections 2.2–2.8: blind exploration ($\varepsilon$-greedy) beats zero exploration, but <em>directed exploration</em> via UCB's uncertainty bonus $Q_t(a) + c\sqrt{\frac{\ln t}{N_t(a)}}$ achieves the highest return on stationary tasks because it stops wasting pulls on clearly inferior arms as $N_t(a)$ grows.</li>
+            </ul>
+          </div>
         </div>
 
         <!-- Input Code Panel -->
@@ -273,6 +327,15 @@
             <div>Sample-Average (1/n, eps=0.1)  | Avg Reward: <span class="val">1.18</span> | Optimal: <span class="val">44.6%</span></div>
             <div>Constant-Alpha (0.1, eps=0.1)  | Avg Reward: <span class="val">1.89</span> | Optimal: <span class="val">77.8%</span></div>
           </div>
+
+          <div class="output-analysis">
+            <h4>Detailed Analysis — Experiment 2 Python Output (Nonstationary Random Walk, Exercise 2.5)</h4>
+            <ul>
+              <li><strong>What the Output Shows:</strong> A 10,000-step head-to-head comparison (averaged over 2,000 runs) between two $\varepsilon$-greedy ($\varepsilon=0.1$) agents on a <em>drifting</em> 10-armed bandit where every true mean $q_*(a)$ starts at $0$ and adds independent $\mathcal{N}(0, 0.01^2)$ noise at every step.</li>
+              <li><strong>Observed Behavior:</strong> In the first few hundred steps both curves rise together, but as the true arm values drift apart, a massive gap opens up. By the final 1,000 steps, <strong>Constant-Alpha ($\alpha=0.1$)</strong> achieves <strong>1.89 average reward and 77.8% optimal action</strong>, nearly doubling the optimal-action rate of <strong>Sample-Average ($1/n$)</strong>, which stagnates at <strong>1.18 average reward and 44.6% optimal action</strong>.</li>
+              <li><strong>Theoretical Link:</strong> This directly confirms Sutton &amp; Barto Section 2.5 and Exercise 2.5. Because the sample-average step size $\frac{1}{n} \to 0$, an arm pulled thousands of times becomes "frozen" in its outdated historical mean and cannot react when its true value drops. By contrast, a constant step-size $\alpha=0.1$ computes an <strong>exponential recency-weighted average</strong> $Q_{n+1} = (1-\alpha)^n Q_1 + \sum_{i=1}^n \alpha(1-\alpha)^{n-i} R_i$, giving exponentially more weight to recent rewards and intentionally violating the second Robbins–Monro condition so the agent never stops adapting.</li>
+            </ul>
+          </div>
         </div>
 
         <!-- Input Code Panel -->
@@ -295,12 +358,45 @@
   <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
 
   <script>
-    function loadBanditSim(btn, url, desc) {
+    const BANDIT_SIM_DATA = {
+      dashboard: {
+        url: '../visualizations/ch02_bandit_dashboard.html',
+        desc: 'Live 10-Armed Bandit Dashboard: Compare ε-Greedy, UCB (c=2), and Gradient Bandit, and toggle Nonstationary Drift to contrast sample-average vs. constant α=0.1.',
+        analysis: `
+          <h4>Detailed Analysis — 1. Live 10-Armed Bandit Dashboard</h4>
+          <ul>
+            <li><strong>What the Visualization Shows:</strong> A live 10-armed slot-machine testbed displaying each arm's hidden true value $q_*(a)$, the agent's current estimated value $Q_t(a)$ (or preference $H_t(a)$), pull counts $N_t(a)$, and live curves of <strong>Average Reward</strong> and <strong>% Optimal Action</strong> over time.</li>
+            <li><strong>How It Works &amp; What Happens When You Click:</strong> Clicking <em>Step</em> pulls one arm according to the selected algorithm and updates its estimate bar and live graph immediately; clicking <em>Play / Run</em> runs steps continuously so you can watch estimates converge toward the true arm means. Switching algorithm selectors (<em>$\\varepsilon$-Greedy</em>, <em>UCB</em>, <em>Gradient Bandit</em>) changes how the agent decides which arm to pull next. Turning on the <em>Nonstationary Drift</em> toggle causes the true arm values $q_*(a)$ to wander randomly at every step—letting you compare how <em>Sample-Average ($1/n$)</em> falls behind while <em>Constant Step-Size ($\\alpha=0.1$)</em> tracks the moving peak. Clicking <em>Reset</em> generates a brand-new 10-armed bandit problem from scratch.</li>
+            <li><strong>Observed Behavior:</strong> In stationary mode, $\\varepsilon$-Greedy quickly finds a good arm but still wastes $\\varepsilon\\%$ of pulls on random arms, whereas UCB focuses exploration on uncertain arms and settles onto the optimal arm faster. When Nonstationary Drift is enabled, sample-average weights early and late rewards equally and freezes, while constant $\\alpha$ smoothly shifts pulls whenever a new arm becomes the best.</li>
+            <li><strong>Theoretical Link:</strong> This dashboard directly brings Sections 2.2–2.8 to life—contrasting sample-average incremental updates $Q_{n+1} = Q_n + \\frac{1}{n}(R_n - Q_n)$, recency-weighted updates $Q_{n+1} = Q_n + \\alpha(R_n - Q_n)$, UCB's uncertainty bonus $c\\sqrt{\\ln t / N_t(a)}$, and Softmax preference updates in one unified sandbox.</li>
+          </ul>`
+      },
+      param_study: {
+        url: '../visualizations/ch02_bandit_parameter_study.html',
+        desc: 'Figure 2.6 Parameter Study: Compare average reward over 1,000 steps across ε, α, c, and optimistic initial value Q₀ on a log scale.',
+        analysis: `
+          <h4>Detailed Analysis — 2. Figure 2.6 Hyperparameter Study</h4>
+          <ul>
+            <li><strong>What the Visualization Shows:</strong> An interactive reproduction of Sutton &amp; Barto's famous <strong>Figure 2.6</strong>, plotting <strong>Average Reward over the first 1,000 steps</strong> (vertical axis) against each algorithm's key hyperparameter—$\\varepsilon$ (for $\\varepsilon$-greedy), $\\alpha$ (for Gradient Bandit), $c$ (for UCB), and $Q_0$ (for Optimistic Greedy)—on a logarithmic horizontal axis ($2^{-7}$ to $2^{2}$).</li>
+            <li><strong>How It Works &amp; What Happens When You Click:</strong> Hovering over or clicking points along any curve reveals the exact parameter setting and its corresponding 1,000-step average reward. Toggling individual algorithm checkboxes or legend items lets you isolate a single method or overlay all four to compare their peak height and sensitivity width. Moving any parameter control/marker lets you see how quickly performance drops when a parameter is set too small (under-exploration) or too large (over-exploration).</li>
+            <li><strong>Observed Behavior:</strong> Every algorithm forms an <strong>inverted-U curve</strong>: performance is highest at a "sweet spot" in the middle and degrades at both extremes. <strong>UCB</strong> reaches the highest overall peak (around $c \\approx 2$) and stays strong across a broad range of $c$ values; <strong>Optimistic Greedy</strong> peaks sharply near $Q_0 \\approx 5$; <strong>Gradient Bandit</strong> performs best near $\\alpha \\approx 0.1$; and <strong>$\\varepsilon$-Greedy</strong> peaks near $\\varepsilon \\approx 0.1$ with a slightly lower ceiling than UCB.</li>
+            <li><strong>Theoretical Link:</strong> This plot summarizes Section 2.10: no single algorithm dominates at <em>every</em> parameter value, so evaluating RL algorithms requires checking both <strong>peak performance</strong> and <strong>robustness (width of the inverted-U)</strong> across hyperparameters rather than cherry-picking one lucky setting.</li>
+          </ul>`
+      }
+    };
+
+    function loadBanditSim(btn, key) {
+      const sim = BANDIT_SIM_DATA[key];
       document.querySelectorAll('.sim-tab').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      document.getElementById('b-frame').src = url;
-      document.getElementById('b-full').href = url;
-      document.getElementById('b-desc').innerText = desc;
+      document.getElementById('b-frame').src = sim.url;
+      document.getElementById('b-full').href = sim.url;
+      document.getElementById('b-desc').innerText = sim.desc;
+      const box = document.getElementById('b-analysis');
+      box.innerHTML = sim.analysis;
+      if (window.MathJax && window.MathJax.typesetPromise) {
+        window.MathJax.typesetPromise([box]);
+      }
     }
 
     function toggleIO(expId, mode, btn) {

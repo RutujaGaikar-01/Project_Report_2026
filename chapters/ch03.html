@@ -67,6 +67,32 @@
     .io-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .io-panel { display: none; }
     .io-panel.active { display: block; }
+    .output-analysis {
+      background: #f8fafc;
+      border-left: 4px solid #2563eb;
+      border-radius: 0 8px 8px 0;
+      padding: 1rem 1.25rem;
+      margin: 1rem 0 0.5rem 0;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      color: #1e293b;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    .output-analysis h4 {
+      margin: 0 0 0.6rem 0;
+      font-size: 1.02rem;
+      color: #0f172a;
+    }
+    .output-analysis ul {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+    .output-analysis li {
+      margin-bottom: 0.55rem;
+    }
+    .output-analysis li:last-child {
+      margin-bottom: 0;
+    }
     ul, ol { margin-left: 1.25rem; margin-top: 0.4rem; }
     li { margin-bottom: 0.35rem; }
   </style>
@@ -208,17 +234,17 @@
     <section id="viz" class="section-box">
       <h2>4. Interactive Chapter 3 Visualizations</h2>
       <p style="font-size: 0.93rem; color: var(--muted);">
-        Switch between the Pole-Balancing physics task (Example 3.4), the 5×5 Gridworld Bellman Explorer (Figures 3.2 &amp; 3.5), and the Recycling Robot MDP (Examples 3.3 &amp; 3.9):
+        Switch between the Pole-Balancing physics task (Example 3.4), the 5×5 Gridworld Bellman Explorer (Figures 3.2 &amp; 3.5), and the Recycling Robot MDP (Examples 3.3 &amp; 3.9), and read how each control works directly underneath:
       </p>
 
       <div class="sim-tabs">
-        <button class="sim-tab active" onclick="loadMdpSim(this, '../visualizations/cartpole.html', 'Example 3.4 (Pole-Balancing): Use Left/Right arrow keys to balance the inverted pendulum. Illustrates episodic (+1/step) vs. continuing (-1 on failure) reward design.')">
+        <button class="sim-tab active" onclick="loadMdpSim(this, 'cartpole')">
           1. Pole-Balancing / CartPole (Ex. 3.4)
         </button>
-        <button class="sim-tab" onclick="loadMdpSim(this, '../visualizations/mdp_gridworld.html', 'Examples 3.5 & 3.8 (5×5 Gridworld): Toggle between equiprobable random policy (v_π) and optimal policy (v_*, π_*), adjust γ, and inspect cell-level Bellman equations.')">
+        <button class="sim-tab" onclick="loadMdpSim(this, 'gridworld')">
           2. 5×5 Gridworld MDP (Figs. 3.2 &amp; 3.5)
         </button>
-        <button class="sim-tab" onclick="loadMdpSim(this, '../visualizations/recycling_robot.html', 'Examples 3.3 & 3.9 (Recycling Robot): Vary α, β, γ, and rewards to see how v_*(high), v_*(low), and the optimal action switch between search, wait, and recharge.')">
+        <button class="sim-tab" onclick="loadMdpSim(this, 'robot')">
           3. Recycling Robot MDP (Ex. 3.3 &amp; 3.9)
         </button>
       </div>
@@ -227,9 +253,20 @@
         Example 3.4 (Pole-Balancing): Use Left/Right arrow keys to balance the inverted pendulum. Illustrates episodic (+1/step) vs. continuing (-1 on failure) reward design.
       </p>
 
-      <iframe id="mdp-frame" class="viz-frame" src="../visualizations/cartpole.html" title="Interactive Chapter 3 MDP Visualization"></iframe>
+      <iframe id="mdp-frame" class="viz-frame" src="../visualizations/ch03_cartpole.html" title="Interactive Chapter 3 MDP Visualization"></iframe>
       <br />
-      <a id="mdp-full" class="btn" href="../visualizations/cartpole.html" target="_blank">Open Visualization Fullscreen</a>
+      <a id="mdp-full" class="btn" href="../visualizations/ch03_cartpole.html" target="_blank">Open Visualization Fullscreen</a>
+
+      <!-- Dynamic Detailed Analysis Box (Updates for each of the 3 visualizations) -->
+      <div id="mdp-analysis" class="output-analysis">
+        <h4>Detailed Analysis — 1. Pole-Balancing / CartPole (Example 3.4)</h4>
+        <ul>
+          <li><strong>What the Visualization Shows:</strong> A real-time inverted pendulum mounted on a sliding cart, displaying the continuous state variables (cart position, cart velocity, pole angle, angular velocity) alongside the live cumulative return.</li>
+          <li><strong>How It Works &amp; What Happens When You Click:</strong> Click inside the simulation and press the <em>Left / Right arrow keys</em> (or click on-screen Push Left / Push Right buttons) to apply horizontal force to the cart. Switching between <em>Episodic</em> and <em>Continuing</em> reward modes changes how score is counted: in Episodic mode, you earn $+1$ for every step the pole stays upright and the episode terminates if the pole falls or the cart leaves the track; in Continuing mode, a fall incurs $-1$ and resets the pole while the discounted return $G_t$ keeps running. Clicking <em>Reset</em> centers the cart and restarts the balance test.</li>
+          <li><strong>Observed Behavior:</strong> Small, early corrective nudges keep the pole near $0^\circ$, whereas waiting too long causes gravity to accelerate the tilt beyond recovery. Notice how both reward formulations encourage the exact same goal—keeping the pole upright as long as possible—even though one uses positive step rewards and the other uses failure penalties.</li>
+          <li><strong>Theoretical Link:</strong> This directly illustrates <strong>Example 3.4</strong> and the <strong>Reward Hypothesis</strong> (Section 3.2): rewards specify <em>what</em> we want (preventing failure), not <em>how</em> to balance the pole, and episodic vs. continuing tasks both fit inside the unified return equation $G_t = \sum_{k=t+1}^{T} \gamma^{k-t-1} R_k$.</li>
+        </ul>
+      </div>
     </section>
 
     <!-- 5. PYTHON IMPLEMENTATIONS & OUTPUTS -->
@@ -262,6 +299,18 @@
             <div>v_pi(A=[0,1]) = <span class="val">8.79</span> | v_pi(B=[0,3]) = <span class="val">5.32</span> | Center[2,2] = <span class="val">0.67</span></div>
             <div>--- Figure 3.5: Optimal Value v_* (gamma = 0.9) ---</div>
             <div>v_*(A=[0,1])  = <span class="val">24.42</span> | v_*(B=[0,3])  = <span class="val">19.42</span> | Bottom-Right[4,4] = <span class="val">11.72</span></div>
+          </div>
+
+          <div class="output-analysis">
+            <h4>Detailed Analysis — Experiment 1 Python Output (5×5 Gridworld, Figures 3.2 &amp; 3.5)</h4>
+            <ul>
+              <li><strong>What the Output Shows:</strong> Side-by-side heatmaps of the 5×5 Gridworld with $\gamma = 0.9$: the left panel displays the exact state-value function $v_\pi(s)$ under the equiprobable random policy (Figure 3.2), and the right panel displays the optimal value function $v_*(s)$ overlaid with optimal policy arrows $\pi_*(s)$ (Figure 3.5). Clicking the figure opens it full size; clicking <em>View Input</em> shows the NumPy solver.</li>
+              <li><strong>Observed Behavior:</strong>
+                Under the random policy, cell $A$ has value <strong>8.79</strong>—<em>less</em> than its immediate $+10$ teleport reward—because $A'$ sits on the bottom edge where random moves frequently bump off the grid for $-1$. Conversely, cell $B$ has value <strong>5.32</strong>—<em>higher</em> than its $+5$ reward—because $B'$ lands safely in the interior.
+                Under the optimal policy, the agent steers every single cell directly toward $A$ (creating a repeating 5-step loop $A \to A' \to \dots \to A$), boosting $v_*(A)$ to <strong>24.42</strong>, $v_*(B)$ to <strong>19.42</strong>, and even the farthest bottom-right corner to <strong>11.72</strong>.
+              </li>
+              <li><strong>Theoretical Link:</strong> This directly contrasts the <strong>Bellman Expectation Equation</strong> (a linear system $(I - \gamma P_\pi)v_\pi = r_\pi$ solved in one shot by <code>np.linalg.solve</code>) against the <strong>Bellman Optimality Equation</strong> (a nonlinear system due to the $\max_a$ operator, solved iteratively). It also verifies that any policy greedy with respect to $v_*$ is globally optimal.</li>
+            </ul>
           </div>
         </div>
 
@@ -297,6 +346,17 @@
             <div>v_*(high) = <span class="val">15.32</span> (Optimal: <span class="val">search</span>)</div>
             <div>v_*(low)  = <span class="val">13.79</span> (Optimal: <span class="val">recharge</span>)</div>
           </div>
+
+          <div class="output-analysis">
+            <h4>Detailed Analysis — Experiment 2 Python Output (Recycling Robot, Example 3.9)</h4>
+            <ul>
+              <li><strong>What the Output Shows:</strong> A 2D decision-boundary phase diagram plotting the optimal action in the <code>low</code> battery state across two parameters: the probability $\beta$ of surviving a low-battery search without running out of power, and the discount factor $\gamma$ (how farsighted the robot is), plus the exact numerical values for the default configuration.</li>
+              <li><strong>Observed Behavior:</strong> At the default parameters ($\alpha=0.7, \beta=0.4, r_{\text{search}}=2.0, r_{\text{wait}}=0.5, \gamma=0.9$), the solver finds $v_*(\text{high}) = \mathbf{15.32}$ (optimal action: <strong>search</strong>) and $v_*(\text{low}) = \mathbf{13.79}$ (optimal action: <strong>recharge</strong>). Notice that $13.79 = 0.9 \times 15.32 = \gamma v_*(\text{high})$—exact proof that recharging gives $0$ immediate reward but immediately restores the high-value state. Across the phase map, low $\beta$ and high $\gamma$ favor <strong>recharge</strong>, very high $\beta$ favors <strong>search</strong>, and low $\gamma$ (myopic) favors <strong>wait</strong>.</li>
+              <li><strong>Theoretical Link:</strong> This directly solves the coupled 2-state Bellman Optimality Equations of <strong>Example 3.9</strong>:
+                $$v_*(l) = \max\Big\{\beta r_{\text{search}} - 3(1-\beta) + \gamma\big[(1-\beta)v_*(h) + \beta v_*(l)\big],\; r_{\text{wait}} + \gamma v_*(l),\; \gamma v_*(h)\Big\}$$
+                demonstrating how changing $\gamma$ or transition risk $\beta$ shifts the optimal policy cleanly between cautious recharging and aggressive searching.</li>
+            </ul>
+          </div>
         </div>
 
         <div id="ch3-exp2-input" class="io-panel">
@@ -317,12 +377,57 @@
   <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
 
   <script>
-    function loadMdpSim(btn, url, desc) {
+    const MDP_SIM_DATA = {
+      cartpole: {
+        url: '../visualizations/ch03_cartpole.html',
+        desc: 'Example 3.4 (Pole-Balancing): Use Left/Right arrow keys to balance the inverted pendulum. Illustrates episodic (+1/step) vs. continuing (-1 on failure) reward design.',
+        analysis: `
+          <h4>Detailed Analysis — 1. Pole-Balancing / CartPole (Example 3.4)</h4>
+          <ul>
+            <li><strong>What the Visualization Shows:</strong> A real-time inverted pendulum mounted on a sliding cart, displaying the continuous state variables (cart position, cart velocity, pole angle, angular velocity) alongside the live cumulative return.</li>
+            <li><strong>How It Works &amp; What Happens When You Click:</strong> Click inside the simulation and press the <em>Left / Right arrow keys</em> (or click on-screen Push Left / Push Right buttons) to apply horizontal force to the cart. Switching between <em>Episodic</em> and <em>Continuing</em> reward modes changes how score is counted: in Episodic mode, you earn $+1$ for every step the pole stays upright and the episode terminates if the pole falls or the cart leaves the track; in Continuing mode, a fall incurs $-1$ and resets the pole while the discounted return $G_t$ keeps running. Clicking <em>Reset</em> centers the cart and restarts the balance test.</li>
+            <li><strong>Observed Behavior:</strong> Small, early corrective nudges keep the pole near $0^\\circ$, whereas waiting too long causes gravity to accelerate the tilt beyond recovery. Notice how both reward formulations encourage the exact same goal—keeping the pole upright as long as possible—even though one uses positive step rewards and the other uses failure penalties.</li>
+            <li><strong>Theoretical Link:</strong> This directly illustrates <strong>Example 3.4</strong> and the <strong>Reward Hypothesis</strong> (Section 3.2): rewards specify <em>what</em> we want (preventing failure), not <em>how</em> to balance the pole, and episodic vs. continuing tasks both fit inside the unified return equation $G_t = \\sum_{k=t+1}^{T} \\gamma^{k-t-1} R_k$.</li>
+          </ul>`
+      },
+      gridworld: {
+        url: '../visualizations/ch03_mdp_gridworld.html',
+        desc: 'Examples 3.5 & 3.8 (5×5 Gridworld): Toggle between equiprobable random policy (v_π) and optimal policy (v_*, π_*), adjust γ, and inspect cell-level Bellman equations.',
+        analysis: `
+          <h4>Detailed Analysis — 2. 5×5 Gridworld MDP (Figures 3.2 &amp; 3.5)</h4>
+          <ul>
+            <li><strong>What the Visualization Shows:</strong> The classic 5&times;5 Gridworld with special teleport cells $A \\to A'$ ($+10$ reward) and $B \\to B'$ ($+5$ reward), plus $-1$ penalties for stepping off the border. Every cell displays its exact state value and (in optimal mode) its optimal action arrow(s).</li>
+            <li><strong>How It Works &amp; What Happens When You Click:</strong> Toggling between <em>Random Policy ($v_\\pi$)</em> and <em>Optimal Policy ($v_*, \\pi_*$)</em> immediately re-solves the 25-state Bellman system and redraws the heatmap and policy arrows. Dragging the <em>Discount Factor ($\\gamma$)</em> slider shows how future rewards shrink or grow: at $\\gamma = 0$ only $A$ and $B$ have positive values, while as $\\gamma \\to 0.99$ high values propagate across the entire grid. Clicking any individual cell inspects its exact one-step Bellman backup equation using its four neighbor values.</li>
+            <li><strong>Observed Behavior:</strong> Under the random policy, edge cells have negative values because of frequent $-1$ wall bumps, and $v_\\pi(A) = 8.8 < 10$. Under the optimal policy, every cell points toward $A$ (ignoring $B$ whenever $A$ is reachable in a few steps) to cycle through the $+10$ teleport repeatedly.</li>
+            <li><strong>Theoretical Link:</strong> This interactive grid directly visualizes the difference between the <strong>Bellman Expectation Equation</strong> (averaging over $\\pi(a\\mid s)$) and the <strong>Bellman Optimality Equation</strong> (taking $\\max_a$ over actions) from Sections 3.5–3.6.</li>
+          </ul>`
+      },
+      robot: {
+        url: '../visualizations/ch03_recycling_robot.html',
+        desc: 'Examples 3.3 & 3.9 (Recycling Robot): Vary α, β, γ, and rewards to see how v_*(high), v_*(low), and the optimal action switch between search, wait, and recharge.',
+        analysis: `
+          <h4>Detailed Analysis — 3. Recycling Robot MDP (Examples 3.3 &amp; 3.9)</h4>
+          <ul>
+            <li><strong>What the Visualization Shows:</strong> The 2-state Recycling Robot transition graph (<code>high</code> and <code>low</code> battery) showing transition probabilities $\\alpha, \\beta$, expected rewards $r_{\\text{search}}, r_{\\text{wait}}, -3$, and the computed optimal values $v_*(\\text{high})$ and $v_*(\\text{low})$.</li>
+            <li><strong>How It Works &amp; What Happens When You Click:</strong> Moving the sliders for $\\alpha$ (staying high while searching), $\\beta$ (surviving a low-battery search), $\\gamma$ (discount rate), or $r_{\\text{search}}$ / $r_{\\text{wait}}$ instantly re-solves the two coupled Bellman optimality equations and highlights the new optimal action in each state. Lowering $\\beta$ increases the risk of the $-3$ rescue penalty and flips the <code>low</code> state's optimal action to <em>recharge</em>; raising $\\beta$ close to $1$ flips it back to <em>search</em>.</li>
+            <li><strong>Observed Behavior:</strong> Even though <em>recharge</em> gives $0$ immediate reward, a farsighted robot (high $\\gamma$) chooses it whenever battery depletion is likely, sacrificing one step of reward to avoid the $-3$ penalty and return to the high-value <code>high</code> state.</li>
+            <li><strong>Theoretical Link:</strong> Directly models <strong>Example 3.3</strong> (4-argument dynamics $p(s',r\\mid s,a)$) and <strong>Example 3.9</strong> (exact solution of coupled nonlinear Bellman optimality equations for a finite MDP).</li>
+          </ul>`
+      }
+    };
+
+    function loadMdpSim(btn, key) {
+      const sim = MDP_SIM_DATA[key];
       document.querySelectorAll('.sim-tab').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      document.getElementById('mdp-frame').src = url;
-      document.getElementById('mdp-full').href = url;
-      document.getElementById('mdp-desc').innerText = desc;
+      document.getElementById('mdp-frame').src = sim.url;
+      document.getElementById('mdp-full').href = sim.url;
+      document.getElementById('mdp-desc').innerText = sim.desc;
+      const box = document.getElementById('mdp-analysis');
+      box.innerHTML = sim.analysis;
+      if (window.MathJax && window.MathJax.typesetPromise) {
+        window.MathJax.typesetPromise([box]);
+      }
     }
 
     function toggleIO(expId, mode, btn) {

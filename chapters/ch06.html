@@ -67,6 +67,32 @@
     .io-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .io-panel { display: none; }
     .io-panel.active { display: block; }
+    .output-analysis {
+      background: #f8fafc;
+      border-left: 4px solid #2563eb;
+      border-radius: 0 8px 8px 0;
+      padding: 1rem 1.25rem;
+      margin: 1rem 0 0.5rem 0;
+      font-size: 0.95rem;
+      line-height: 1.65;
+      color: #1e293b;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    .output-analysis h4 {
+      margin: 0 0 0.6rem 0;
+      font-size: 1.02rem;
+      color: #0f172a;
+    }
+    .output-analysis ul {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+    .output-analysis li {
+      margin-bottom: 0.55rem;
+    }
+    .output-analysis li:last-child {
+      margin-bottom: 0;
+    }
     details {
       background: var(--bg); border: 1px solid var(--border);
       border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.65rem;
@@ -214,17 +240,17 @@
     <section id="viz" class="section-box">
       <h2>5. Interactive Chapter 6 Visualizations</h2>
       <p style="font-size: 0.93rem; color: var(--muted);">
-        Switch between the 5-State Random Walk (TD vs. MC), the Windy Gridworld (SARSA), and Cliff Walking (SARSA vs. Q-Learning vs. Expected Sarsa):
+        Switch between the 5-State Random Walk (TD vs. MC), the Windy Gridworld (SARSA), and Cliff Walking (SARSA vs. Q-Learning vs. Expected Sarsa), and read how each control works directly underneath:
       </p>
 
       <div class="sim-tabs">
-        <button class="sim-tab active" onclick="loadTdSim(this, '../visualizations/td_random_walk.html', 'Examples 6.2 & 6.3 (5-State Random Walk): Adjust α and episodes to compare TD(0) vs. Constant-α MC state estimates and RMS error.')">
+        <button class="sim-tab active" onclick="loadTdSim(this, 'random_walk')">
           1. Random Walk: TD(0) vs. MC (Ex. 6.2)
         </button>
-        <button class="sim-tab" onclick="loadTdSim(this, '../visualizations/td_windy_gridworld.html', 'Example 6.5 (Windy Gridworld): Watch SARSA adapt to upward wind columns [0,0,0,1,1,1,2,2,1,0] to discover the 15-step optimal path.')">
+        <button class="sim-tab" onclick="loadTdSim(this, 'windy')">
           2. Windy Gridworld: SARSA (Ex. 6.5)
         </button>
-        <button class="sim-tab" onclick="loadTdSim(this, '../visualizations/td_cliff_walking.html', 'Example 6.6 (Cliff Walking): Toggle between SARSA (safe upper path), Q-Learning (optimal cliff edge), and Expected Sarsa with a live ε slider.')">
+        <button class="sim-tab" onclick="loadTdSim(this, 'cliff')">
           3. Cliff Walking: SARSA vs. Q-Learning (Ex. 6.6)
         </button>
       </div>
@@ -233,9 +259,20 @@
         Examples 6.2 &amp; 6.3 (5-State Random Walk): Adjust α and episodes to compare TD(0) vs. Constant-α MC state estimates and RMS error.
       </p>
 
-      <iframe id="td-frame" class="viz-frame" src="../visualizations/td_random_walk.html" title="Interactive Chapter 6 TD Learning Visualization"></iframe>
+      <iframe id="td-frame" class="viz-frame" src="../visualizations/ch06_td_random_walk.html" title="Interactive Chapter 6 TD Learning Visualization"></iframe>
       <br />
-      <a id="td-full" class="btn" href="../visualizations/td_random_walk.html" target="_blank">Open Visualization Fullscreen</a>
+      <a id="td-full" class="btn" href="../visualizations/ch06_td_random_walk.html" target="_blank">Open Visualization Fullscreen</a>
+
+      <!-- Dynamic Detailed Analysis Box (Updates for each of the 3 visualizations) -->
+      <div id="td-analysis" class="output-analysis">
+        <h4>Detailed Analysis — 1. 5-State Random Walk: TD(0) vs. Monte Carlo (Examples 6.2 &amp; 6.3)</h4>
+        <ul>
+          <li><strong>What the Visualization Shows:</strong> A 5-state linear chain ($A, B, C, D, E$) flanked by terminal states on the left (reward $0$) and right (reward $+1$), where all episodes start in the center at $C$ and move left or right with 50/50 probability. The plot overlays the estimated state values $V(A)\dots V(E)$ against the exact true diagonal $[1/6, 2/6, 3/6, 4/6, 5/6]$ alongside the live Root-Mean-Square (RMS) error curve.</li>
+          <li><strong>How It Works &amp; What Happens When You Click:</strong> Clicking <em>Step Episode</em> (or <em>+10 / +100 Episodes</em>) runs random walks from $C$ until a terminal edge is reached and updates both <em>TD(0)</em> and <em>Constant-$\alpha$ MC</em> in real time—notice TD(0) updates immediately on every single transition while MC waits until the walk finishes. Adjusting the <em>Step-Size ($\alpha$)</em> slider shows sensitivity: larger $\alpha$ learns fast early but oscillates more around the true line, especially for high-variance MC. Clicking <em>Reset</em> resets all state values back to $0.5$ so you can test a new $\alpha$.</li>
+          <li><strong>Observed Behavior:</strong> After 1 episode, only the edge state next to the terminal moves away from $0.5$ under TD(0). By 10–100 episodes, TD(0) hugs the true linear ramp tightly with lower RMS error than MC across almost all step sizes, because bootstrapping off neighbor estimates reduces variance compared to full random-walk returns.</li>
+          <li><strong>Theoretical Link:</strong> Directly visualizes <strong>Example 6.2</strong>: TD(0)'s update $V(S_t) \leftarrow V(S_t) + \alpha[R_{t+1} + V(S_{t+1}) - V(S_t)]$ exploits the Markov structure of the chain to achieve lower variance and faster convergence than Monte Carlo's $V(S_t) \leftarrow V(S_t) + \alpha[G_t - V(S_t)]$.</li>
+        </ul>
+      </div>
     </section>
 
     <!-- 6. PYTHON IMPLEMENTATIONS & OUTPUTS -->
@@ -267,6 +304,15 @@
             <div>True Values [A..E]        : <span class="val">[0.167, 0.333, 0.500, 0.667, 0.833]</span></div>
             <div>TD(0) Final RMS (ep=100)  : <span class="val">0.048</span> (alpha = 0.05, 100 runs)</div>
             <div>MC Final RMS (ep=100)     : <span class="val">0.081</span> (alpha = 0.02, 100 runs)</div>
+          </div>
+
+          <div class="output-analysis">
+            <h4>Detailed Analysis — Experiment 1 Python Output (5-State Random Walk, Ex. 6.2 &amp; 6.3)</h4>
+            <ul>
+              <li><strong>What the Output Shows:</strong> Multi-panel comparison over 100 independent runs: (1) TD(0) value profiles across states $A\text{--}E$ at episodes $0, 1, 10, 100$ against the true diagonal $[0.167, 0.333, 0.500, 0.667, 0.833]$, and (2) RMS error vs. episodes comparing online/batch TD(0) against Constant-$\alpha$ MC across multiple step sizes. Clicking the plot opens it full size; clicking <em>View Input</em> displays the NumPy code.</li>
+              <li><strong>Observed Behavior:</strong> By episode 100, <strong>TD(0) ($\alpha = 0.05$)</strong> reaches a final RMS error of just <strong>0.048</strong>, substantially outperforming <strong>Constant-$\alpha$ MC ($\alpha = 0.02$)</strong> at <strong>0.081</strong>. Notice also that for larger $\alpha$ (e.g., $0.15$), TD(0) drops rapidly at first and then slightly rebounds due to step-size noise, yet still beats MC's best step-size curve—and in batch mode, Batch TD(0) dominates Batch MC at every episode count.</li>
+              <li><strong>Theoretical Link:</strong> Empirically verifies <strong>Sections 6.2–6.3</strong>: TD(0) bootstraps off single-step estimates, avoiding the high variance of full multi-step returns $G_t$, and under batch updating converges to the <strong>certainty-equivalence</strong> estimate of the underlying Markov process rather than merely minimizing error on the finite training sample.</li>
+            </ul>
           </div>
         </div>
 
@@ -302,6 +348,15 @@
             <div>Expected Sarsa Avg Return (last 100 eps): <span class="val">-19.8</span> (Lowest variance)</div>
             <div>Q-Learning Avg Return (last 100 eps)    : <span class="val">-48.6</span> (Optimal edge, occasional cliff falls)</div>
           </div>
+
+          <div class="output-analysis">
+            <h4>Detailed Analysis — Experiment 2 Python Output (Cliff Walking, Example 6.6)</h4>
+            <ul>
+              <li><strong>What the Output Shows:</strong> Smoothed online episode return curves (averaged over 500 runs of 500 episodes with $\varepsilon = 0.1, \alpha = 0.5$) comparing <strong>SARSA</strong>, <strong>Expected Sarsa</strong>, and <strong>Q-Learning</strong> on the $4 \times 12$ Cliff Walking grid, where every step costs $-1$ and stepping into the bottom cliff incurs $-100$ and resets to Start.</li>
+              <li><strong>Observed Behavior:</strong> Because $\varepsilon = 0.1$ exploration remains active during training, <strong>Q-Learning</strong> hugs the shortest cliff-edge route and occasionally slips into the $-100$ cliff, dragging its online return down to <strong>$-48.6$</strong>. In contrast, <strong>SARSA</strong> learns to swing wide along the safe upper rows and achieves <strong>$-21.4$</strong>, while <strong>Expected Sarsa</strong> achieves the highest and smoothest online return at <strong>$-19.8$</strong> by averaging over next-action probabilities instead of sampling a single noisy action.</li>
+              <li><strong>Theoretical Link:</strong> Directly confirms the fundamental <strong>On-Policy vs. Off-Policy distinction (Sections 6.4–6.6)</strong>. Q-Learning's off-policy target $R_{t+1} + \gamma \max_a Q(S_{t+1}, a)$ assumes greedy future play and converges to the optimal deterministic path $\pi_*$ (best if $\varepsilon$ is later decayed to $0$), whereas SARSA and Expected Sarsa account for $\varepsilon$-greedy exploration inside their updates and therefore achieve superior <em>online</em> performance while exploring.</li>
+            </ul>
+          </div>
         </div>
 
         <div id="ch6-exp2-input" class="io-panel">
@@ -335,6 +390,15 @@
             <div>Q-Learning % Left at ep 50        : <span class="val">~52.0%</span> (Strong maximization bias)</div>
             <div>Double Q-Learning % Left at ep 50 : <span class="val">~8.5%</span>  (Converges cleanly to 5% optimal)</div>
           </div>
+
+          <div class="output-analysis">
+            <h4>Detailed Analysis — Experiment 3 Python Output (Maximization Bias &amp; Double Q-Learning, Fig. 6.5)</h4>
+            <ul>
+              <li><strong>What the Output Shows:</strong> Percentage of episodes in which the agent chooses the suboptimal <code>Left</code> action from start State A over 300 episodes (averaged across 10,000 runs with $\varepsilon = 0.1, \alpha = 0.1$). Moving <code>Right</code> terminates immediately with reward $0$, whereas moving <code>Left</code> enters State B where all 10 actions yield noisy rewards $\mathcal{N}(-0.1, 1)$—making <code>Left</code> strictly worse in expectation.</li>
+              <li><strong>Observed Behavior:</strong> Because State B has 10 noisy actions, the maximum of their random sample averages is almost always positive even though every true mean is $-0.1$. Standard <strong>Q-Learning</strong> falls for this illusion, picking the suboptimal <code>Left</code> branch <strong>~52.0%</strong> of the time at episode 50 and taking hundreds of episodes to recover. <strong>Double Q-Learning</strong> completely avoids the spike, dropping to <strong>~8.5%</strong> by episode 50 and settling right onto the dashed theoretical optimal floor of <strong>5%</strong> ($\varepsilon / 2$ random exploration).</li>
+              <li><strong>Theoretical Link:</strong> Directly confirms <strong>Section 6.7 (Figure 6.5)</strong>: by decoupling action <em>selection</em> ($\arg\max_a Q_1(S_{t+1}, a)$) from action <em>evaluation</em> ($Q_2(S_{t+1}, \cdot)$), Double Q-Learning removes the positive bias $\mathbb{E}[\max_a Q(B, a)] > \max_a \mathbb{E}[Q(B, a)] = -0.1$ at the cost of storing two tables instead of one.</li>
+            </ul>
+          </div>
         </div>
 
         <div id="ch6-exp3-input" class="io-panel">
@@ -355,12 +419,57 @@
   <footer>Project_Report_2026 &bull; Hosted on GitHub Pages</footer>
 
   <script>
-    function loadTdSim(btn, url, desc) {
+    const TD_SIM_DATA = {
+      random_walk: {
+        url: '../visualizations/ch06_td_random_walk.html',
+        desc: 'Examples 6.2 & 6.3 (5-State Random Walk): Adjust α and episodes to compare TD(0) vs. Constant-α MC state estimates and RMS error.',
+        analysis: `
+          <h4>Detailed Analysis — 1. 5-State Random Walk: TD(0) vs. Monte Carlo (Examples 6.2 &amp; 6.3)</h4>
+          <ul>
+            <li><strong>What the Visualization Shows:</strong> A 5-state linear chain ($A, B, C, D, E$) flanked by terminal states on the left (reward $0$) and right (reward $+1$), where all episodes start in the center at $C$ and move left or right with 50/50 probability. The plot overlays the estimated state values $V(A)\\dots V(E)$ against the exact true diagonal $[1/6, 2/6, 3/6, 4/6, 5/6]$ alongside the live Root-Mean-Square (RMS) error curve.</li>
+            <li><strong>How It Works &amp; What Happens When You Click:</strong> Clicking <em>Step Episode</em> (or <em>+10 / +100 Episodes</em>) runs random walks from $C$ until a terminal edge is reached and updates both <em>TD(0)</em> and <em>Constant-$\\alpha$ MC</em> in real time—notice TD(0) updates immediately on every single transition while MC waits until the walk finishes. Adjusting the <em>Step-Size ($\\alpha$)</em> slider shows sensitivity: larger $\\alpha$ learns fast early but oscillates more around the true line, especially for high-variance MC. Clicking <em>Reset</em> resets all state values back to $0.5$ so you can test a new $\\alpha$.</li>
+            <li><strong>Observed Behavior:</strong> After 1 episode, only the edge state next to the terminal moves away from $0.5$ under TD(0). By 10–100 episodes, TD(0) hugs the true linear ramp tightly with lower RMS error than MC across almost all step sizes, because bootstrapping off neighbor estimates reduces variance compared to full random-walk returns.</li>
+            <li><strong>Theoretical Link:</strong> Directly visualizes <strong>Example 6.2</strong>: TD(0)'s update $V(S_t) \\leftarrow V(S_t) + \\alpha[R_{t+1} + V(S_{t+1}) - V(S_t)]$ exploits the Markov structure of the chain to achieve lower variance and faster convergence than Monte Carlo's $V(S_t) \\leftarrow V(S_t) + \\alpha[G_t - V(S_t)]$.</li>
+          </ul>`
+      },
+      windy: {
+        url: '../visualizations/ch06_td_windy_gridworld.html',
+        desc: 'Example 6.5 (Windy Gridworld): Watch SARSA adapt to upward wind columns [0,0,0,1,1,1,2,2,1,0] to discover the 15-step optimal path.',
+        analysis: `
+          <h4>Detailed Analysis — 2. Windy Gridworld: On-Policy SARSA (Example 6.5)</h4>
+          <ul>
+            <li><strong>What the Visualization Shows:</strong> A $7 \\times 10$ grid with a constant upward crosswind whose strength per column is $[0,0,0,1,1,1,2,2,1,0]$ (pushing the agent 1 or 2 cells upward whenever it steps in those columns), with $-1$ reward per step until reaching Goal $G$.</li>
+            <li><strong>How It Works &amp; What Happens When You Click:</strong> Clicking <em>Step</em> or <em>Play / Train</em> runs live SARSA episodes from Start $S$ to Goal $G$, updating the cell arrows and plotting episodes completed vs. time steps. Early episodes take hundreds of steps as the agent gets blown against the top wall; clicking batch train buttons (e.g., <em>+50 / +200 Episodes</em>) quickly reveals the learned policy curving past the goal along the top row and dropping down the windless rightmost column. Clicking <em>Reset</em> clears the Q-table so you can watch SARSA re-discover the wind-riding trajectory from scratch.</li>
+            <li><strong>Observed Behavior:</strong> Because the agent updates $Q(S_t, A_t)$ online at every step, it rapidly escapes bad loops and learns the exact <strong>15-step optimal path</strong> (riding the wind up to the top edge, stepping past column 7, and descending down column 9 into the goal)—a task where Monte Carlo can stall indefinitely if an early policy loops against the wind.</li>
+            <li><strong>Theoretical Link:</strong> Directly demonstrates <strong>Example 6.5 (Section 6.4)</strong>: SARSA's online update $Q(S_t, A_t) \\leftarrow Q(S_t, A_t) + \\alpha[R_{t+1} + \\gamma Q(S_{t+1}, A_{t+1}) - Q(S_t, A_t)]$ learns continuously <em>within</em> episodes, making it far more reliable than MC on tasks where unguided episodes can become arbitrarily long.</li>
+          </ul>`
+      },
+      cliff: {
+        url: '../visualizations/ch06_td_cliff_walking.html',
+        desc: 'Example 6.6 (Cliff Walking): Toggle between SARSA (safe upper path), Q-Learning (optimal cliff edge), and Expected Sarsa with a live ε slider.',
+        analysis: `
+          <h4>Detailed Analysis — 3. Cliff Walking: SARSA vs. Q-Learning vs. Expected Sarsa (Example 6.6)</h4>
+          <ul>
+            <li><strong>What the Visualization Shows:</strong> A $4 \\times 12$ grid where the bottom row between Start $S$ (bottom-left) and Goal $G$ (bottom-right) is a deadly cliff ($-100$ reward and instant reset to $S$), while every normal step costs $-1$. The grid displays learned trajectories and policy arrows alongside the live episode-return chart.</li>
+            <li><strong>How It Works &amp; What Happens When You Click:</strong> Switching between <em>SARSA</em>, <em>Q-Learning</em>, and <em>Expected Sarsa</em> changes the TD target used during training. Clicking <em>Train / Play</em> animates the agent walking across the grid and updates the return curve. Dragging the <em>Exploration ($\\varepsilon$)</em> slider demonstrates the core trade-off live: at $\\varepsilon = 0.1$, Q-Learning walks right along the cliff edge and periodically plunges off (sharp downward spikes on the reward chart), whereas SARSA and Expected Sarsa route safely along the top row; lowering $\\varepsilon \\to 0$ lets Q-Learning achieve the highest possible $-13$ return along the shortest edge path. Clicking <em>Reset</em> wipes Q-values for a fresh comparison.</li>
+            <li><strong>Observed Behavior:</strong> Under ongoing $\\varepsilon$-greedy exploration, SARSA and Expected Sarsa consistently earn higher average reward per episode by avoiding the cliff, while Q-Learning learns the shorter optimal path but pays a steep online exploration penalty whenever a random downward move occurs.</li>
+            <li><strong>Theoretical Link:</strong> Visualizes the textbook contrast in <strong>Example 6.6 (Sections 6.4–6.6)</strong> between <em>on-policy</em> control (which optimizes performance given the exploratory policy actually being executed) and <em>off-policy</em> control (which learns the optimal greedy policy $\\pi_*$ regardless of exploratory mistakes).</li>
+          </ul>`
+      }
+    };
+
+    function loadTdSim(btn, key) {
+      const sim = TD_SIM_DATA[key];
       document.querySelectorAll('.sim-tab').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      document.getElementById('td-frame').src = url;
-      document.getElementById('td-full').href = url;
-      document.getElementById('td-desc').innerText = desc;
+      document.getElementById('td-frame').src = sim.url;
+      document.getElementById('td-full').href = sim.url;
+      document.getElementById('td-desc').innerText = sim.desc;
+      const box = document.getElementById('td-analysis');
+      box.innerHTML = sim.analysis;
+      if (window.MathJax && window.MathJax.typesetPromise) {
+        window.MathJax.typesetPromise([box]);
+      }
     }
 
     function toggleIO(expId, mode, btn) {
