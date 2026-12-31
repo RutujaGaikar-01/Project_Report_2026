@@ -112,3 +112,67 @@ pre {
   margin-top: 2rem;
 }
 footer { text-align: center; padding: 2rem 1rem; color: var(--muted); font-size: 0.88rem; }
+
+/* === Visualization & Python Output Analysis Box === */
+.output-analysis {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-left: 5px solid #1e3a8a;
+  border-radius: 8px;
+  padding: 1rem 1.25rem;
+  margin: 1rem 0 1.75rem 0;
+}
+.output-analysis h4 {
+  color: #1e3a8a;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 0 0 0.55rem 0;
+}
+.output-analysis ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+.output-analysis li {
+  margin-bottom: 0.35rem;
+  font-size: 0.93rem;
+  line-height: 1.55;
+  color: #1e293b;
+}
+
+/* === Front & Back Matter Callouts === */
+.ai-disclosure-box {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-left: 5px solid #1d4ed8;
+  border-radius: 8px;
+  padding: 1.1rem 1.3rem;
+  margin-top: 1.25rem;
+}
+.page-nav-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid #e2e8f0;
+}
+.page-nav-footer a {
+  text-decoration: none;
+  font-weight: 600;
+  color: #1e3a8a;
+}
+
+/* === Clean PDF Print Layout === */
+@media print {
+  .topbar, .cover-btn, .page-nav-footer, footer {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+  .section-box, .chapter-card, .output-analysis, .ai-disclosure-box, table, svg, pre, figure {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

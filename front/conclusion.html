@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Conclusion &amp; Future Scope | RL Project Report 2026</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a href="../index.html">RL Project Report 2026</a>
+    <nav>
+      <a href="../chapters/ch17.html">&larr; Chapter 17</a>
+      <a href="../index.html">Home</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section class="section-box">
+      <h1>Conclusion &amp; Future Scope</h1>
+
+      <h3>1. Grand Synthesis of the 17-Chapter Study</h3>
+      <p>
+        Across all three parts of this report, a single unifying principle emerges: <strong>Generalized Policy Iteration (GPI)</strong> combined with learning from direct interaction. In <strong>Part I (Chapters 1–8)</strong>, exact tabular methods demonstrate how value estimation and greedy improvement converge to optimal policies—whether with a known model (Dynamic Programming), from complete episodes (Monte Carlo), or online via bootstrapping (TD, SARSA, Q-Learning, and Dyna-Q).
+      </p>
+      <p>
+        In <strong>Part II (Chapters 9–13)</strong>, scaling to continuous and high-dimensional spaces introduces fundamental trade-offs between bias, variance, and stability. Our experiments confirm how feature engineering (Tile Coding), eligibility traces (True Online TD(&lambda;)), true-gradient off-policy methods (Gradient-TD), and Actor–Critic policy gradients overcome the curse of dimensionality and the Deadly Triad. Finally, <strong>Part III (Chapters 14–17)</strong> reveals that these exact mathematical mechanisms mirror biological learning in the brain (dopamine RPE signals and Basal Ganglia Actor–Critic loops) and power modern breakthroughs such as Atari DQN and AlphaGo Zero.
+      </p>
+
+      <h3>2. Key Takeaways</h3>
+      <ul>
+        <li><strong>No Single Algorithm Dominates Everything:</strong> On-policy vs. off-policy, model-free vs. model-based, and value-based vs. policy-gradient methods each excel under different environment structures.</li>
+        <li><strong>Empirical Verification Matters:</strong> Implementing algorithms from scratch exposes practical subtleties—such as step-size sensitivity, exploration decay, and maximization bias—that pure equations alone can hide.</li>
+      </ul>
+
+      <h3>3. Future Research Scope</h3>
+      <ul>
+        <li><strong>Algorithmic Stock Trading (Optimal Order Execution):</strong> Applying Tile Coding, SARSA/Q-Learning, and stable Gradient-TD/DQN to split large institutional orders over fixed time windows and benchmark execution prices against standard <strong>VWAP (Volume-Weighted Average Price)</strong>.</li>
+        <li><strong>Modern Deep RL &amp; Alignment:</strong> Extending Chapter 13 Actor–Critic foundations to Proximal Policy Optimization (PPO), Soft Actor–Critic (SAC), and Reinforcement Learning from Human Feedback (RLHF).</li>
+      </ul>
+
+      <div class="page-nav-footer">
+        <a href="../chapters/ch17.html">&larr; Chapter 17</a>
+        <a href="../index.html">Back to Cover Page &uarr;</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>Project_Report_2026 &bull; Institute of Chemical Technology (ICT), Mumbai</footer>
+</body>
+</html>
